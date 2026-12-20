@@ -729,6 +729,8 @@
         pinStatusMsg.style.color = "var(--teal)";
         pinStatusMsg.textContent = `🔒 الرقم مجمد ولا يتغير إلا بكلمة السر: ${clean}`;
       } else {
+        localStorage.removeItem(PIN_STORAGE_KEY);
+        frozenPinInput.value = "";
         frozenPinInput.disabled = false;
         frozenPinInput.style.backgroundColor = "#ffffff";
         frozenPinInput.style.borderColor = "var(--border)";
@@ -739,7 +741,7 @@
 
     window.wadiaaSyncAccountPin = function (pinValue) {
       const clean = (pinValue || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      if (clean) applyFrozenPinState(clean);
+      applyFrozenPinState(clean);
     };
 
     function closeUnlockBox() {
@@ -1025,18 +1027,22 @@
 
       let foundPin = "";
 
-      try {
-        const uidSnap = await getDoc(doc(db, "users", user.uid));
-        if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
-          foundPin = cleanPin(uidSnap.data().pin);
-        }
-      } catch (_) {}
-
-      if (!foundPin && emailKey) {
+      // 1) البحث أولاً في وثيقة البريد الإلكتروني (لضمان الثبات عبر الأجهزة)
+      if (emailKey) {
         try {
           const emailSnap = await getDoc(doc(db, "users", emailKey));
           if (emailSnap.exists() && cleanPin(emailSnap.data().pin)) {
             foundPin = cleanPin(emailSnap.data().pin);
+          }
+        } catch (_) {}
+      }
+
+      // 2) ثم البحث في وثيقة UID
+      if (!foundPin) {
+        try {
+          const uidSnap = await getDoc(doc(db, "users", user.uid));
+          if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
+            foundPin = cleanPin(uidSnap.data().pin);
           }
         } catch (_) {}
       }
@@ -1046,11 +1052,14 @@
         if (emailLocalKey) localStorage.setItem(emailLocalKey, foundPin);
         try {
           await setDoc(doc(db, "users", user.uid), { email: emailKey, pin: foundPin }, { merge: true });
+          if (emailKey) {
+            await setDoc(doc(db, "users", emailKey), { authUid: user.uid, email: emailKey, pin: foundPin }, { merge: true });
+          }
         } catch (_) {}
       } else if (allowCreateIfMissing) {
         const cached =
-          cleanPin(localStorage.getItem(uidLocalKey)) ||
-          (emailLocalKey ? cleanPin(localStorage.getItem(emailLocalKey)) : "");
+          (emailLocalKey ? cleanPin(localStorage.getItem(emailLocalKey)) : "") ||
+          cleanPin(localStorage.getItem(uidLocalKey));
         foundPin = cached || generateSixDigitPin();
 
         localStorage.setItem(uidLocalKey, foundPin);
@@ -1059,7 +1068,7 @@
         try {
           await setDoc(doc(db, "users", user.uid), { email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
           if (emailKey) {
-            await setDoc(doc(db, "users", emailKey), { uid: user.uid, email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
+            await setDoc(doc(db, "users", emailKey), { authUid: user.uid, email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
           }
         } catch (_) {}
       } else {
@@ -1147,6 +1156,7 @@
         sessionBox.classList.add("hidden-view");
         openAuthBtn.textContent = "الحساب";
         openAuthBtn.classList.remove("signed-in");
+        if (window.wadiaaSyncAccountPin) window.wadiaaSyncAccountPin("");
       }
     });
   </script>
