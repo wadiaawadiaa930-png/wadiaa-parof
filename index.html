@@ -75,16 +75,24 @@
     .brand-meta { flex: 1; min-width: 0; }
 
     .emblem {
-      width: 50px;
-      height: 50px;
+      width: 54px;
+      height: 54px;
       border-radius: 15px;
-      background: linear-gradient(145deg, var(--navy), var(--navy-2));
+      background: #ffffff;
       border: 2px solid var(--amber);
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      overflow: hidden;
       box-shadow: 0 6px 14px rgba(11, 45, 77, 0.18);
+    }
+
+    .emblem-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
     .brand-title {
@@ -498,11 +506,7 @@
     <main class="scanner-card">
       <header class="brand-header">
         <div class="emblem" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
-            <polygon points="14,3 24,8.5 24,19.5 14,25 4,19.5 4,8.5" stroke="#e39e2b" stroke-width="2" />
-            <polygon points="14,8 19.5,11 19.5,17 14,20 8.5,17 8.5,11" fill="#0b8a74" />
-            <circle cx="14" cy="14" r="2.2" fill="#ffffff" />
-          </svg>
+          <img class="emblem-img" src="./logo.jpg" alt="شعار وديعة WADIAA" />
         </div>
         <div class="brand-meta">
           <h1 class="brand-title">WADIAA | وديعة</h1>
