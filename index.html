@@ -545,7 +545,7 @@
 
       <section id="panel-camera" class="tab-panel active" aria-label="المسح بالكاميرا">
         <div id="camera-viewport" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل الكاميرا">
-          <video id="video-preview" playsinline muted></video>
+          <video id="video-preview" playsinline muted autoplay></video>
           <div class="scan-frame-guide" aria-hidden="true"></div>
           <div id="camera-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
@@ -861,13 +861,13 @@
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
-    let currentTab = "camera", activeStream = null, isScanning = false, isStarting = false, rafId = null, frameLoadTimer = null;
+    let currentTab = "camera", activeStream = null, isScanning = false, isStarting = false, scanTimer = null, frameLoadTimer = null;
 
     function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
 
     function stopCameraTracks() {
       isScanning = false;
-      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      if (scanTimer !== null) { clearTimeout(scanTimer); scanTimer = null; }
       if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
       videoPreview.srcObject = null;
       videoPreview.classList.remove("visible");
@@ -914,7 +914,16 @@
       isStarting = true;
       setCameraPrompt("جاري تشغيل الكاميرا...");
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+        const constraints = {
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 640, max: 1280 },
+            height: { ideal: 480, max: 720 }
+          },
+          audio: false
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints)
+          .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
         activeStream = stream;
         videoPreview.srcObject = stream;
         await videoPreview.play();
@@ -922,18 +931,34 @@
         cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
-        const loop = () => {
+
+        const scanStep = () => {
           if (!isScanning) return;
           if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
-            offscreenCanvas.width = videoPreview.videoWidth;
-            offscreenCanvas.height = videoPreview.videoHeight;
-            offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-            const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
-            if (code && code.data && handleScannedData(code.data)) return;
+            try {
+              const maxDim = 560;
+              let width = videoPreview.videoWidth;
+              let height = videoPreview.videoHeight;
+              if (width > maxDim || height > maxDim) {
+                if (width > height) {
+                  height = Math.max(1, Math.floor((height * maxDim) / width));
+                  width = maxDim;
+                } else {
+                  width = Math.max(1, Math.floor((width * maxDim) / height));
+                  height = maxDim;
+                }
+              }
+              offscreenCanvas.width = width;
+              offscreenCanvas.height = height;
+              offscreenCtx.drawImage(videoPreview, 0, 0, width, height);
+              const imageData = offscreenCtx.getImageData(0, 0, width, height);
+              const code = jsQR(imageData.data, width, height, { inversionAttempts: "dontInvert" });
+              if (code && code.data && handleScannedData(code.data)) return;
+            } catch (_) {}
           }
-          rafId = requestAnimationFrame(loop);
+          scanTimer = setTimeout(scanStep, 220);
         };
-        rafId = requestAnimationFrame(loop);
+        scanTimer = setTimeout(scanStep, 250);
       } catch (err) {
         stopCameraTracks();
         setCameraPrompt(DEFAULT_CAMERA_LABEL);
@@ -1042,7 +1067,6 @@
       let foundPin = "";
       let lastError = null;
 
-      // 1) البحث في وثيقة UID
       try {
         const uidSnap = await getDoc(doc(db, "users", user.uid));
         if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
@@ -1052,7 +1076,6 @@
         lastError = e;
       }
 
-      // 2) البحث في وثيقة البريد الإلكتروني
       if (!foundPin && emailKey) {
         try {
           const emailSnap = await getDoc(doc(db, "users", emailKey));
@@ -1064,7 +1087,6 @@
         }
       }
 
-      // 3) استعلام احتياطي عن أي وثيقة تحمل نفس البريد الإلكتروني
       if (!foundPin && emailKey) {
         try {
           const q = query(collection(db, "users"), where("email", "==", emailKey));
