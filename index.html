@@ -218,30 +218,6 @@
 
     .prompt-label { margin: 0; font-size: 15px; font-weight: 700; color: #ffffff; }
 
-    .scan-feedback {
-      margin-top: 12px;
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 700;
-      text-align: center;
-      display: none;
-    }
-
-    .scan-feedback.error {
-      display: block;
-      background: #fee2e2;
-      color: #991b1b;
-      border: 1px solid #fca5a5;
-    }
-
-    .scan-feedback.info {
-      display: block;
-      background: #e8f5f2;
-      color: #065f46;
-      border: 1px solid #6ee7b7;
-    }
-
     .gallery-dropzone {
       display: flex;
       flex-direction: column;
@@ -569,7 +545,7 @@
 
       <section id="panel-camera" class="tab-panel active" aria-label="المسح بالكاميرا">
         <div id="camera-viewport" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل الكاميرا">
-          <video id="video-preview" playsinline muted autoplay></video>
+          <video id="video-preview" playsinline muted></video>
           <div class="scan-frame-guide" aria-hidden="true"></div>
           <div id="camera-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
@@ -590,8 +566,6 @@
         </label>
         <input id="gallery-file-input" type="file" accept="image/*" />
       </section>
-
-      <div id="scan-feedback" class="scan-feedback" role="status"></div>
     </main>
   </div>
 
@@ -718,19 +692,7 @@
     const confirmUnlockBtn = document.getElementById("confirm-unlock-btn");
     const cancelUnlockBtn = document.getElementById("cancel-unlock-btn");
     const pinStatusMsg = document.getElementById("pin-status-msg");
-    const scanFeedback = document.getElementById("scan-feedback");
     let pinFreezeTimer = null;
-
-    function showScanFeedback(text, type) {
-      if (!scanFeedback) return;
-      if (!text) {
-        scanFeedback.textContent = "";
-        scanFeedback.className = "scan-feedback";
-        return;
-      }
-      scanFeedback.textContent = text;
-      scanFeedback.className = "scan-feedback " + (type || "info");
-    }
 
     function getActivePin() {
       if (HARDCODED_FROZEN_PIN.trim()) return HARDCODED_FROZEN_PIN.trim();
@@ -833,37 +795,33 @@
     }
 
     function decryptPayload(rawText) {
-      if (typeof rawText !== "string") return { ok: false, reason: "بيانات غير صالحة." };
+      if (typeof rawText !== "string") return null;
       const trimmed = rawText.trim();
       let encodedPart = "";
       const activePin = getActivePin();
-
       if (trimmed.startsWith(PIN_PREFIX)) {
         const rest = trimmed.slice(PIN_PREFIX.length);
         const colonIdx = rest.indexOf(":");
-        if (colonIdx <= 0) return { ok: false, reason: "صيغة رمز QR غير مكتملة." };
+        if (colonIdx <= 0) return null;
         const qrPin = rest.slice(0, colonIdx).trim();
         encodedPart = rest.slice(colonIdx + 1).trim();
-        if (!activePin) return { ok: false, reason: "هذا الرمز محمي بـ PIN. أدخل رقم التحقق أولاً." };
-        if (activePin !== qrPin) return { ok: false, reason: "رقم التحقق (PIN) غير مطابق لهذا الرمز." };
+        if (!activePin || activePin !== qrPin) return null;
       } else if (trimmed.startsWith(PREFIX)) {
         encodedPart = trimmed.slice(PREFIX.length).trim();
-        if (activePin) return { ok: false, reason: "الرمز عام بدون PIN بينما رقم التحقق مفعل لديك." };
+        if (activePin) return null;
       } else {
-        return { ok: false, reason: "هذا الرمز غير مشفّر بنظام وديعة." };
+        return null;
       }
-
-      if (!encodedPart) return { ok: false, reason: "المحتوى المشفّر فارغ." };
+      if (!encodedPart) return null;
       try {
         const binaryStr = atob(encodedPart);
         const unxoredBytes = new Uint8Array(binaryStr.length);
         for (let i = 0; i < binaryStr.length; i++) {
           unxoredBytes[i] = binaryStr.charCodeAt(i) ^ SECRET_KEY.charCodeAt(i % SECRET_KEY.length);
         }
-        const text = new TextDecoder("utf-8", { fatal: true }).decode(unxoredBytes);
-        return { ok: true, data: text };
+        return new TextDecoder("utf-8", { fatal: true }).decode(unxoredBytes);
       } catch (err) {
-        return { ok: false, reason: "تعذر فك التشفير — تأكد من صحة الرمز." };
+        return null;
       }
     }
 
@@ -900,34 +858,17 @@
     const cameraPromptText = document.getElementById("camera-prompt-text");
     const galleryFileInput = document.getElementById("gallery-file-input");
     const fileStatusMsg = document.getElementById("file-status-msg");
-
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
-    let currentTab = "camera";
-    let activeStream = null;
-    let isScanning = false;
-    let isStarting = false;
-    let scanTimer = null;
-    let frameLoadTimer = null;
-    let lastErrorShown = "";
-    let lastErrorTime = 0;
+    let currentTab = "camera", activeStream = null, isScanning = false, isStarting = false, rafId = null, frameLoadTimer = null;
 
-    function setCameraPrompt(text) {
-      cameraPromptText.textContent = text;
-      cameraPrompt.classList.remove("hidden");
-    }
+    function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
 
     function stopCameraTracks() {
       isScanning = false;
-      if (scanTimer !== null) {
-        clearTimeout(scanTimer);
-        scanTimer = null;
-      }
-      if (activeStream) {
-        activeStream.getTracks().forEach((t) => t.stop());
-        activeStream = null;
-      }
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
       videoPreview.srcObject = null;
       videoPreview.classList.remove("visible");
       cameraViewport.classList.remove("live");
@@ -949,7 +890,6 @@
 
     function openStandaloneFilePage(validUrl, rawQrValue) {
       stopCameraTracks();
-      showScanFeedback("", "");
       renderMiniQr(rawQrValue);
       scannerScreen.style.display = "none";
       filePage.classList.add("active");
@@ -961,68 +901,20 @@
     }
 
     function handleScannedData(rawQrValue) {
-      const result = decryptPayload(rawQrValue);
-      if (!result.ok) {
-        const now = Date.now();
-        if (result.reason !== lastErrorShown || now - lastErrorTime > 2000) {
-          lastErrorShown = result.reason;
-          lastErrorTime = now;
-          showScanFeedback(result.reason, "error");
-        }
-        return false;
-      }
-      const validUrl = extractValidHttpUrl(result.data);
-      if (!validUrl) {
-        showScanFeedback("تم فك التشفير لكن الرابط داخل الرمز غير صالح.", "error");
-        return false;
-      }
+      const decrypted = decryptPayload(rawQrValue);
+      if (!decrypted) return false;
+      const validUrl = extractValidHttpUrl(decrypted);
+      if (!validUrl) return false;
       openStandaloneFilePage(validUrl, rawQrValue);
       return true;
-    }
-
-    // تصغير أبعاد الصورة/الفيديو قبل فحصها لتفادي تجميد الهواتف القديمة
-    function drawScaledToCanvas(source, srcW, srcH, maxDim) {
-      let width = srcW;
-      let height = srcH;
-      if (width > maxDim || height > maxDim) {
-        if (width > height) {
-          height = Math.max(1, Math.floor((height * maxDim) / width));
-          width = maxDim;
-        } else {
-          width = Math.max(1, Math.floor((width * maxDim) / height));
-          height = maxDim;
-        }
-      }
-      offscreenCanvas.width = width;
-      offscreenCanvas.height = height;
-      offscreenCtx.drawImage(source, 0, 0, width, height);
-      return { width, height };
     }
 
     async function launchCamera() {
       if (isStarting || isScanning) return;
       isStarting = true;
-      showScanFeedback("", "");
-      lastErrorShown = "";
       setCameraPrompt("جاري تشغيل الكاميرا...");
-
       try {
-        const constraints = {
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 640, max: 1280 },
-            height: { ideal: 480, max: 720 }
-          },
-          audio: false
-        };
-
-        let stream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia(constraints);
-        } catch (_) {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        }
-
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
         activeStream = stream;
         videoPreview.srcObject = stream;
         await videoPreview.play();
@@ -1030,98 +922,46 @@
         cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
-
-        const scanStep = () => {
+        const loop = () => {
           if (!isScanning) return;
           if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
-            try {
-              const { width, height } = drawScaledToCanvas(videoPreview, videoPreview.videoWidth, videoPreview.videoHeight, 560);
-              const imageData = offscreenCtx.getImageData(0, 0, width, height);
-              const code = jsQR(imageData.data, width, height, { inversionAttempts: "dontInvert" });
-              if (code && code.data) {
-                if (handleScannedData(code.data)) return;
-              }
-            } catch (_) {
-              // تجاهل أخطاء الإطار المؤقتة
-            }
+            offscreenCanvas.width = videoPreview.videoWidth;
+            offscreenCanvas.height = videoPreview.videoHeight;
+            offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+            const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
+            if (code && code.data && handleScannedData(code.data)) return;
           }
-          // فحص إطار واحد كل 200ms لتخفيف الحمل عن المعالج في الهواتف القديمة
-          scanTimer = setTimeout(scanStep, 200);
+          rafId = requestAnimationFrame(loop);
         };
-
-        scanTimer = setTimeout(scanStep, 250);
+        rafId = requestAnimationFrame(loop);
       } catch (err) {
         stopCameraTracks();
         setCameraPrompt(DEFAULT_CAMERA_LABEL);
-        showScanFeedback("تعذر تشغيل الكاميرا. تأكد من منح الإذن في المتصفح.", "error");
-      } finally {
-        isStarting = false;
-      }
+      } finally { isStarting = false; }
     }
 
     function scanGalleryFile(file) {
       if (!file) return;
-      showScanFeedback("جاري فحص الصورة...", "info");
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          try {
-            const natW = img.naturalWidth || img.width;
-            const natH = img.naturalHeight || img.height;
-            // تقليص حجم الصور الكبيرة من المعرض لحماية ذاكرة الهاتف
-            const { width, height } = drawScaledToCanvas(img, natW, natH, 900);
-            const imageData = offscreenCtx.getImageData(0, 0, width, height);
-            const code = jsQR(imageData.data, width, height, { inversionAttempts: "attemptBoth" });
-            if (code && code.data) {
-              handleScannedData(code.data);
-            } else {
-              showScanFeedback("لم يتم العثور على رمز QR واضح في هذه الصورة.", "error");
-            }
-          } catch (_) {
-            showScanFeedback("حدث خطأ أثناء معالجة الصورة.", "error");
-          }
+          offscreenCanvas.width = img.naturalWidth || img.width;
+          offscreenCanvas.height = img.naturalHeight || img.height;
+          offscreenCtx.drawImage(img, 0, 0);
+          const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
+          if (code && code.data) handleScannedData(code.data);
         };
-        img.onerror = () => showScanFeedback("تعذر قراءة ملف الصورة.", "error");
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
     }
 
-    btnTabCamera.addEventListener("click", () => {
-      currentTab = "camera";
-      btnTabCamera.classList.add("active");
-      btnTabGallery.classList.remove("active");
-      panelCamera.classList.add("active");
-      panelGallery.classList.remove("active");
-      showScanFeedback("", "");
-      setCameraPrompt(DEFAULT_CAMERA_LABEL);
-    });
-
-    btnTabGallery.addEventListener("click", () => {
-      stopCameraTracks();
-      currentTab = "gallery";
-      btnTabGallery.classList.add("active");
-      btnTabCamera.classList.remove("active");
-      panelGallery.classList.add("active");
-      panelCamera.classList.remove("active");
-      showScanFeedback("", "");
-      galleryFileInput.value = "";
-    });
-
+    btnTabCamera.addEventListener("click", () => { currentTab = "camera"; btnTabCamera.classList.add("active"); btnTabGallery.classList.remove("active"); panelCamera.classList.add("active"); panelGallery.classList.remove("active"); setCameraPrompt(DEFAULT_CAMERA_LABEL); });
+    btnTabGallery.addEventListener("click", () => { stopCameraTracks(); currentTab = "gallery"; btnTabGallery.classList.add("active"); btnTabCamera.classList.remove("active"); panelGallery.classList.add("active"); panelCamera.classList.remove("active"); galleryFileInput.value = ""; });
     cameraViewport.addEventListener("click", launchCamera);
-    galleryFileInput.addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (f) scanGalleryFile(f);
-    });
-    backToScanBtn.addEventListener("click", () => {
-      fileStatusMsg.classList.remove("visible");
-      filePage.classList.remove("active");
-      fileFrame.src = "about:blank";
-      scannerScreen.style.display = "flex";
-      showScanFeedback("", "");
-      setCameraPrompt(DEFAULT_CAMERA_LABEL);
-    });
+    galleryFileInput.addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) scanGalleryFile(f); });
+    backToScanBtn.addEventListener("click", () => { fileStatusMsg.classList.remove("visible"); filePage.classList.remove("active"); fileFrame.src = "about:blank"; scannerScreen.style.display = "flex"; setCameraPrompt(DEFAULT_CAMERA_LABEL); });
   </script>
 
   <script type="module">
@@ -1202,6 +1042,7 @@
       let foundPin = "";
       let lastError = null;
 
+      // 1) البحث في وثيقة UID
       try {
         const uidSnap = await getDoc(doc(db, "users", user.uid));
         if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
@@ -1211,6 +1052,7 @@
         lastError = e;
       }
 
+      // 2) البحث في وثيقة البريد الإلكتروني
       if (!foundPin && emailKey) {
         try {
           const emailSnap = await getDoc(doc(db, "users", emailKey));
@@ -1222,6 +1064,7 @@
         }
       }
 
+      // 3) استعلام احتياطي عن أي وثيقة تحمل نفس البريد الإلكتروني
       if (!foundPin && emailKey) {
         try {
           const q = query(collection(db, "users"), where("email", "==", emailKey));
