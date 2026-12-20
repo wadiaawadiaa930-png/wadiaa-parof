@@ -2,28 +2,616 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WADIAA | مولد رموز QR المشفّرة</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>وديعة | WADIAA — عارض الملفات الذكي</title>
+
   <meta name="theme-color" content="#0c3559" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="وديعة" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --navy: #0b2d4d;
+      --navy-2: #12416b;
+      --teal: #0b8a74;
+      --amber: #e39e2b;
+      --bg: #eef3f8;
+      --card: #ffffff;
+      --text: #0f2235;
+      --muted: #5a6d82;
+      --border: #d5e0ea;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #f7faff 0%, var(--bg) 65%, #e4ecf4 100%);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .scanner-screen {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+    }
+
+    .scanner-card {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px 20px 20px;
+      box-shadow: 0 18px 42px rgba(11, 45, 77, 0.10);
+    }
+
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-meta { flex: 1; min-width: 0; }
+
+    .emblem {
+      width: 50px;
+      height: 50px;
+      border-radius: 15px;
+      background: linear-gradient(145deg, var(--navy), var(--navy-2));
+      border: 2px solid var(--amber);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title { margin: 0; font-size: 19px; font-weight: 800; color: var(--navy); }
+    .brand-subtitle { margin: 3px 0 0; font-size: 13px; font-weight: 700; color: var(--teal); }
+
+    .account-chip-btn {
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f4f7fa;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .account-chip-btn.signed-in { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
+
+    .teacher-side-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #e8f5f2;
+      border: 1px solid var(--teal);
+      margin-bottom: 14px;
+    }
+
+    .teacher-side-bar.visible { display: flex; }
+
+    .scan-alert {
+      display: none;
+      margin-bottom: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      text-align: center;
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
+    .scan-alert.visible { display: block; }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 5px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 11px 12px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background-color: transparent;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .tab-btn.active { background-color: var(--navy); color: #ffffff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .camera-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
+      background: linear-gradient(160deg, var(--navy), #071f36);
+      border: 2px solid var(--border);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    #video-preview { width: 100%; height: 100%; object-fit: cover; display: none; }
+    #video-preview.visible { display: block; }
+
+    .camera-prompt {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background-color: rgba(11, 45, 77, 0.92);
+      color: #ffffff;
+    }
+
+    .camera-prompt.hidden { display: none; }
+
+    .gallery-dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 230px;
+      padding: 28px 18px;
+      border-radius: 18px;
+      border: 2px dashed var(--teal);
+      background-color: #f7fbfa;
+      cursor: pointer;
+    }
+
+    #gallery-file-input { display: none; }
+
+    .auth-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(7, 31, 54, 0.58);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .auth-modal-backdrop.open { display: flex; }
+
+    .auth-modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .auth-field { margin-bottom: 10px; }
+    .auth-field label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+    .auth-field input { width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border); }
+    .auth-submit-btn { width: 100%; padding: 10px; border: 0; border-radius: 10px; background: var(--navy); color: #fff; font-weight: 800; cursor: pointer; }
+    .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: 0; border-radius: 9px; background: #b91c1c; color: #fff; font-weight: 800; cursor: pointer; }
+    .hidden-view { display: none !important; }
+
+    .file-page { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); flex-direction: column; }
+    .file-page.active { display: flex; }
+    .file-topbar { height: 60px; padding: 0 14px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--amber); }
+    .file-stage { position: relative; flex: 1; background: #fff; }
+    #file-frame { width: 100%; height: 100%; border: 0; }
+    .file-status-msg { display: none; position: absolute; inset: 0; background: #fff; align-items: center; justify-content: center; font-weight: 800; }
+    .file-status-msg.visible { display: flex; }
+    #auth-msg { margin-top: 10px; font-size: 12.5px; font-weight: 700; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="scanner-screen" class="scanner-screen">
+    <main class="scanner-card">
+      <header class="brand-header">
+        <div class="emblem" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+            <polygon points="14,3 24,8.5 24,19.5 14,25 4,19.5 4,8.5" stroke="#e39e2b" stroke-width="2" />
+            <circle cx="14" cy="14" r="3" fill="#0b8a74" />
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <h1 class="brand-title">WADIAA | وديعة</h1>
+          <p class="brand-subtitle">ماسح</p>
+        </div>
+        <button id="open-auth-modal-btn" class="account-chip-btn" type="button">الحساب</button>
+      </header>
+
+      <div id="teacher-side-bar" class="teacher-side-bar">
+        <span id="teacher-side-identity" style="font-size:13px;font-weight:800;"></span>
+        <span id="teacher-side-pin" dir="ltr" style="font-size:12px;font-weight:800;color:var(--teal);"></span>
+      </div>
+
+      <div id="scan-alert" class="scan-alert" role="alert"></div>
+
+      <nav class="tab-bar">
+        <button id="btn-tab-camera" class="tab-btn active" type="button">الكاميرا</button>
+        <button id="btn-tab-gallery" class="tab-btn" type="button">المعرض</button>
+      </nav>
+
+      <section id="panel-camera" class="tab-panel active">
+        <div id="camera-viewport" class="camera-viewport">
+          <video id="video-preview" playsinline muted></video>
+          <div id="camera-prompt" class="camera-prompt">
+            <p id="camera-prompt-text" style="margin:0;font-weight:800;">اضغط هنا لتشغيل الكاميرا</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-gallery" class="tab-panel">
+        <label for="gallery-file-input" class="gallery-dropzone">
+          <p style="margin:0;font-weight:800;color:var(--navy);">اختر صورة QR من المعرض</p>
+        </label>
+        <input id="gallery-file-input" type="file" accept="image/*" />
+      </section>
+    </main>
+  </div>
+
+  <div id="auth-modal" class="auth-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="auth-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="color:var(--navy);">حساب وديعة</strong>
+        <button id="close-auth-modal-btn" type="button">إغلاق</button>
+      </div>
+
+      <div id="auth-session-box" class="hidden-view">
+        <div><strong id="auth-user-display"></strong></div>
+        <div style="font-size:12px;margin-top:4px;">البريد: <span id="auth-user-email"></span></div>
+        <div style="font-size:12px;margin-top:4px;">PIN: <strong id="auth-user-pin" dir="ltr"></strong></div>
+        <button id="btn-edit-profile-toggle" type="button" style="margin-top:8px;width:100%;padding:8px;">تعديل الاسم واللقب والقسم</button>
+        <div id="profile-edit-panel" class="hidden-view" style="margin-top:8px;">
+          <div class="auth-field"><input id="edit-profile-first-name" type="text" placeholder="الاسم" /></div>
+          <div class="auth-field"><input id="edit-profile-last-name" type="text" placeholder="اللقب" /></div>
+          <div class="auth-field"><input id="edit-profile-section" type="text" placeholder="القسم" /></div>
+          <div class="auth-field"><input id="edit-profile-password" type="password" placeholder="كلمة سر الحساب" /></div>
+          <button id="btn-save-profile" class="auth-submit-btn" type="button">حفظ التعديلات</button>
+        </div>
+        <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
+      </div>
+
+      <div id="auth-forms-wrapper">
+        <div class="tab-bar">
+          <button id="tab-auth-login" class="tab-btn active" type="button">دخول</button>
+          <button id="tab-auth-signup" class="tab-btn" type="button">حساب جديد</button>
+        </div>
+
+        <form id="auth-login-form">
+          <div class="auth-field"><input id="login-email" type="email" required placeholder="البريد الإلكتروني" /></div>
+          <div class="auth-field"><input id="login-password" type="password" required placeholder="كلمة المرور" /></div>
+          <button id="btn-login-submit" class="auth-submit-btn" type="submit">دخول</button>
+          <button id="btn-forgot-password" type="button" style="margin-top:6px;width:100%;padding:7px;">نسيت كلمة المرور؟</button>
+        </form>
+
+        <form id="auth-signup-form" class="hidden-view">
+          <div class="auth-field">
+            <select id="signup-role" style="width:100%;padding:9px;border-radius:9px;border:1px solid var(--border);">
+              <option value="male">معلم</option>
+              <option value="female">معلمة</option>
+            </select>
+          </div>
+          <div class="auth-field"><input id="signup-first-name" type="text" required placeholder="الاسم" /></div>
+          <div class="auth-field"><input id="signup-last-name" type="text" required placeholder="اللقب" /></div>
+          <div class="auth-field"><input id="signup-section" type="text" placeholder="القسم (اختياري)" /></div>
+          <div class="auth-field"><input id="signup-email" type="email" required placeholder="البريد الإلكتروني" /></div>
+          <div class="auth-field"><input id="signup-password" type="password" required minlength="6" placeholder="كلمة المرور" /></div>
+          <div class="auth-field"><input id="signup-password-confirm" type="password" required minlength="6" placeholder="تأكيد كلمة المرور" /></div>
+          <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب</button>
+        </form>
+      </div>
+      <div id="auth-msg"></div>
+    </div>
+  </div>
+
+  <section id="file-page" class="file-page">
+    <header class="file-topbar">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <canvas id="qr-mini-canvas" width="34" height="34" style="background:#fff;border-radius:6px;"></canvas>
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:15px;">وديعة</div>
+          <div id="file-topbar-sub" style="font-size:11px;color:#cbd5e1;"></div>
+        </div>
+      </div>
+      <button id="back-to-scan-btn" type="button" style="padding:7px 12px;border-radius:8px;border:0;font-weight:800;cursor:pointer;">مسح جديد</button>
+    </header>
+    <div class="file-stage">
+      <div id="file-status-msg" class="file-status-msg">جاري تحميل الملف...</div>
+      <iframe id="file-frame" src="about:blank" allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+    </div>
+  </section>
+
+  <script>
+    const SECRET_KEY = "WADIAA-2026-KEY";
+    const PREFIX = "WADIAA_ENC:";
+    const PIN_PREFIX = "WADIAA_PIN:";
+    const SCH_PREFIX = "WADIAA_SCH:";
+    const PROFILE_STORAGE_KEY = "wadiaa_profile_v1";
+
+    const scanAlert = document.getElementById("scan-alert");
+    const teacherSideBar = document.getElementById("teacher-side-bar");
+    const teacherSideIdentity = document.getElementById("teacher-side-identity");
+    const teacherSidePin = document.getElementById("teacher-side-pin");
+    const fileTopbarSub = document.getElementById("file-topbar-sub");
+
+    function cleanKey(v) {
+      return String(v || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+    }
+
+    function showScanAlert(msg) {
+      scanAlert.textContent = msg;
+      scanAlert.classList.add("visible");
+    }
+
+    function clearScanAlert() {
+      scanAlert.textContent = "";
+      scanAlert.classList.remove("visible");
+    }
+
+    function xorDecodeBase64(encodedPart, pinVal, schoolVal) {
+      const key = `${SECRET_KEY}|PIN:${cleanKey(pinVal)}|SCH:${cleanKey(schoolVal)}`;
+      const binaryStr = atob(encodedPart);
+      let decoded = "";
+      for (let i = 0; i < binaryStr.length; i++) {
+        decoded += String.fromCharCode(binaryStr.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+      }
+      return decodeURIComponent(escape(decoded));
+    }
+
+    function decryptGeneratorPayload(rawText) {
+      if (typeof rawText !== "string") return null;
+      const trimmed = rawText.trim();
+
+      let qrPin = "";
+      let qrSchool = "";
+      let encodedPart = "";
+
+      if (trimmed.startsWith(SCH_PREFIX)) {
+        // صيغة جديدة: WADIAA_SCH:<school>:PIN:<pin>:<b64>
+        const m = trimmed.match(/^WADIAA_SCH:([^:]*):PIN:([^:]*):(.+)$/);
+        if (!m) return { error: "صيغة الرمز غير صالحة." };
+        qrSchool = cleanKey(m[1]);
+        qrPin = cleanKey(m[2]);
+        encodedPart = m[3].trim();
+      } else if (trimmed.startsWith(PIN_PREFIX)) {
+        // صيغة المولد الحالية: WADIAA_PIN:<pin>:<b64>
+        const rest = trimmed.slice(PIN_PREFIX.length);
+        const colonIdx = rest.indexOf(":");
+        if (colonIdx <= 0) return { error: "صيغة PIN في الرمز غير صالحة." };
+        qrPin = cleanKey(rest.slice(0, colonIdx));
+        encodedPart = rest.slice(colonIdx + 1).trim();
+      } else if (trimmed.startsWith(PREFIX)) {
+        encodedPart = trimmed.slice(PREFIX.length).trim();
+      } else {
+        return { error: "الرمز ليس من نوع وديعة المشفّر." };
+      }
+
+      if (!encodedPart) return { error: "محتوى الرمز فارغ." };
+
+      // فك التشفير مباشرة من القيم المضمّنة داخل الرمز (أو بقيم فارغة كاحتياطي)
+      try {
+        const plain = xorDecodeBase64(encodedPart, qrPin, qrSchool);
+        try {
+          const obj = JSON.parse(plain);
+          if (obj && typeof obj.url === "string") {
+            return { url: obj.url, school: obj.school || qrSchool, pin: obj.pin || qrPin };
+          }
+        } catch (_) {}
+        return { url: plain, school: qrSchool, pin: qrPin };
+      } catch (_) {
+        return { error: "تعذر فك التشفير — تأكد من توافق المولّد مع الماسح." };
+      }
+    }
+
+    function normalizePreviewUrl(rawUrl) {
+      const candidate = String(rawUrl || "").includes(" | ") ? rawUrl.split(" | ")[0].trim() : String(rawUrl || "").trim();
+      if (!/^https?:\/\//i.test(candidate)) return null;
+      try {
+        const u = new URL(candidate);
+        const driveMatch = u.href.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (driveMatch && driveMatch[1]) return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+        const docsMatch = u.href.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
+        if (docsMatch) return `https://docs.google.com/${docsMatch[1]}/d/${docsMatch[2]}/preview`;
+        return u.href;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    window.wadiaaSyncProfile = function (profile) {
+      if (!profile) {
+        teacherSideBar.classList.remove("visible");
+        fileTopbarSub.textContent = "";
+        return;
+      }
+      const roleWord = profile.role === "female" ? "معلمة" : "معلم";
+      const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
+      const label = fullName ? `${fullName} ${roleWord}` : "حساب متصل";
+      const sec = profile.section ? ` — ${profile.section}` : "";
+      teacherSideIdentity.textContent = label + sec;
+      teacherSidePin.textContent = profile.pin ? `PIN: ${profile.pin}` : "";
+      teacherSideBar.classList.add("visible");
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    };
+
+    const modal = document.getElementById("auth-modal");
+    const openAuthBtn = document.getElementById("open-auth-modal-btn");
+    const closeAuthBtn = document.getElementById("close-auth-modal-btn");
+    const loginTab = document.getElementById("tab-auth-login");
+    const signupTab = document.getElementById("tab-auth-signup");
+    const loginForm = document.getElementById("auth-login-form");
+    const signupForm = document.getElementById("auth-signup-form");
+    window.wadiaaSetAuthModalOpen = (open) => modal.classList.toggle("open", open);
+    window.wadiaaSetAuthFormsVisible = (vis) => document.getElementById("auth-forms-wrapper").classList.toggle("hidden-view", !vis);
+    openAuthBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(true));
+    closeAuthBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
+    loginTab.addEventListener("click", () => { loginTab.classList.add("active"); signupTab.classList.remove("active"); loginForm.classList.remove("hidden-view"); signupForm.classList.add("hidden-view"); });
+    signupTab.addEventListener("click", () => { signupTab.classList.add("active"); loginTab.classList.remove("active"); signupForm.classList.remove("hidden-view"); loginForm.classList.add("hidden-view"); });
+
+    const scannerScreen = document.getElementById("scanner-screen");
+    const filePage = document.getElementById("file-page");
+    const fileFrame = document.getElementById("file-frame");
+    const fileStatusMsg = document.getElementById("file-status-msg");
+    const qrMiniCanvas = document.getElementById("qr-mini-canvas");
+    const videoPreview = document.getElementById("video-preview");
+    const cameraPrompt = document.getElementById("camera-prompt");
+    const offscreen = document.createElement("canvas");
+    const offCtx = offscreen.getContext("2d", { willReadFrequently: true });
+    let activeStream = null, isScanning = false, rafId = null;
+
+    function stopCamera() {
+      isScanning = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (activeStream) activeStream.getTracks().forEach((t) => t.stop());
+      activeStream = null;
+      videoPreview.classList.remove("visible");
+      cameraPrompt.classList.remove("hidden");
+    }
+
+    function renderMiniQr(text) {
+      if (typeof QRCode !== "function") return;
+      const ctx = qrMiniCanvas.getContext("2d");
+      ctx.clearRect(0, 0, 34, 34);
+      const tmp = document.createElement("div");
+      new QRCode(tmp, { text, width: 34, height: 34, correctLevel: QRCode.CorrectLevel.M });
+      setTimeout(() => { const c = tmp.querySelector("canvas"); if (c) ctx.drawImage(c, 0, 0, 34, 34); }, 30);
+    }
+
+    function handleScannedData(rawQrValue) {
+      const res = decryptGeneratorPayload(rawQrValue);
+      if (!res || res.error) {
+        showScanAlert((res && res.error) || "تعذر قراءة الرمز.");
+        return false;
+      }
+      const validUrl = normalizePreviewUrl(res.url);
+      if (!validUrl) {
+        showScanAlert("الرابط داخل الرمز غير صالح.");
+        return false;
+      }
+      clearScanAlert();
+      stopCamera();
+      renderMiniQr(rawQrValue);
+      fileTopbarSub.textContent = [res.school ? `مدرسة: ${res.school}` : "", res.pin ? `PIN: ${res.pin}` : ""].filter(Boolean).join(" — ");
+      scannerScreen.style.display = "none";
+      filePage.classList.add("active");
+      fileStatusMsg.classList.add("visible");
+      fileFrame.onload = () => fileStatusMsg.classList.remove("visible");
+      setTimeout(() => fileStatusMsg.classList.remove("visible"), 4500);
+      fileFrame.src = validUrl;
+      return true;
+    }
+
+    document.getElementById("camera-viewport").addEventListener("click", async () => {
+      if (isScanning) return;
+      clearScanAlert();
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+        videoPreview.srcObject = activeStream;
+        await videoPreview.play();
+        videoPreview.classList.add("visible");
+        cameraPrompt.classList.add("hidden");
+        isScanning = true;
+        const tick = () => {
+          if (!isScanning) return;
+          if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA) {
+            offscreen.width = videoPreview.videoWidth;
+            offscreen.height = videoPreview.videoHeight;
+            offCtx.drawImage(videoPreview, 0, 0);
+            const code = jsQR(offCtx.getImageData(0, 0, offscreen.width, offscreen.height).data, offscreen.width, offscreen.height, { inversionAttempts: "attemptBoth" });
+            if (code && code.data && handleScannedData(code.data)) return;
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch (_) {
+        showScanAlert("تعذر تشغيل الكاميرا.");
+      }
+    });
+
+    document.getElementById("gallery-file-input").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      clearScanAlert();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          offscreen.width = img.naturalWidth || img.width;
+          offscreen.height = img.naturalHeight || img.height;
+          offCtx.drawImage(img, 0, 0);
+          const code = jsQR(offCtx.getImageData(0, 0, offscreen.width, offscreen.height).data, offscreen.width, offscreen.height, { inversionAttempts: "attemptBoth" });
+          if (code && code.data) handleScannedData(code.data);
+          else showScanAlert("لم يتم العثور على رمز QR في الصورة.");
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    });
+
+    document.getElementById("btn-tab-camera").addEventListener("click", () => {
+      document.getElementById("btn-tab-camera").classList.add("active");
+      document.getElementById("btn-tab-gallery").classList.remove("active");
+      document.getElementById("panel-camera").classList.add("active");
+      document.getElementById("panel-gallery").classList.remove("active");
+    });
+
+    document.getElementById("btn-tab-gallery").addEventListener("click", () => {
+      stopCamera();
+      document.getElementById("btn-tab-gallery").classList.add("active");
+      document.getElementById("btn-tab-camera").classList.remove("active");
+      document.getElementById("panel-gallery").classList.add("active");
+      document.getElementById("panel-camera").classList.remove("active");
+    });
+
+    document.getElementById("back-to-scan-btn").addEventListener("click", () => {
+      filePage.classList.remove("active");
+      fileFrame.src = "about:blank";
+      scannerScreen.style.display = "flex";
+    });
+  </script>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      collection,
-      query,
-      where,
-      getDocs,
-      onSnapshot
-    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged, updateProfile, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAlVAJaYSSJq-ezXVV2Cel6s2KAAjmecf4",
@@ -36,466 +624,106 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
+    const authMsg = document.getElementById("auth-msg");
+    let currentUser = null;
 
-    const LIVE_CACHE_KEY = "wadiaa_users_pin_cache_v1";
+    const genPin = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 
-    function cleanText(val) {
-      return String(val || "").trim().replace(/\s+/g, " ");
+    async function syncUserDoc(user, profile) {
+      const emailKey = (user.email || "").toLowerCase();
+      const payload = { uid: user.uid, email: emailKey, ...profile, updatedAt: Date.now() };
+      await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+      if (emailKey) await setDoc(doc(db, "users", emailKey), payload, { merge: true });
+      if (profile.pin) await setDoc(doc(db, "users", profile.pin), payload, { merge: true });
     }
 
-    function cleanPin(val) {
-      return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-    }
-
-    function formatTeacherFromDoc(d) {
-      if (!d || typeof d !== "object") return "";
-      const firstName = cleanText(d.firstName || d.first_name || d.name || "");
-      const lastName = cleanText(d.lastName || d.last_name || "");
-      const section = cleanText(d.section || d.className || d.grade || "");
-      const roleRaw = String(d.role || d.gender || "").toLowerCase();
-      const roleWord = (roleRaw === "female" || roleRaw === "f" || roleRaw === "معلمة") ? "معلمة" : "معلم";
-      const fullName = [firstName, lastName].filter(Boolean).join(" ") || cleanText(d.displayName || "");
-      const base = fullName ? `${fullName} ${roleWord}` : "";
-      return base ? (section ? `${base} — ${section}` : base) : (section || "");
-    }
-
-    function readLiveCache() {
-      try {
-        return JSON.parse(localStorage.getItem(LIVE_CACHE_KEY) || "{}");
-      } catch (_) {
-        return {};
-      }
-    }
-
-    function writeLiveCache(mapObj) {
-      try {
-        localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(mapObj));
-      } catch (_) {}
-    }
-
-    function cacheTeacherEntry(pin, data) {
-      const p = cleanPin(pin || (data && data.pin));
-      const label = formatTeacherFromDoc(data);
-      if (!p || !label) return;
-      const mapObj = readLiveCache();
-      mapObj[p] = {
-        label,
-        firstName: cleanText(data.firstName),
-        lastName: cleanText(data.lastName),
-        section: cleanText(data.section),
-        role: data.role || "male",
-        updatedAt: Date.now()
+    document.getElementById("auth-signup-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const p1 = document.getElementById("signup-password").value;
+      const p2 = document.getElementById("signup-password-confirm").value;
+      if (p1 !== p2) { authMsg.textContent = "كلمتا المرور غير متطابقتين."; return; }
+      const profile = {
+        role: document.getElementById("signup-role").value,
+        firstName: document.getElementById("signup-first-name").value.trim(),
+        lastName: document.getElementById("signup-last-name").value.trim(),
+        section: document.getElementById("signup-section").value.trim(),
+        pin: genPin()
       };
-      writeLiveCache(mapObj);
-    }
-
-    // مزامنة فورية لكل حساب جديد أو تعديل في مجموعة users (إن سمحت القواعد)
-    try {
-      onSnapshot(collection(db, "users"), (snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === "added" || change.type === "modified") {
-            const d = change.doc.data() || {};
-            const p = cleanPin(d.pin || change.doc.id);
-            if (p) cacheTeacherEntry(p, { ...d, pin: p });
-          }
-        });
-        if (typeof window.wadiaaOnUsersUpdated === "function") {
-          window.wadiaaOnUsersUpdated();
-        }
-      }, () => {});
-    } catch (_) {}
-
-    // دالة مساعدة لتسجيل/تحديث حساب معلم بالـ PIN مباشرة إذا احتاجها المولد
-    window.wadiaaRegisterTeacherPin = async function (entry) {
-      const p = cleanPin(entry && entry.pin);
-      if (!p) return false;
-      const payload = {
-        pin: p,
-        firstName: cleanText(entry.firstName),
-        lastName: cleanText(entry.lastName),
-        section: cleanText(entry.section),
-        role: entry.role === "female" ? "female" : "male",
-        updatedAt: Date.now()
-      };
-      cacheTeacherEntry(p, payload);
-      try {
-        await setDoc(doc(db, "users", p), payload, { merge: true });
-        return true;
-      } catch (_) {
-        return false;
-      }
-    };
-
-    window.wadiaaLookupTeacherByPin = async function (pin) {
-      const clean = cleanPin(pin);
-      if (!clean) return null;
-
-      // 1. الكاش الفوري المزامن مع Firestore
-      try {
-        const liveMap = readLiveCache();
-        if (liveMap[clean] && liveMap[clean].label) {
-          return { label: liveMap[clean].label, source: "cache" };
-        }
-      } catch (_) {}
-
-      // 2. الملفات المحلية القديمة في المتصفح
-      try {
-        const cachedProfile = JSON.parse(localStorage.getItem("wadiaa_profile_v1") || "{}");
-        if (cachedProfile && cleanPin(cachedProfile.pin) === clean) {
-          const label = formatTeacherFromDoc(cachedProfile);
-          if (label) {
-            cacheTeacherEntry(clean, cachedProfile);
-            return { label, source: "local" };
-          }
-        }
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (!k || (!k.startsWith("wadiaa_user_profile_") && !k.startsWith("wadiaa_email_profile_"))) continue;
-          const obj = JSON.parse(localStorage.getItem(k) || "{}");
-          if (obj && cleanPin(obj.pin) === clean) {
-            const label = formatTeacherFromDoc(obj);
-            if (label) {
-              cacheTeacherEntry(clean, obj);
-              return { label, source: "local" };
-            }
-          }
-        }
-      } catch (_) {}
-
-      // 3. قراءة مباشرة من Firestore بالمعرف users/{pin}
-      try {
-        const directSnap = await getDoc(doc(db, "users", clean));
-        if (directSnap.exists()) {
-          const d = directSnap.data();
-          const label = formatTeacherFromDoc(d);
-          if (label) {
-            cacheTeacherEntry(clean, d);
-            return { label, source: "cloud" };
-          }
-        }
-      } catch (_) {}
-
-      // 4. استعلام Firestore على الحقل pin (نصي أو رقمي)
-      try {
-        const queries = [
-          query(collection(db, "users"), where("pin", "==", clean))
-        ];
-        if (/^\d+$/.test(clean)) {
-          queries.push(query(collection(db, "users"), where("pin", "==", Number(clean))));
-        }
-        for (const q of queries) {
-          const snap = await getDocs(q);
-          let found = "";
-          let foundDoc = null;
-          snap.forEach((docSnap) => {
-            if (!found) {
-              foundDoc = docSnap.data();
-              found = formatTeacherFromDoc(foundDoc);
-            }
-          });
-          if (found) {
-            cacheTeacherEntry(clean, foundDoc);
-            return { label: found, source: "cloud" };
-          }
-        }
-      } catch (_) {}
-
-      return null;
-    };
-  </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-
-  <style>
-    :root { --navy: #0c3559; --teal: #0b8a74; --amber: #e39e2b; --bg: #f4f7fa; --card: #ffffff; --text: #102030; --muted: #5d6d7e; --border: #d9e2ec; }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; font-family: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif; background-color: var(--bg); color: var(--text); }
-    .app-card { background-color: var(--card); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(12, 53, 89, 0.08); }
-    #qrcode-source { display: none; }
-  </style>
-</head>
-<body class="flex items-center justify-center p-4 sm:p-6">
-  <main class="app-card w-full max-w-md rounded-2xl p-5 sm:p-6 space-y-5">
-    <header class="flex flex-col items-center text-center pb-4 border-b" style="border-color: var(--border);">
-      <h1 class="text-xl font-extrabold tracking-wide" style="color: var(--navy); font-family: 'Inter', 'Tajawal', sans-serif;">WADIAA | وديعة</h1>
-      <p class="text-xs font-medium mt-1" style="color: var(--muted);">مولد رموز QR المشفّرة مع رقم تحقق مجمد</p>
-    </header>
-
-    <section class="space-y-4">
-      <div class="space-y-1.5">
-        <label for="drive-url" class="block text-sm font-bold" style="color: var(--navy);">رابط Google Drive أو أي رابط</label>
-        <input id="drive-url" type="url" dir="ltr" placeholder="https://drive.google.com/file/d/.../view" autocomplete="off"
-          class="w-full px-3.5 py-3 text-sm rounded-xl border outline-none transition bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#0c3559]/20"
-          style="border-color: var(--border); color: var(--text);" />
-        <p id="preview-hint" class="text-xs break-all min-h-[1rem] transition-all" style="color: var(--teal);" dir="ltr"></p>
-      </div>
-
-      <!-- خانة رقم التحقق المجمدة تلقائياً عند الكتابة -->
-      <div class="space-y-1.5">
-        <div class="flex items-end gap-2">
-          <div class="flex-1 min-w-0">
-            <label for="frozen-pin-input" class="block text-sm font-bold mb-1" style="color: var(--navy);">
-              رقم التحقق داخل الرمز (يتجمد تلقائياً)
-            </label>
-            <input id="frozen-pin-input" type="text" inputmode="numeric" dir="ltr" placeholder="اكتب الرقم هنا..." maxlength="16" autocomplete="off"
-              class="w-full px-3.5 py-3 text-sm font-extrabold rounded-xl border outline-none transition"
-              style="border-color: var(--border); color: var(--text); background-color: #f8fafc;" />
-          </div>
-          <button id="reset-pin-btn" type="button"
-            class="px-3.5 py-3 rounded-xl border text-xs font-extrabold transition cursor-pointer shrink-0"
-            style="border-color: var(--border); color: var(--navy); background-color: #ffffff;">
-            تغيير
-          </button>
-        </div>
-        <p id="pin-status-msg" class="text-xs font-bold min-h-[1rem]" style="color: var(--muted);"></p>
-        <div id="teacher-match-box" class="hidden rounded-xl border px-3.5 py-2.5 text-xs font-extrabold flex items-center justify-between gap-2" style="border-color: var(--teal); background-color: #e8f5f2; color: var(--navy);">
-          <span id="teacher-match-label"></span>
-          <button id="use-teacher-label-btn" type="button" class="px-2 py-0.5 rounded-md bg-white text-[11px] cursor-pointer shrink-0" style="color: var(--teal);">تعبئة</button>
-        </div>
-      </div>
-
-      <div class="space-y-1.5">
-        <label for="custom-label" class="block text-sm font-bold" style="color: var(--navy);">الرقم المرجعي أو نص أسفل الرمز (اختياري)</label>
-        <input id="custom-label" type="text" placeholder="مثال: 01" maxlength="40"
-          class="w-full px-3.5 py-3 text-sm rounded-xl border outline-none transition bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#0c3559]/20"
-          style="border-color: var(--border); color: var(--text);" />
-      </div>
-
-      <button id="generate-btn" type="button" class="w-full py-3.5 px-4 rounded-xl text-white font-bold text-sm transition active:scale-[0.98] hover:opacity-95 cursor-pointer shadow-sm" style="background-color: var(--navy);">
-        توليد الرمز المشفّر
-      </button>
-
-      <div id="gen-error" class="hidden rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800 text-center" role="alert"></div>
-
-      <div id="gen-result" class="hidden space-y-3 pt-4 border-t text-center" style="border-color: var(--border);">
-        <div class="inline-block max-w-full p-2.5 bg-white rounded-2xl border shadow-sm" style="border-color: var(--border);">
-          <canvas id="final-canvas" class="max-w-full h-auto rounded-lg"></canvas>
-        </div>
-        <p class="text-xs font-bold" style="color: var(--teal);">✓ تم تشفير الرمز — متوافق مع ماسح وديعة المجمد</p>
-        <button id="download-btn" type="button" class="w-full py-3 px-4 rounded-xl text-white font-bold text-sm transition active:scale-[0.98] hover:opacity-95 cursor-pointer shadow-sm" style="background-color: var(--teal);">
-          تحميل الكود + الرقم كصورة (PNG)
-        </button>
-      </div>
-      <div id="qrcode-source"></div>
-    </section>
-  </main>
-
-  <script>
-    const SECRET_KEY = "WADIAA-2026-KEY";
-    const PREFIX = "WADIAA_ENC:";
-    const PIN_PREFIX = "WADIAA_PIN:";
-    const HARDCODED_FROZEN_PIN = "";
-    const PIN_STORAGE_KEY = "wadiaa_generator_frozen_pin_v1";
-
-    function encryptText(raw) {
-      if (!raw) return "";
-      let binary = "";
-      for (let i = 0; i < raw.length; i++) {
-        binary += String.fromCharCode(raw.charCodeAt(i) ^ SECRET_KEY.charCodeAt(i % SECRET_KEY.length));
-      }
-      return PREFIX + btoa(unescape(encodeURIComponent(binary)));
-    }
-
-    function convertDriveUrl(rawUrl) {
-      const trimmed = (rawUrl || "").trim();
-      if (!trimmed) return "";
-      const fileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-      if (fileMatch && fileMatch[1]) return `https://drive.google.com/file/d/${fileMatch[1]}/preview`;
-      const idMatch = trimmed.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
-      if (idMatch && idMatch[1]) return `https://drive.google.com/file/d/${idMatch[1]}/preview`;
-      return trimmed;
-    }
-
-    const driveInput = document.getElementById("drive-url");
-    const previewHint = document.getElementById("preview-hint");
-    const frozenPinInput = document.getElementById("frozen-pin-input");
-    const resetPinBtn = document.getElementById("reset-pin-btn");
-    const pinStatusMsg = document.getElementById("pin-status-msg");
-    const labelInput = document.getElementById("custom-label");
-    const generateBtn = document.getElementById("generate-btn");
-    const genError = document.getElementById("gen-error");
-    const genResult = document.getElementById("gen-result");
-    const finalCanvas = document.getElementById("final-canvas");
-    const downloadBtn = document.getElementById("download-btn");
-    const qrcodeSource = document.getElementById("qrcode-source");
-    const teacherMatchBox = document.getElementById("teacher-match-box");
-    const teacherMatchLabel = document.getElementById("teacher-match-label");
-    const useTeacherLabelBtn = document.getElementById("use-teacher-label-btn");
-    let pinFreezeTimer = null;
-    let lookupSeq = 0;
-    let lastMatchedTeacherLabel = "";
-
-    function getActivePin() {
-      if (HARDCODED_FROZEN_PIN.trim()) return HARDCODED_FROZEN_PIN.trim();
-      return (localStorage.getItem(PIN_STORAGE_KEY) || "").trim();
-    }
-
-    async function refreshTeacherLookup(pinValue) {
-      const clean = (pinValue || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      const seq = ++lookupSeq;
-      lastMatchedTeacherLabel = "";
-      if (!teacherMatchBox || !teacherMatchLabel) return;
-      if (!clean) {
-        teacherMatchBox.classList.add("hidden");
-        teacherMatchLabel.textContent = "";
-        return;
-      }
-      teacherMatchBox.classList.remove("hidden");
-      teacherMatchLabel.textContent = "جاري البحث عن اسم المعلم/المعلمة...";
-      if (typeof window.wadiaaLookupTeacherByPin === "function") {
-        const res = await window.wadiaaLookupTeacherByPin(clean);
-        if (seq !== lookupSeq) return;
-        if (res && res.label) {
-          lastMatchedTeacherLabel = res.label;
-          teacherMatchLabel.textContent = `المعلم/المعلمة: ${res.label}`;
-        } else {
-          teacherMatchLabel.textContent = `لم يُعثر على اسم مرتبط بالرقم ${clean}`;
-        }
-      }
-    }
-
-    window.wadiaaOnUsersUpdated = function () {
-      const active = getActivePin() || (frozenPinInput ? frozenPinInput.value.trim() : "");
-      if (active) refreshTeacherLookup(active);
-    };
-
-    function applyFrozenPinState(pinValue) {
-      const clean = (pinValue || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      if (!frozenPinInput || !pinStatusMsg) return;
-
-      if (HARDCODED_FROZEN_PIN.trim()) {
-        frozenPinInput.value = HARDCODED_FROZEN_PIN.trim();
-        frozenPinInput.disabled = true;
-        if (resetPinBtn) resetPinBtn.style.display = "none";
-        pinStatusMsg.style.color = "var(--teal)";
-        pinStatusMsg.textContent = `🔒 مجمد نهائياً داخل الكود: ${HARDCODED_FROZEN_PIN.trim()}`;
-        refreshTeacherLookup(HARDCODED_FROZEN_PIN.trim());
-        return;
-      }
-
-      if (clean) {
-        localStorage.setItem(PIN_STORAGE_KEY, clean);
-        frozenPinInput.value = clean;
-        frozenPinInput.disabled = true;
-        frozenPinInput.style.backgroundColor = "#e8f5f2";
-        frozenPinInput.style.borderColor = "var(--teal)";
-        pinStatusMsg.style.color = "var(--teal)";
-        pinStatusMsg.textContent = `🔒 الرقم مجمد ولا يتغير إلا إذا حذفته: ${clean}`;
-        refreshTeacherLookup(clean);
-      } else {
-        frozenPinInput.disabled = false;
-        frozenPinInput.style.backgroundColor = "#f8fafc";
-        frozenPinInput.style.borderColor = "var(--border)";
-        pinStatusMsg.style.color = "var(--muted)";
-        pinStatusMsg.textContent = "اكتب الرقم وسيتجمد تلقائياً (أو اتركه فارغاً لتوليد رمز عام)";
-        refreshTeacherLookup("");
-      }
-    }
-
-    if (useTeacherLabelBtn) {
-      useTeacherLabelBtn.addEventListener("click", () => {
-        if (lastMatchedTeacherLabel && labelInput) {
-          labelInput.value = lastMatchedTeacherLabel;
-        }
-      });
-    }
-
-    if (frozenPinInput) {
-      applyFrozenPinState(getActivePin());
-
-      const freezeNow = () => {
-        if (HARDCODED_FROZEN_PIN.trim()) return;
-        const val = frozenPinInput.value.trim();
-        if (val) applyFrozenPinState(val);
-      };
-
-      frozenPinInput.addEventListener("input", () => {
-        hideError();
-        if (pinFreezeTimer) clearTimeout(pinFreezeTimer);
-        pinFreezeTimer = setTimeout(freezeNow, 800);
-      });
-      frozenPinInput.addEventListener("change", freezeNow);
-      frozenPinInput.addEventListener("blur", freezeNow);
-      frozenPinInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          freezeNow();
-        }
-      });
-    }
-
-    if (resetPinBtn) {
-      resetPinBtn.addEventListener("click", () => {
-        if (HARDCODED_FROZEN_PIN.trim()) return;
-        localStorage.removeItem(PIN_STORAGE_KEY);
-        frozenPinInput.value = "";
-        applyFrozenPinState("");
-        frozenPinInput.focus();
-      });
-    }
-
-    function showError(msg) { genError.textContent = msg; genError.classList.remove("hidden"); }
-    function hideError() { genError.classList.add("hidden"); genError.textContent = ""; }
-
-    driveInput.addEventListener("input", () => {
-      hideError();
-      const converted = convertDriveUrl(driveInput.value);
-      previewHint.textContent = (converted && converted !== driveInput.value.trim()) ? "سيتم التحويل تلقائياً إلى: " + converted : "";
+      const cred = await createUserWithEmailAndPassword(auth, document.getElementById("signup-email").value.trim(), p1);
+      await syncUserDoc(cred.user, profile);
+      window.wadiaaSyncProfile(profile);
+      window.wadiaaSetAuthModalOpen(false);
     });
 
-    function renderFinalCanvas(customText) {
-      const qrSource = qrcodeSource.querySelector("canvas") || qrcodeSource.querySelector("img");
-      if (!qrSource) { showError("تعذر رسم رمز QR."); return; }
-      const qrSize = 360, padding = 28, text = (customText || "").trim(), textSpace = text ? 64 : 12;
-      finalCanvas.width = qrSize + padding * 2;
-      finalCanvas.height = qrSize + padding * 2 + textSpace;
-      const ctx = finalCanvas.getContext("2d");
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
-      ctx.drawImage(qrSource, padding, padding, qrSize, qrSize);
-      if (text) {
-        ctx.fillStyle = "#000000";
-        ctx.font = "bold 28px 'Tajawal', 'Inter', system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(text, finalCanvas.width / 2, padding + qrSize + 30);
-      }
-      genResult.classList.remove("hidden");
-    }
-
-    generateBtn.addEventListener("click", () => {
-      hideError();
-      const finalUrl = convertDriveUrl(driveInput.value);
-      if (!finalUrl) { showError("يرجى إدخال رابط أولاً."); genResult.classList.add("hidden"); return; }
-      const rawEncrypted = encryptText(finalUrl);
-      if (!rawEncrypted) { showError("حدث خطأ أثناء التشفير."); return; }
-
-      const activePin = getActivePin() || (frozenPinInput ? frozenPinInput.value.trim() : "");
-      const cleanPin = activePin.replace(/[^a-zA-Z0-9_-]/g, "");
-      if (activePin && !cleanPin) { showError("رقم التحقق يجب أن يكون أرقاماً أو حروفاً إنجليزية بدون مسافات."); return; }
-      if (cleanPin && !HARDCODED_FROZEN_PIN.trim()) applyFrozenPinState(cleanPin);
-
-      const payload = cleanPin ? `${PIN_PREFIX}${cleanPin}:${rawEncrypted.slice(PREFIX.length)}` : rawEncrypted;
-      qrcodeSource.innerHTML = "";
-      new QRCode(qrcodeSource, { text: payload, width: 360, height: 360, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
-      setTimeout(() => renderFinalCanvas(labelInput.value), 70);
+    document.getElementById("auth-login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await signInWithEmailAndPassword(auth, document.getElementById("login-email").value.trim(), document.getElementById("login-password").value);
+      window.wadiaaSetAuthModalOpen(false);
     });
 
-    downloadBtn.addEventListener("click", () => {
-      finalCanvas.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const name = (labelInput.value || "wadiaa-qr").trim().replace(/\s+/g, "_");
-        a.href = url;
-        a.download = `${name}.png`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-      }, "image/png");
+    document.getElementById("btn-forgot-password").addEventListener("click", async () => {
+      const email = document.getElementById("login-email").value.trim();
+      if (!email) { authMsg.textContent = "أدخل البريد أولاً."; return; }
+      await sendPasswordResetEmail(auth, email);
+      authMsg.textContent = "تم إرسال رابط الاستعادة.";
+    });
+
+    document.getElementById("btn-edit-profile-toggle").addEventListener("click", () => {
+      document.getElementById("profile-edit-panel").classList.toggle("hidden-view");
+    });
+
+    document.getElementById("btn-save-profile").addEventListener("click", async () => {
+      if (!currentUser || !currentUser.email) return;
+      const pass = document.getElementById("edit-profile-password").value;
+      await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pass));
+      const cached = JSON.parse(localStorage.getItem("wadiaa_profile_v1") || "{}");
+      const updated = {
+        pin: cached.pin || genPin(),
+        role: cached.role || "male",
+        firstName: document.getElementById("edit-profile-first-name").value.trim(),
+        lastName: document.getElementById("edit-profile-last-name").value.trim(),
+        section: document.getElementById("edit-profile-section").value.trim()
+      };
+      await syncUserDoc(currentUser, updated);
+      await updateProfile(currentUser, { displayName: `${updated.firstName} ${updated.lastName}`.trim() });
+      window.wadiaaSyncProfile(updated);
+      authMsg.textContent = "تم حفظ الاسم واللقب والقسم.";
+    });
+
+    document.getElementById("btn-auth-logout").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user || null;
+      const sessionBox = document.getElementById("auth-session-box");
+      if (!user) {
+        sessionBox.classList.add("hidden-view");
+        window.wadiaaSetAuthFormsVisible(true);
+        openAuthBtn.textContent = "الحساب";
+        openAuthBtn.classList.remove("signed-in");
+        window.wadiaaSyncProfile(null);
+        return;
+      }
+      sessionBox.classList.remove("hidden-view");
+      window.wadiaaSetAuthFormsVisible(false);
+      openAuthBtn.textContent = "متصل";
+      openAuthBtn.classList.add("signed-in");
+      document.getElementById("auth-user-email").textContent = user.email || user.uid;
+
+      let profile = {};
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) profile = snap.data();
+      } catch (_) {}
+      if (!profile.pin) profile.pin = genPin();
+      document.getElementById("auth-user-pin").textContent = profile.pin;
+      document.getElementById("auth-user-display").textContent = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
+      document.getElementById("edit-profile-first-name").value = profile.firstName || "";
+      document.getElementById("edit-profile-last-name").value = profile.lastName || "";
+      document.getElementById("edit-profile-section").value = profile.section || "";
+      await syncUserDoc(user, profile);
+      window.wadiaaSyncProfile(profile);
     });
   </script>
 </body>
