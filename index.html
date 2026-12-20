@@ -159,7 +159,8 @@
       direction: ltr;
       flex-shrink: 0;
     }
-.tab-bar {
+
+    .tab-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
@@ -253,23 +254,6 @@
     }
 
     .prompt-label { margin: 0; font-size: 15px; font-weight: 700; color: #ffffff; }
-
-    .scan-feedback {
-      margin-top: 10px;
-      padding: 9px 12px;
-      border-radius: 12px;
-      font-size: 12.5px;
-      font-weight: 800;
-      text-align: center;
-      display: none;
-    }
-
-    .scan-feedback.error {
-      display: block;
-      background: #fee2e2;
-      color: #991b1b;
-      border: 1px solid #fca5a5;
-    }
 
     .gallery-dropzone {
       display: flex;
@@ -367,7 +351,9 @@
       align-items: center;
     }
 
-    .password-input-wrap input { padding-left: 64px; }
+    .password-input-wrap input {
+      padding-left: 64px;
+    }
 
     .toggle-pass-btn {
       position: absolute;
@@ -551,6 +537,7 @@
 
     .top-btn:active { transform: scale(0.97); }
     .top-btn.back { background-color: #ffffff; color: var(--navy); }
+    .lock-badge { display: none; }
 
     .drive-arrow-guard {
       display: none;
@@ -621,7 +608,8 @@
         <div id="teacher-side-identity" class="teacher-side-identity"></div>
         <span id="teacher-side-pin" class="teacher-side-pin"></span>
       </div>
-<nav class="tab-bar" aria-label="أوضاع المسح">
+
+      <nav class="tab-bar" aria-label="أوضاع المسح">
         <button id="btn-tab-camera" class="tab-btn active" type="button">الكاميرا</button>
         <button id="btn-tab-gallery" class="tab-btn" type="button">المعرض</button>
       </nav>
@@ -649,8 +637,6 @@
         </label>
         <input id="gallery-file-input" type="file" accept="image/*" />
       </section>
-
-      <div id="scan-feedback" class="scan-feedback" role="status"></div>
     </main>
   </div>
 
@@ -666,8 +652,43 @@
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
         <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <span>PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></span>
-          <button id="btn-edit-pin-toggle" type="button" class="auth-close-btn">تعديل PIN</button>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-edit-profile-toggle" type="button" class="auth-close-btn">تعديل الاسم</button>
+            <button id="btn-edit-pin-toggle" type="button" class="auth-close-btn">تعديل PIN</button>
+          </div>
         </div>
+
+        <div id="profile-edit-panel" style="margin-top:12px;padding-top:12px;border-top:1px dashed rgba(11,138,116,0.4);">
+          <div class="auth-field" style="margin-bottom:8px;">
+            <label>النوع</label>
+            <div class="role-toggle-group" role="group" aria-label="تعديل النوع">
+              <button id="btn-edit-role-male" type="button" class="role-btn active" data-role="male">معلم</button>
+              <button id="btn-edit-role-female" type="button" class="role-btn" data-role="female">معلمة</button>
+            </div>
+            <input id="edit-profile-role" type="hidden" value="male" />
+          </div>
+          <div class="name-row" style="margin-bottom:8px;">
+            <div class="auth-field" style="margin-bottom:0;">
+              <label for="edit-profile-first-name">الاسم</label>
+              <input id="edit-profile-first-name" type="text" autocomplete="given-name" placeholder="الاسم" />
+            </div>
+            <div class="auth-field" style="margin-bottom:0;">
+              <label for="edit-profile-last-name">اللقب</label>
+              <input id="edit-profile-last-name" type="text" autocomplete="family-name" placeholder="اللقب" />
+            </div>
+          </div>
+          <div class="auth-field" style="margin-bottom:8px;">
+            <label for="edit-profile-section">القسم</label>
+            <input id="edit-profile-section" type="text" placeholder="مثال: السنة الأولى ابتدائي" />
+          </div>
+          <div class="auth-field" style="margin-bottom:8px;">
+            <label for="edit-profile-password">كلمة سر الحساب (لتأكيد التعديل)</label>
+            <input id="edit-profile-password" type="password" autocomplete="current-password" placeholder="••••••••" />
+            <button id="btn-auth-logout" class="auth-logout-btn" style="margin-top:10px;" type="button">تسجيل الخروج</button>
+          </div>
+          <button id="btn-save-profile" type="button" class="auth-submit-btn">حفظ الإعدادات</button>
+        </div>
+
         <div id="pin-edit-panel" class="hidden-view" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(11,138,116,0.4);">
           <div class="auth-field" style="margin-bottom:8px;">
             <label for="edit-pin-passcode">كلمة السر</label>
@@ -679,7 +700,6 @@
           </div>
           <button id="btn-save-new-pin" type="button" class="auth-submit-btn">حفظ PIN الجديد</button>
         </div>
-        <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
       </div>
 
       <div id="auth-forms-wrapper">
@@ -765,6 +785,7 @@
         </div>
       </div>
       <div class="file-topbar-actions">
+        <span class="lock-badge hidden-lock" aria-hidden="true">مجمّد</span>
         <button id="back-to-scan-btn" class="top-btn back" type="button">مسح جديد</button>
       </div>
     </header>
@@ -778,126 +799,221 @@
   </section>
 
   <script>
+    (function () {
+      const modal = document.getElementById("auth-modal");
+      const openBtn = document.getElementById("open-auth-modal-btn");
+      const closeBtn = document.getElementById("close-auth-modal-btn");
+      const loginTab = document.getElementById("tab-auth-login");
+      const signupTab = document.getElementById("tab-auth-signup");
+      const loginForm = document.getElementById("auth-login-form");
+      const signupForm = document.getElementById("auth-signup-form");
+      const formsWrapper = document.getElementById("auth-forms-wrapper");
+      const msgEl = document.getElementById("auth-msg");
+      const roleMaleBtn = document.getElementById("btn-role-male");
+      const roleFemaleBtn = document.getElementById("btn-role-female");
+      const roleInput = document.getElementById("signup-role");
+
+      function setRole(role) {
+        const isFemale = role === "female";
+        if (roleInput) roleInput.value = isFemale ? "female" : "male";
+        if (roleMaleBtn) { roleMaleBtn.classList.toggle("active", !isFemale); roleMaleBtn.disabled = false; }
+        if (roleFemaleBtn) { roleFemaleBtn.classList.toggle("active", isFemale); roleFemaleBtn.disabled = false; }
+      }
+
+      if (roleMaleBtn) roleMaleBtn.addEventListener("click", () => setRole("male"));
+      if (roleFemaleBtn) roleFemaleBtn.addEventListener("click", () => setRole("female"));
+
+      window.wadiaaSetAuthModalOpen = function (isOpen) {
+        if (!modal) return;
+        modal.classList.toggle("open", isOpen);
+      };
+
+      window.wadiaaSetAuthFormsVisible = function (isVisible) {
+        if (!formsWrapper) return;
+        formsWrapper.classList.toggle("hidden-view", !isVisible);
+      };
+
+      function switchAuthTab(mode) {
+        const isSignup = mode === "signup";
+        if (loginTab) loginTab.classList.toggle("active", !isSignup);
+        if (signupTab) signupTab.classList.toggle("active", isSignup);
+        if (loginForm) loginForm.classList.toggle("hidden-view", isSignup);
+        if (signupForm) signupForm.classList.toggle("hidden-view", !isSignup);
+        if (msgEl) { msgEl.textContent = ""; msgEl.className = ""; }
+      }
+
+      if (openBtn) openBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(true));
+      if (closeBtn) closeBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
+      if (modal) modal.addEventListener("click", (e) => { if (e.target === modal) window.wadiaaSetAuthModalOpen(false); });
+
+      document.addEventListener("click", (e) => {
+        const toggleBtn = e.target.closest ? e.target.closest(".toggle-pass-btn") : null;
+        if (toggleBtn) {
+          const targetId = toggleBtn.getAttribute("data-target");
+          const inputEl = targetId ? document.getElementById(targetId) : null;
+          if (inputEl) {
+            const isHidden = inputEl.type === "password";
+            inputEl.type = isHidden ? "text" : "password";
+            toggleBtn.textContent = isHidden ? "إخفاء" : "إظهار";
+          }
+          return;
+        }
+        const tab = e.target.closest ? e.target.closest("#tab-auth-login, #tab-auth-signup") : null;
+        if (!tab) return;
+        e.preventDefault();
+        switchAuthTab(tab.id === "tab-auth-signup" ? "signup" : "login");
+      }, true);
+    })();
+  </script>
+
+  <script>
     const SECRET_KEY = "WADIAA-2026-KEY";
     const PREFIX = "WADIAA_ENC:";
     const PIN_PREFIX = "WADIAA_PIN:";
-    const SCH_PREFIX = "WADIAA_SCH:";
+    const HARDCODED_FROZEN_PIN = "";
     const ADMIN_PASSCODE = "Wadiaa..002231";
-    const LOCK_STORAGE_KEY = "wadiaa_qr_lock_v1";
+    const PIN_STORAGE_KEY = "wadiaa_frozen_pin_v2";
     const PROFILE_STORAGE_KEY = "wadiaa_profile_v1";
     const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
+
     const teacherSideBar = document.getElementById("teacher-side-bar");
     const teacherSideIdentity = document.getElementById("teacher-side-identity");
     const teacherSidePin = document.getElementById("teacher-side-pin");
     const authUserDisplay = document.getElementById("auth-user-display");
     const fileTopbarSub = document.getElementById("file-topbar-sub");
-    const scanFeedback = document.getElementById("scan-feedback");
 
-    function cleanKey(val) {
-      return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+    function formatTeacherLabel(firstName, lastName, role, section) {
+      const fullName = [String(firstName || "").trim(), String(lastName || "").trim()].filter(Boolean).join(" ");
+      const roleWord = role === "female" ? "معلمة" : "معلم";
+      const base = fullName ? `${fullName} ${roleWord}` : "";
+      const sec = String(section || "").trim();
+      return base ? (sec ? `${base} — ${sec}` : base) : (sec || "");
     }
 
-    function showScanError(msg) {
-      if (!scanFeedback) return;
-      scanFeedback.textContent = msg;
-      scanFeedback.className = "scan-feedback error";
-    }
-
-    function clearScanError() {
-      if (!scanFeedback) return;
-      scanFeedback.textContent = "";
-      scanFeedback.className = "scan-feedback";
-    }
-async function sha256Hex(str) {
-      if (window.crypto && window.crypto.subtle && typeof TextEncoder === "function") {
-        const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    function getActivePin() {
+      if (HARDCODED_FROZEN_PIN.trim()) return HARDCODED_FROZEN_PIN.trim();
+      const storedPin = (localStorage.getItem(PIN_STORAGE_KEY) || "").trim();
+      if (storedPin) return storedPin;
+      try {
+        const prof = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}");
+        return String(prof.pin || "").trim();
+      } catch (_) {
+        return "";
       }
-      return str;
-    }
-function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
-      const key = `${SECRET_KEY}|PIN:${cleanKey(pinVal)}|SCH:${cleanKey(schoolVal)}`;
-      const binaryStr = atob(encodedPart);
-      let decoded = "";
-      for (let i = 0; i < binaryStr.length; i++) {
-        decoded += String.fromCharCode(binaryStr.charCodeAt(i) ^ key.charCodeAt(i % key.length));
-      }
-      return decodeURIComponent(escape(decoded));
     }
 
-    function xorDecodeLegacy(encodedPart) {
+    window.wadiaaSyncProfile = function (profile) {
+      const firstName = String((profile && profile.firstName) || "").trim();
+      const lastName = String((profile && profile.lastName) || "").trim();
+      const section = String((profile && profile.section) || "").trim();
+      const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      const role = (profile && profile.role) === "female" ? "female" : "male";
+      const formatted = formatTeacherLabel(firstName, lastName, role, section);
+
+      if (formatted || cleanPin) {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ firstName, lastName, section, role, pin: cleanPin }));
+      } else {
+        localStorage.removeItem(PROFILE_STORAGE_KEY);
+      }
+
+      if (cleanPin && !HARDCODED_FROZEN_PIN.trim()) {
+        localStorage.setItem(PIN_STORAGE_KEY, cleanPin);
+      } else if (!cleanPin && !HARDCODED_FROZEN_PIN.trim()) {
+        localStorage.removeItem(PIN_STORAGE_KEY);
+      }
+
+      if (authUserDisplay) authUserDisplay.textContent = formatted || "";
+
+      if (teacherSideBar && teacherSideIdentity && teacherSidePin) {
+        if (formatted || cleanPin) {
+          teacherSideIdentity.textContent = formatted || "حساب متصل";
+          teacherSidePin.textContent = cleanPin ? `PIN: ${cleanPin}` : "";
+          teacherSideBar.classList.add("visible");
+        } else {
+          teacherSideIdentity.textContent = "";
+          teacherSidePin.textContent = "";
+          teacherSideBar.classList.remove("visible");
+        }
+      }
+
+      if (fileTopbarSub) {
+        fileTopbarSub.textContent = formatted
+          ? (cleanPin ? `${formatted} — PIN: ${cleanPin}` : formatted)
+          : (cleanPin ? `PIN: ${cleanPin}` : "");
+      }
+    };
+
+    window.wadiaaSyncAccountPin = function (pinValue) {
+      let current = {};
+      try { current = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
+      window.wadiaaSyncProfile({ ...current, pin: pinValue });
+    };
+
+    (function initSavedProfile() {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
+      const pin = getActivePin() || saved.pin || "";
+      if (saved.firstName || saved.lastName || saved.section || pin) {
+        window.wadiaaSyncProfile({ ...saved, pin });
+      }
+    })();
+
+    function xorDecodeBase64(encodedPart, keyStr) {
       const binaryStr = atob(encodedPart);
       const unxoredBytes = new Uint8Array(binaryStr.length);
       for (let i = 0; i < binaryStr.length; i++) {
-        unxoredBytes[i] = binaryStr.charCodeAt(i) ^ SECRET_KEY.charCodeAt(i % SECRET_KEY.length);
+        unxoredBytes[i] = binaryStr.charCodeAt(i) ^ keyStr.charCodeAt(i % keyStr.length);
       }
       return new TextDecoder("utf-8", { fatal: true }).decode(unxoredBytes);
-    }
-
-    function getStoredLock() {
-      let cached = {};
-      try { cached = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
-      let lock = {};
-      try { lock = JSON.parse(localStorage.getItem(LOCK_STORAGE_KEY) || "{}"); } catch (_) {}
-      return {
-        school: cleanKey(lock.school || cached.school || ""),
-        pin: cleanKey(lock.pin || cached.pin || ""),
-        passHash: String(lock.passHash || "")
-      };
     }
 
     function decryptPayload(rawText) {
       if (typeof rawText !== "string") return null;
       const trimmed = rawText.trim();
-      let qrPin = "";
-      let qrSchool = "";
       let encodedPart = "";
+      let qrPin = "";
+      const activePin = getActivePin();
 
-      if (trimmed.startsWith(SCH_PREFIX)) {
-        const m = trimmed.match(/^WADIAA_SCH:([^:]*):(?:WADIAA_PIN:|PIN:)?([^:]*):(.+)$/);
-        if (!m) return null;
-        qrSchool = cleanKey(m[1]);
-        qrPin = cleanKey(m[2]);
-        encodedPart = m[3].trim();
+      if (trimmed.startsWith(PIN_PREFIX)) {
+        const rest = trimmed.slice(PIN_PREFIX.length);
+        const colonIdx = rest.indexOf(":");
+        if (colonIdx <= 0) return null;
+        qrPin = rest.slice(0, colonIdx).trim();
+        encodedPart = rest.slice(colonIdx + 1).trim();
+        if (!activePin || activePin !== qrPin) return null;
+      } else if (trimmed.startsWith(PREFIX)) {
+        encodedPart = trimmed.slice(PREFIX.length).trim();
+        if (activePin) return null;
       } else {
         return null;
       }
+      if (!encodedPart) return null;
 
-      if (!qrPin || !qrSchool || !encodedPart) return null;
+      const candidateKeys = qrPin
+        ? [`${SECRET_KEY}|PIN:${qrPin}`, SECRET_KEY]
+        : [SECRET_KEY];
 
-      const lock = getStoredLock();
-      if (!lock.school || !lock.pin) return null;
-      if (qrSchool !== lock.school || qrPin !== lock.pin) return null;
-
-      let plain = "";
-      try {
-        plain = xorDecodeComposite(encodedPart, qrPin, qrSchool);
-      } catch (_) {
-        return null;
+      for (const k of candidateKeys) {
+        try {
+          const decoded = xorDecodeBase64(encodedPart, k);
+          if (decoded) return decoded;
+        } catch (_) {}
       }
-
-      try {
-        const obj = JSON.parse(plain);
-        if (obj && typeof obj.url === "string") {
-          const objSchool = cleanKey(obj.school);
-          const objPin = cleanKey(obj.pin);
-          const objPassHash = String(obj.passHash || obj.secretHash || "");
-          if (!objSchool || !objPin || objSchool !== qrSchool || objPin !== qrPin) return null;
-          if (lock.passHash && objPassHash !== lock.passHash) return null;
-          return {
-            url: obj.url,
-            school: objSchool,
-            pin: objPin
-          };
-        }
-      } catch (_) {}
-
       return null;
     }
 
     function extractValidHttpUrl(decryptedText) {
       if (typeof decryptedText !== "string") return null;
-      const rawCandidate = decryptedText.includes(" | ") ? decryptedText.split(" | ")[0].trim() : decryptedText.trim();
+      let rawCandidate = decryptedText.trim();
+      if (rawCandidate.startsWith("{")) {
+        try {
+          const obj = JSON.parse(rawCandidate);
+          if (obj && typeof obj.url === "string") {
+            rawCandidate = obj.url.trim();
+          }
+        } catch (_) {}
+      }
+      if (rawCandidate.includes(" | ")) rawCandidate = rawCandidate.split(" | ")[0].trim();
       if (!/^https?:\/\//i.test(rawCandidate)) return null;
       try {
         const urlObj = new URL(rawCandidate);
@@ -931,7 +1047,7 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
-    let activeStream = null, isScanning = false, isStarting = false, rafId = null, frameLoadTimer = null;
+    let currentTab = "camera", activeStream = null, isScanning = false, isStarting = false, rafId = null, frameLoadTimer = null;
 
     function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
 
@@ -959,7 +1075,6 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
     }
 
     function openStandaloneFilePage(validUrl, rawQrValue) {
-      clearScanError();
       stopCameraTracks();
       renderMiniQr(rawQrValue);
       scannerScreen.style.display = "none";
@@ -972,27 +1087,10 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
     }
 
     function handleScannedData(rawQrValue) {
-      const lock = getStoredLock();
-      if (!lock.school || !lock.pin) {
-        showScanError("يجب ضبط رقم المدرسة ورمز PIN في الحساب أولاً.");
-        return false;
-      }
       const decrypted = decryptPayload(rawQrValue);
-      if (!decrypted || !decrypted.url) {
-        showScanError("تم رفض الكود: رقم المدرسة أو PIN أو كلمة السر غير متطابقة.");
-        return false;
-      }
-      const validUrl = extractValidHttpUrl(decrypted.url);
-      if (!validUrl) {
-        showScanError("الرابط داخل الكود غير صالح.");
-        return false;
-      }
-      if (fileTopbarSub) {
-        const parts = [];
-        if (decrypted.school) parts.push(`مدرسة: ${decrypted.school}`);
-        if (decrypted.pin) parts.push(`PIN: ${decrypted.pin}`);
-        fileTopbarSub.textContent = parts.join(" — ");
-      }
+      if (!decrypted) return false;
+      const validUrl = extractValidHttpUrl(decrypted);
+      if (!validUrl) return false;
       openStandaloneFilePage(validUrl, rawQrValue);
       return true;
     }
@@ -1000,7 +1098,6 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
     async function launchCamera() {
       if (isStarting || isScanning) return;
       isStarting = true;
-      clearScanError();
       setCameraPrompt("جاري تشغيل الكاميرا...");
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
@@ -1031,7 +1128,6 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
 
     function scanGalleryFile(file) {
       if (!file) return;
-      clearScanError();
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
@@ -1040,69 +1136,18 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
           offscreenCanvas.height = img.naturalHeight || img.height;
           offscreenCtx.drawImage(img, 0, 0);
           const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
-          if (!code || !code.data) {
-            showScanError("لم يتم العثور على رمز QR في الصورة.");
-            return;
-          }
-          handleScannedData(code.data);
+          if (code && code.data) handleScannedData(code.data);
         };
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
     }
 
-    btnTabCamera.addEventListener("click", () => { btnTabCamera.classList.add("active"); btnTabGallery.classList.remove("active"); panelCamera.classList.add("active"); panelGallery.classList.remove("active"); clearScanError(); setCameraPrompt(DEFAULT_CAMERA_LABEL); });
-    btnTabGallery.addEventListener("click", () => { stopCameraTracks(); btnTabGallery.classList.add("active"); btnTabCamera.classList.remove("active"); panelGallery.classList.add("active"); panelCamera.classList.remove("active"); clearScanError(); galleryFileInput.value = ""; });
+    btnTabCamera.addEventListener("click", () => { currentTab = "camera"; btnTabCamera.classList.add("active"); btnTabGallery.classList.remove("active"); panelCamera.classList.add("active"); panelGallery.classList.remove("active"); setCameraPrompt(DEFAULT_CAMERA_LABEL); });
+    btnTabGallery.addEventListener("click", () => { stopCameraTracks(); currentTab = "gallery"; btnTabGallery.classList.add("active"); btnTabCamera.classList.remove("active"); panelGallery.classList.add("active"); panelCamera.classList.remove("active"); galleryFileInput.value = ""; });
     cameraViewport.addEventListener("click", launchCamera);
     galleryFileInput.addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) scanGalleryFile(f); });
-    backToScanBtn.addEventListener("click", () => { fileStatusMsg.classList.remove("visible"); filePage.classList.remove("active"); fileFrame.src = "about:blank"; scannerScreen.style.display = "flex"; clearScanError(); setCameraPrompt(DEFAULT_CAMERA_LABEL); });
-
-    const modal = document.getElementById("auth-modal");
-    const formsWrapper = document.getElementById("auth-forms-wrapper");
-    const msgEl = document.getElementById("auth-msg");
-    const roleMaleBtn = document.getElementById("btn-role-male");
-    const roleFemaleBtn = document.getElementById("btn-role-female");
-    const roleInput = document.getElementById("signup-role");
-
-    function setRole(role) {
-      const isFemale = role === "female";
-      if (roleInput) roleInput.value = isFemale ? "female" : "male";
-      if (roleMaleBtn) roleMaleBtn.classList.toggle("active", !isFemale);
-      if (roleFemaleBtn) roleFemaleBtn.classList.toggle("active", isFemale);
-    }
-    if (roleMaleBtn) roleMaleBtn.addEventListener("click", () => setRole("male"));
-    if (roleFemaleBtn) roleFemaleBtn.addEventListener("click", () => setRole("female"));
-
-    document.getElementById("open-auth-modal-btn").addEventListener("click", () => modal.classList.add("open"));
-    document.getElementById("close-auth-modal-btn").addEventListener("click", () => modal.classList.remove("open"));
-    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
-
-    document.addEventListener("click", (e) => {
-      const toggleBtn = e.target.closest ? e.target.closest(".toggle-pass-btn") : null;
-      if (toggleBtn) {
-        const targetId = toggleBtn.getAttribute("data-target");
-        const inputEl = targetId ? document.getElementById(targetId) : null;
-        if (inputEl) {
-          const isHidden = inputEl.type === "password";
-          inputEl.type = isHidden ? "text" : "password";
-          toggleBtn.textContent = isHidden ? "إخفاء" : "إظهار";
-        }
-        return;
-      }
-      const tab = e.target.closest ? e.target.closest("#tab-auth-login, #tab-auth-signup") : null;
-      if (!tab) return;
-      e.preventDefault();
-      const isSignup = tab.id === "tab-auth-signup";
-      document.getElementById("tab-auth-login").classList.toggle("active", !isSignup);
-      document.getElementById("tab-auth-signup").classList.toggle("active", isSignup);
-      document.getElementById("auth-login-form").classList.toggle("hidden-view", isSignup);
-      document.getElementById("auth-signup-form").classList.toggle("hidden-view", !isSignup);
-      msgEl.textContent = "";
-      msgEl.className = "";
-    }, true);
-
-    window.wadiaaSetAuthModalOpen = (isOpen) => modal.classList.toggle("open", isOpen);
-    window.wadiaaSetAuthFormsVisible = (isVisible) => formsWrapper.classList.toggle("hidden-view", !isVisible);
+    backToScanBtn.addEventListener("click", () => { fileStatusMsg.classList.remove("visible"); filePage.classList.remove("active"); fileFrame.src = "about:blank"; scannerScreen.style.display = "flex"; setCameraPrompt(DEFAULT_CAMERA_LABEL); });
   </script>
 
   <script type="module">
@@ -1113,9 +1158,21 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
       signInWithEmailAndPassword,
       sendPasswordResetEmail,
       signOut,
-      onAuthStateChanged
+      onAuthStateChanged,
+      updateProfile,
+      EmailAuthProvider,
+      reauthenticateWithCredential
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      query,
+      where,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAlVAJaYSSJq-ezXVV2Cel6s2KAAjmecf4",
@@ -1133,55 +1190,192 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
     const sessionBox = document.getElementById("auth-session-box");
-    const formsWrapper = document.getElementById("auth-forms-wrapper");
     const userEmailSpan = document.getElementById("auth-user-email");
     const userPinSpan = document.getElementById("auth-user-pin");
-    const msgEl = document.getElementById("auth-msg");
-
-    const loginForm = document.getElementById("auth-login-form");
     const signupForm = document.getElementById("auth-signup-form");
+    const loginForm = document.getElementById("auth-login-form");
     const forgotBtn = document.getElementById("btn-forgot-password");
-    const editPinToggleBtn = document.getElementById("btn-edit-pin-toggle");
-    const pinEditPanel = document.getElementById("pin-edit-panel");
-    const saveNewPinBtn = document.getElementById("btn-save-new-pin");
+    const logoutBtn = document.getElementById("btn-auth-logout");
+    const authMsg = document.getElementById("auth-msg");
 
-    let currentAuthUser = null;
-
-    function showMsg(text, isError) {
-      msgEl.textContent = text;
-      msgEl.className = isError ? "error" : "success";
+    function showAuthMsg(text, isError) {
+      authMsg.textContent = text;
+      authMsg.className = isError ? "error" : "success";
     }
 
-    function genPin() {
+    function generateSixDigitPin() {
       const arr = new Uint32Array(1);
       window.crypto.getRandomValues(arr);
       return String(100000 + (arr[0] % 900000));
     }
 
+    function cleanPin(val) {
+      return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+    }
+
+    function cleanText(val) {
+      return String(val || "").trim().replace(/\s+/g, " ");
+    }
+
+    function cleanRole(val) {
+      return val === "female" ? "female" : "male";
+    }
+
+    async function sha256Hex(str) {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder === "function") {
+        const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return str;
+    }
+
+    async function persistProfileToCloud(user, emailKey, profile) {
+      const payload = {
+        uid: user.uid,
+        email: emailKey,
+        pin: profile.pin,
+        firstName: profile.firstName || "",
+        lastName: profile.lastName || "",
+        section: profile.section || "",
+        role: cleanRole(profile.role),
+        updatedAt: Date.now()
+      };
+      await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+      if (emailKey) {
+        await setDoc(doc(db, "users", emailKey), payload, { merge: true });
+      }
+    }
+
+    async function loadOrCreateUserProfile(user, allowCreateIfMissing, preferredProfile) {
+      const emailKey = (user.email || "").trim().toLowerCase();
+      const uidLocalKey = "wadiaa_user_profile_" + user.uid;
+      const emailLocalKey = emailKey ? "wadiaa_email_profile_" + emailKey : "";
+
+      if (userPinSpan) userPinSpan.textContent = "جاري الجلب...";
+
+      let foundPin = "";
+      let firstName = cleanText(preferredProfile && preferredProfile.firstName);
+      let lastName = cleanText(preferredProfile && preferredProfile.lastName);
+      let section = cleanText(preferredProfile && preferredProfile.section);
+      let role = preferredProfile && preferredProfile.role ? cleanRole(preferredProfile.role) : "";
+      let lastError = null;
+
+      try {
+        const uidSnap = await getDoc(doc(db, "users", user.uid));
+        if (uidSnap.exists()) {
+          const d = uidSnap.data() || {};
+          if (cleanPin(d.pin)) foundPin = cleanPin(d.pin);
+          if (!firstName && cleanText(d.firstName)) firstName = cleanText(d.firstName);
+          if (!lastName && cleanText(d.lastName)) lastName = cleanText(d.lastName);
+          if (!section && cleanText(d.section)) section = cleanText(d.section);
+          if (!role && d.role) role = cleanRole(d.role);
+        }
+      } catch (e) { lastError = e; }
+
+      if ((!foundPin || !firstName || !lastName || !role) && emailKey) {
+        try {
+          const emailSnap = await getDoc(doc(db, "users", emailKey));
+          if (emailSnap.exists()) {
+            const d = emailSnap.data() || {};
+            if (!foundPin && cleanPin(d.pin)) foundPin = cleanPin(d.pin);
+            if (!firstName && cleanText(d.firstName)) firstName = cleanText(d.firstName);
+            if (!lastName && cleanText(d.lastName)) lastName = cleanText(d.lastName);
+            if (!section && cleanText(d.section)) section = cleanText(d.section);
+            if (!role && d.role) role = cleanRole(d.role);
+          }
+        } catch (e) { lastError = e; }
+      }
+
+      if ((!foundPin || !firstName || !lastName || !role) && emailKey) {
+        try {
+          const q = query(collection(db, "users"), where("email", "==", emailKey));
+          const snap = await getDocs(q);
+          snap.forEach((docItem) => {
+            const d = docItem.data() || {};
+            if (!foundPin && cleanPin(d.pin)) foundPin = cleanPin(d.pin);
+            if (!firstName && cleanText(d.firstName)) firstName = cleanText(d.firstName);
+            if (!lastName && cleanText(d.lastName)) lastName = cleanText(d.lastName);
+            if (!section && cleanText(d.section)) section = cleanText(d.section);
+            if (!role && d.role) role = cleanRole(d.role);
+          });
+        } catch (e) { lastError = e; }
+      }
+
+      let cachedObj = {};
+      try {
+        cachedObj = JSON.parse(
+          (emailLocalKey && localStorage.getItem(emailLocalKey)) ||
+          localStorage.getItem(uidLocalKey) ||
+          "{}"
+        );
+      } catch (_) {}
+
+      if (!firstName) firstName = cleanText(cachedObj.firstName);
+      if (!lastName) lastName = cleanText(cachedObj.lastName);
+      if (!section) section = cleanText(cachedObj.section);
+      if (!role) role = cleanRole(cachedObj.role || "male");
+
+      if (foundPin) {
+        const finalProfile = { pin: foundPin, firstName, lastName, section, role };
+        localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
+        if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(finalProfile));
+        try { await persistProfileToCloud(user, emailKey, finalProfile); } catch (_) {}
+      } else if (allowCreateIfMissing) {
+        foundPin = cleanPin(cachedObj.pin) || generateSixDigitPin();
+        const finalProfile = { pin: foundPin, firstName, lastName, section, role };
+        localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
+        if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(finalProfile));
+        try { await persistProfileToCloud(user, emailKey, finalProfile); } catch (e) { lastError = e; }
+      } else {
+        foundPin = cleanPin(cachedObj.pin);
+      }
+
+      const displayLabel = [firstName, lastName, role === "female" ? "معلمة" : "معلم"].filter(Boolean).join(" ");
+      if (displayLabel && user.displayName !== displayLabel) {
+        try { await updateProfile(user, { displayName: displayLabel }); } catch (_) {}
+      }
+
+      if (foundPin) {
+        if (userPinSpan) userPinSpan.textContent = foundPin;
+        if (window.wadiaaSyncProfile) window.wadiaaSyncProfile({ pin: foundPin, firstName, lastName, section, role });
+      } else {
+        const reason = lastError && (lastError.code || lastError.message) ? ` (${lastError.code || lastError.message})` : "";
+        if (userPinSpan) userPinSpan.textContent = "تعذر الجلب من السحابة" + reason;
+        showAuthMsg("تعذر جلب PIN القديم من Firestore" + reason, true);
+      }
+
+      return { pin: foundPin, firstName, lastName, role };
+    }
+
     signupForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const role = document.getElementById("signup-role").value === "female" ? "female" : "male";
-      const firstName = document.getElementById("signup-first-name").value.trim();
-      const lastName = document.getElementById("signup-last-name").value.trim();
-      const section = document.getElementById("signup-section").value.trim();
+      const role = cleanRole(document.getElementById("signup-role").value);
+      const firstName = cleanText(document.getElementById("signup-first-name").value);
+      const lastName = cleanText(document.getElementById("signup-last-name").value);
+      const section = cleanText(document.getElementById("signup-section").value);
       const email = document.getElementById("signup-email").value.trim();
       const password = document.getElementById("signup-password").value;
       const passwordConfirm = document.getElementById("signup-password-confirm").value;
+      const btn = document.getElementById("btn-signup-submit");
       if (password !== passwordConfirm) {
-        showMsg("كلمتا المرور غير متطابقتين.", true);
+        showAuthMsg("كلمتا المرور غير متطابقتين.", true);
         return;
       }
+      btn.disabled = true;
+      showAuthMsg("جاري إنشاء الحساب وتوليد PIN...", false);
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const pin = genPin();
-        const profile = { uid: cred.user.uid, email, firstName, lastName, section, role, pin, updatedAt: Date.now() };
-        await setDoc(doc(db, "users", cred.user.uid), profile, { merge: true });
-        await setDoc(doc(db, "users", pin), profile, { merge: true });
-        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, role });
         signupForm.reset();
-        modal.classList.remove("open");
+        document.getElementById("signup-role").value = "male";
+        document.getElementById("btn-role-male").classList.add("active");
+        document.getElementById("btn-role-female").classList.remove("active");
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(false);
+        if (window.wadiaaSetAuthModalOpen) window.wadiaaSetAuthModalOpen(false);
       } catch (err) {
-        showMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
+        showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
+      } finally {
+        btn.disabled = false;
       }
     });
 
@@ -1189,101 +1383,225 @@ function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
       e.preventDefault();
       const email = document.getElementById("login-email").value.trim();
       const password = document.getElementById("login-password").value;
+      const btn = document.getElementById("btn-login-submit");
+      btn.disabled = true;
+      showAuthMsg("جاري تسجيل الدخول...", false);
       try {
-        await signInWithEmailAndPassword(auth, email, password);
-        modal.classList.remove("open");
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        await loadOrCreateUserProfile(cred.user, true, null);
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(false);
+        if (window.wadiaaSetAuthModalOpen) window.wadiaaSetAuthModalOpen(false);
       } catch (err) {
-        showMsg("بيانات الدخول غير صحيحة.", true);
+        showAuthMsg("بيانات الدخول غير صحيحة.", true);
+      } finally {
+        btn.disabled = false;
       }
     });
 
-    if (forgotBtn) {
-      forgotBtn.addEventListener("click", async () => {
-        const email = document.getElementById("login-email").value.trim();
-        if (!email) {
-          showMsg("أدخل بريدك الإلكتروني أولاً.", true);
-          return;
-        }
-        try {
-          await sendPasswordResetEmail(auth, email);
-          showMsg("تم إرسال رابط استعادة كلمة المرور.", false);
-        } catch (err) {
-          showMsg("تعذر إرسال رابط الاستعادة.", true);
-        }
-      });
-    }
+    forgotBtn.addEventListener("click", async () => {
+      const email = document.getElementById("login-email").value.trim();
+      if (!email) {
+        showAuthMsg("أدخل بريدك الإلكتروني أولاً ثم اضغط نسيت كلمة المرور.", true);
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showAuthMsg("تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.", false);
+      } catch (err) {
+        showAuthMsg("تعذر إرسال رابط الاستعادة: " + (err.code || err.message), true);
+      }
+    });
+
+    const editPinToggleBtn = document.getElementById("btn-edit-pin-toggle");
+    const pinEditPanel = document.getElementById("pin-edit-panel");
+    const editPinPasscodeInput = document.getElementById("edit-pin-passcode");
+    const editPinNewValueInput = document.getElementById("edit-pin-new-value");
+    const saveNewPinBtn = document.getElementById("btn-save-new-pin");
+    let currentAuthUser = null;
 
     if (editPinToggleBtn && pinEditPanel) {
       editPinToggleBtn.addEventListener("click", () => {
+        if (profileEditPanel) profileEditPanel.classList.add("hidden-view");
         pinEditPanel.classList.toggle("hidden-view");
+        if (!pinEditPanel.classList.contains("hidden-view") && editPinPasscodeInput) {
+          editPinPasscodeInput.focus();
+        }
       });
     }
 
     if (saveNewPinBtn) {
       saveNewPinBtn.addEventListener("click", async () => {
         if (!currentAuthUser) return;
-        const passVal = (document.getElementById("edit-pin-passcode").value || "").trim();
-        const nextPin = cleanKey(document.getElementById("edit-pin-new-value").value);
-        if (!passVal || !nextPin) {
-          showMsg("أدخل كلمة السر والـ PIN الجديد.", true);
-          return;
-        }
+        const passVal = (editPinPasscodeInput && editPinPasscodeInput.value || "").trim();
+        const nextPin = cleanPin(editPinNewValueInput && editPinNewValueInput.value);
+        if (!passVal) { showAuthMsg("أدخل كلمة السر أولاً.", true); return; }
         const enteredHash = await sha256Hex(passVal);
         const expectedHash = await sha256Hex(ADMIN_PASSCODE);
-        if (enteredHash !== expectedHash) {
-          showMsg("كلمة السر غير صحيحة.", true);
-          return;
-        }
+        if (enteredHash !== expectedHash) { showAuthMsg("كلمة السر غير صحيحة.", true); return; }
+        if (!nextPin) { showAuthMsg("أدخل رمز PIN الجديد.", true); return; }
+
+        const emailKey = (currentAuthUser.email || "").trim().toLowerCase();
+        const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
+        const emailLocalKey = emailKey ? "wadiaa_email_profile_" + emailKey : "";
         let cached = {};
-        try { cached = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
-        const updated = { ...cached, pin: nextPin, updatedAt: Date.now() };
-        await setDoc(doc(db, "users", currentAuthUser.uid), updated, { merge: true });
-        await setDoc(doc(db, "users", nextPin), updated, { merge: true });
-        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updated));
-        localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify({
-          school: cleanKey(updated.school || ""),
+        try {
+          cached = JSON.parse(
+            (emailLocalKey && localStorage.getItem(emailLocalKey)) ||
+            localStorage.getItem(uidLocalKey) ||
+            "{}"
+          );
+        } catch (_) {}
+
+        const updatedProfile = {
           pin: nextPin,
-          passHash: enteredHash
-        }));
-        userPinSpan.textContent = nextPin;
-        teacherSidePin.textContent = `PIN: ${nextPin}`;
-        pinEditPanel.classList.add("hidden-view");
-        showMsg("تم تحديث PIN بنجاح.", false);
+          firstName: cleanText(cached.firstName),
+          lastName: cleanText(cached.lastName),
+          section: cleanText(cached.section),
+          role: cleanRole(cached.role || "male")
+        };
+
+        localStorage.setItem("wadiaa_frozen_pin_v2", nextPin);
+        localStorage.setItem(uidLocalKey, JSON.stringify(updatedProfile));
+        if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(updatedProfile));
+
+        try { await persistProfileToCloud(currentAuthUser, emailKey, updatedProfile); } catch (_) {}
+
+        if (userPinSpan) userPinSpan.textContent = nextPin;
+        if (window.wadiaaSyncProfile) window.wadiaaSyncProfile(updatedProfile);
+        if (editPinPasscodeInput) editPinPasscodeInput.value = "";
+        if (editPinNewValueInput) editPinNewValueInput.value = "";
+        if (pinEditPanel) pinEditPanel.classList.add("hidden-view");
+        showAuthMsg("تم تحديث PIN بنجاح.", false);
       });
     }
 
-    document.getElementById("btn-auth-logout").addEventListener("click", () => signOut(auth));
+    const editProfileToggleBtn = document.getElementById("btn-edit-profile-toggle");
+    const profileEditPanel = document.getElementById("profile-edit-panel");
+    const editProfileFirstInput = document.getElementById("edit-profile-first-name");
+    const editProfileLastInput = document.getElementById("edit-profile-last-name");
+    const editProfileSectionInput = document.getElementById("edit-profile-section");
+    const editProfileRoleInput = document.getElementById("edit-profile-role");
+    const editRoleMaleBtn = document.getElementById("btn-edit-role-male");
+    const editRoleFemaleBtn = document.getElementById("btn-edit-role-female");
+    const editProfilePassInput = document.getElementById("edit-profile-password");
+    const saveProfileBtn = document.getElementById("btn-save-profile");
+
+    function setEditRole(role) {
+      const isFemale = role === "female";
+      if (editProfileRoleInput) editProfileRoleInput.value = isFemale ? "female" : "male";
+      if (editRoleMaleBtn) editRoleMaleBtn.classList.toggle("active", !isFemale);
+      if (editRoleFemaleBtn) editRoleFemaleBtn.classList.toggle("active", isFemale);
+    }
+    if (editRoleMaleBtn) editRoleMaleBtn.addEventListener("click", () => setEditRole("male"));
+    if (editRoleFemaleBtn) editRoleFemaleBtn.addEventListener("click", () => setEditRole("female"));
+
+    function getCachedProfileForUser(user) {
+      if (!user) return {};
+      const emailKey = (user.email || "").trim().toLowerCase();
+      const uidLocalKey = "wadiaa_user_profile_" + user.uid;
+      const emailLocalKey = emailKey ? "wadiaa_email_profile_" + emailKey : "";
+      try {
+        return JSON.parse(
+          (emailLocalKey && localStorage.getItem(emailLocalKey)) ||
+          localStorage.getItem(uidLocalKey) ||
+          "{}"
+        );
+      } catch (_) {
+        return {};
+      }
+    }
+
+    if (editProfileToggleBtn && profileEditPanel) {
+      editProfileToggleBtn.addEventListener("click", () => {
+        const willOpen = profileEditPanel.classList.contains("hidden-view");
+        if (pinEditPanel) pinEditPanel.classList.add("hidden-view");
+        profileEditPanel.classList.toggle("hidden-view", !willOpen);
+        if (willOpen && currentAuthUser) {
+          const cached = getCachedProfileForUser(currentAuthUser);
+          if (editProfileFirstInput) editProfileFirstInput.value = cleanText(cached.firstName);
+          if (editProfileLastInput) editProfileLastInput.value = cleanText(cached.lastName);
+          if (editProfileSectionInput) editProfileSectionInput.value = cleanText(cached.section);
+          setEditRole(cleanRole(cached.role || "male"));
+          if (editProfilePassInput) { editProfilePassInput.value = ""; editProfilePassInput.focus(); }
+        }
+      });
+    }
+
+    if (saveProfileBtn) {
+      saveProfileBtn.addEventListener("click", async () => {
+        if (!currentAuthUser || !currentAuthUser.email) return;
+        const firstName = cleanText(editProfileFirstInput && editProfileFirstInput.value);
+        const lastName = cleanText(editProfileLastInput && editProfileLastInput.value);
+        const section = cleanText(editProfileSectionInput && editProfileSectionInput.value);
+        const role = cleanRole(editProfileRoleInput && editProfileRoleInput.value);
+        const emailPassword = (editProfilePassInput && editProfilePassInput.value) || "";
+
+        if (!firstName || !lastName) { showAuthMsg("أدخل الاسم واللقب معاً.", true); return; }
+        if (!emailPassword) { showAuthMsg("أدخل كلمة سر حساب الإيميل لتأكيد التعديل.", true); return; }
+
+        saveProfileBtn.disabled = true;
+        showAuthMsg("جاري التحقق من كلمة السر وحفظ التعديلات...", false);
+        try {
+          const credential = EmailAuthProvider.credential(currentAuthUser.email, emailPassword);
+          await reauthenticateWithCredential(currentAuthUser, credential);
+
+          const emailKey = (currentAuthUser.email || "").trim().toLowerCase();
+          const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
+          const emailLocalKey = emailKey ? "wadiaa_email_profile_" + emailKey : "";
+          const cached = getCachedProfileForUser(currentAuthUser);
+          const pin = cleanPin(cached.pin || (userPinSpan && userPinSpan.textContent) || "");
+
+          const updatedProfile = { pin, firstName, lastName, section, role };
+          localStorage.setItem(uidLocalKey, JSON.stringify(updatedProfile));
+          if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(updatedProfile));
+
+          await persistProfileToCloud(currentAuthUser, emailKey, updatedProfile);
+
+          const displayLabel = [firstName, lastName, role === "female" ? "معلمة" : "معلم"].filter(Boolean).join(" ");
+          try { await updateProfile(currentAuthUser, { displayName: displayLabel }); } catch (_) {}
+
+          if (window.wadiaaSyncProfile) window.wadiaaSyncProfile(updatedProfile);
+          if (editProfilePassInput) editProfilePassInput.value = "";
+          if (profileEditPanel) profileEditPanel.classList.add("hidden-view");
+          showAuthMsg("تم تحديث الاسم واللقب بنجاح.", false);
+        } catch (err) {
+          showAuthMsg("كلمة سر الإيميل غير صحيحة أو تعذر التحديث.", true);
+        } finally {
+          saveProfileBtn.disabled = false;
+        }
+      });
+    }
+
+    logoutBtn.addEventListener("click", async () => {
+      await signOut(auth);
+      showAuthMsg("تم تسجيل الخروج.", false);
+    });
 
     onAuthStateChanged(auth, async (user) => {
       currentAuthUser = user || null;
-      if (!user) {
+      if (user) {
+        userEmailSpan.textContent = user.email || user.uid;
+        sessionBox.classList.remove("hidden-view");
+        if (profileEditPanel) profileEditPanel.classList.remove("hidden-view");
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(false);
+        if (window.wadiaaSetAuthModalOpen) window.wadiaaSetAuthModalOpen(false);
+        openAuthBtn.textContent = "متصل";
+        openAuthBtn.classList.add("signed-in");
+        const prof = await loadOrCreateUserProfile(user, true, null);
+        const cachedNow = getCachedProfileForUser(user);
+        if (editProfileFirstInput) editProfileFirstInput.value = (prof && prof.firstName) || cachedNow.firstName || "";
+        if (editProfileLastInput) editProfileLastInput.value = (prof && prof.lastName) || cachedNow.lastName || "";
+        if (editProfileSectionInput) editProfileSectionInput.value = cachedNow.section || "";
+        setEditRole(cleanRole((prof && prof.role) || cachedNow.role || "male"));
+      } else {
+        userEmailSpan.textContent = "";
+        if (userPinSpan) userPinSpan.textContent = "";
         sessionBox.classList.add("hidden-view");
-        formsWrapper.classList.remove("hidden-view");
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(true);
         openAuthBtn.textContent = "الحساب";
         openAuthBtn.classList.remove("signed-in");
-        teacherSideBar.classList.remove("visible");
-        return;
+        if (window.wadiaaSyncProfile) window.wadiaaSyncProfile(null);
       }
-      sessionBox.classList.remove("hidden-view");
-      formsWrapper.classList.add("hidden-view");
-      openAuthBtn.textContent = "متصل";
-      openAuthBtn.classList.add("signed-in");
-      userEmailSpan.textContent = user.email || user.uid;
-
-      let profile = {};
-      try {
-        const snap = await getDoc(doc(db, "users", user.uid));
-        if (snap.exists()) profile = snap.data();
-      } catch (_) {}
-      if (!profile.pin) profile.pin = genPin();
-      const roleWord = profile.role === "female" ? "معلمة" : "معلم";
-      const label = [profile.firstName, profile.lastName, roleWord].filter(Boolean).join(" ");
-      userPinSpan.textContent = profile.pin;
-      authUserDisplay.textContent = label || "";
-      teacherSideIdentity.textContent = label || "حساب متصل";
-      teacherSidePin.textContent = `PIN: ${profile.pin}`;
-      teacherSideBar.classList.add("visible");
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
     });
   </script>
 </body>
