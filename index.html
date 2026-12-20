@@ -75,24 +75,16 @@
     .brand-meta { flex: 1; min-width: 0; }
 
     .emblem {
-      width: 54px;
-      height: 54px;
+      width: 50px;
+      height: 50px;
       border-radius: 15px;
-      background: #ffffff;
+      background: linear-gradient(145deg, var(--navy), var(--navy-2));
       border: 2px solid var(--amber);
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      overflow: hidden;
       box-shadow: 0 6px 14px rgba(11, 45, 77, 0.18);
-    }
-
-    .emblem-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
     }
 
     .brand-title {
@@ -506,7 +498,11 @@
     <main class="scanner-card">
       <header class="brand-header">
         <div class="emblem" aria-hidden="true">
-          <img class="emblem-img" src="./logo.jpg" alt="شعار وديعة WADIAA" />
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+            <polygon points="14,3 24,8.5 24,19.5 14,25 4,19.5 4,8.5" stroke="#e39e2b" stroke-width="2" />
+            <polygon points="14,8 19.5,11 19.5,17 14,20 8.5,17 8.5,11" fill="#0b8a74" />
+            <circle cx="14" cy="14" r="2.2" fill="#ffffff" />
+          </svg>
         </div>
         <div class="brand-meta">
           <h1 class="brand-title">WADIAA | وديعة</h1>
@@ -549,7 +545,7 @@
 
       <section id="panel-camera" class="tab-panel active" aria-label="المسح بالكاميرا">
         <div id="camera-viewport" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل الكاميرا">
-          <video id="video-preview" playsinline muted autoplay></video>
+          <video id="video-preview" playsinline muted></video>
           <div class="scan-frame-guide" aria-hidden="true"></div>
           <div id="camera-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
@@ -798,42 +794,6 @@
       });
     }
 
-    function extractEncryptedPayloadFromScan(rawValue) {
-      if (typeof rawValue !== "string") return null;
-      const trimmed = rawValue.trim();
-      if (!trimmed) return null;
-
-      if (trimmed.startsWith(PIN_PREFIX) || trimmed.startsWith(PREFIX)) {
-        return trimmed;
-      }
-
-      try {
-        const parsed = new URL(trimmed);
-        const paramNames = ["data", "qr", "payload", "code", "token", "enc"];
-        for (const key of paramNames) {
-          const val = parsed.searchParams.get(key);
-          if (val && (val.startsWith(PIN_PREFIX) || val.startsWith(PREFIX))) {
-            return decodeURIComponent(val);
-          }
-        }
-        if (parsed.hash) {
-          const hashClean = parsed.hash.replace(/^#/, "");
-          const hashParams = new URLSearchParams(hashClean);
-          for (const key of paramNames) {
-            const val = hashParams.get(key);
-            if (val && (val.startsWith(PIN_PREFIX) || val.startsWith(PREFIX))) {
-              return decodeURIComponent(val);
-            }
-          }
-          if (hashClean.startsWith(PIN_PREFIX) || hashClean.startsWith(PREFIX)) {
-            return decodeURIComponent(hashClean);
-          }
-        }
-      } catch (_) {}
-
-      return trimmed;
-    }
-
     function decryptPayload(rawText) {
       if (typeof rawText !== "string") return null;
       const trimmed = rawText.trim();
@@ -901,13 +861,13 @@
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
-    let currentTab = "camera", activeStream = null, isScanning = false, isStarting = false, scanTimer = null, frameLoadTimer = null;
+    let currentTab = "camera", activeStream = null, isScanning = false, isStarting = false, rafId = null, frameLoadTimer = null;
 
     function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
 
     function stopCameraTracks() {
       isScanning = false;
-      if (scanTimer !== null) { clearTimeout(scanTimer); scanTimer = null; }
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
       if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
       videoPreview.srcObject = null;
       videoPreview.classList.remove("visible");
@@ -941,13 +901,11 @@
     }
 
     function handleScannedData(rawQrValue) {
-      const candidatePayload = extractEncryptedPayloadFromScan(rawQrValue);
-      if (!candidatePayload) return false;
-      const decrypted = decryptPayload(candidatePayload);
+      const decrypted = decryptPayload(rawQrValue);
       if (!decrypted) return false;
       const validUrl = extractValidHttpUrl(decrypted);
       if (!validUrl) return false;
-      openStandaloneFilePage(validUrl, candidatePayload);
+      openStandaloneFilePage(validUrl, rawQrValue);
       return true;
     }
 
@@ -956,16 +914,7 @@
       isStarting = true;
       setCameraPrompt("جاري تشغيل الكاميرا...");
       try {
-        const constraints = {
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 640, max: 1280 },
-            height: { ideal: 480, max: 720 }
-          },
-          audio: false
-        };
-        const stream = await navigator.mediaDevices.getUserMedia(constraints)
-          .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
         activeStream = stream;
         videoPreview.srcObject = stream;
         await videoPreview.play();
@@ -973,34 +922,18 @@
         cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
-
-        const scanStep = () => {
+        const loop = () => {
           if (!isScanning) return;
           if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
-            try {
-              const maxDim = 560;
-              let width = videoPreview.videoWidth;
-              let height = videoPreview.videoHeight;
-              if (width > maxDim || height > maxDim) {
-                if (width > height) {
-                  height = Math.max(1, Math.floor((height * maxDim) / width));
-                  width = maxDim;
-                } else {
-                  width = Math.max(1, Math.floor((width * maxDim) / height));
-                  height = maxDim;
-                }
-              }
-              offscreenCanvas.width = width;
-              offscreenCanvas.height = height;
-              offscreenCtx.drawImage(videoPreview, 0, 0, width, height);
-              const imageData = offscreenCtx.getImageData(0, 0, width, height);
-              const code = jsQR(imageData.data, width, height, { inversionAttempts: "dontInvert" });
-              if (code && code.data && handleScannedData(code.data)) return;
-            } catch (_) {}
+            offscreenCanvas.width = videoPreview.videoWidth;
+            offscreenCanvas.height = videoPreview.videoHeight;
+            offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+            const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
+            if (code && code.data && handleScannedData(code.data)) return;
           }
-          scanTimer = setTimeout(scanStep, 220);
+          rafId = requestAnimationFrame(loop);
         };
-        scanTimer = setTimeout(scanStep, 250);
+        rafId = requestAnimationFrame(loop);
       } catch (err) {
         stopCameraTracks();
         setCameraPrompt(DEFAULT_CAMERA_LABEL);
@@ -1109,6 +1042,7 @@
       let foundPin = "";
       let lastError = null;
 
+      // 1) البحث في وثيقة UID
       try {
         const uidSnap = await getDoc(doc(db, "users", user.uid));
         if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
@@ -1118,6 +1052,7 @@
         lastError = e;
       }
 
+      // 2) البحث في وثيقة البريد الإلكتروني
       if (!foundPin && emailKey) {
         try {
           const emailSnap = await getDoc(doc(db, "users", emailKey));
@@ -1129,6 +1064,7 @@
         }
       }
 
+      // 3) استعلام احتياطي عن أي وثيقة تحمل نفس البريد الإلكتروني
       if (!foundPin && emailKey) {
         try {
           const q = query(collection(db, "users"), where("email", "==", emailKey));
