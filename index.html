@@ -568,14 +568,14 @@
     const PIN_STORAGE_KEY = "wadiaa_frozen_pin_v2";
     const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
 
-    // استبدل هذه القيم بمفاتيحك الجديدة بعد تدوير المفتاح المسرب في Google Cloud
     const firebaseConfig = {
-      apiKey: "YOUR_NEW_FIREBASE_API_KEY",
+      apiKey: "AIzaSyAlVAJaYSSJq-ezXVV2Cel6s2KAAjmecf4",
       authDomain: "wadiaa-cloud.firebaseapp.com",
       projectId: "wadiaa-cloud",
-      storageBucket: "wadiaa-cloud.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
+      storageBucket: "wadiaa-cloud.firebasestorage.app",
+      messagingSenderId: "824172552990",
+      appId: "1:824172552990:web:4f410db4c5135b8aa89f0f",
+      measurementId: "G-S61JVLKNH1"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -1083,38 +1083,4 @@
       btnTabCamera.classList.add("active");
       btnTabGallery.classList.remove("active");
       panelCamera.classList.add("active");
-      panelGallery.classList.remove("active");
-      setCameraPrompt(DEFAULT_CAMERA_LABEL);
-    });
-
-    btnTabGallery.addEventListener("click", () => {
-      currentTab = "gallery";
-      stopCameraTracks();
-      btnTabGallery.classList.add("active");
-      btnTabCamera.classList.remove("active");
-      panelGallery.classList.add("active");
-      panelCamera.classList.remove("active");
-      galleryFileInput.value = "";
-    });
-
-    cameraViewport.addEventListener("click", () => launchCamera());
-    galleryFileInput.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (file) scanGalleryFile(file);
-    });
-
-    backToScanBtn.addEventListener("click", async () => {
-      if (frameLoadTimer) clearTimeout(frameLoadTimer);
-      fileStatusMsg.classList.remove("visible");
-      filePage.classList.remove("active");
-      fileFrame.onload = null;
-      fileFrame.src = "about:blank";
-      scannerScreen.style.display = "flex";
-      if (auth.currentUser && auth.currentUser.emailVerified) await showVerifiedWorkspace(auth.currentUser);
-      if (currentTab === "camera") setCameraPrompt(DEFAULT_CAMERA_LABEL);
-    });
-
-    window.addEventListener("pagehide", () => stopCameraTracks());
-  </script>
-</body>
-</html>
+      panelGallery.classList.
