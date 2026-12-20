@@ -1024,6 +1024,14 @@
       return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
     }
 
+    async function persistPinToCloud(user, emailKey, pin) {
+      const payload = { uid: user.uid, email: emailKey, pin, updatedAt: Date.now() };
+      await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+      if (emailKey) {
+        await setDoc(doc(db, "users", emailKey), payload, { merge: true });
+      }
+    }
+
     async function loadOrCreateUserPin(user, allowCreateIfMissing) {
       const emailKey = (user.email || "").trim().toLowerCase();
       const uidLocalKey = "wadiaa_user_pin_" + user.uid;
@@ -1075,10 +1083,7 @@
         localStorage.setItem(uidLocalKey, foundPin);
         if (emailLocalKey) localStorage.setItem(emailLocalKey, foundPin);
         try {
-          await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: foundPin, updatedAt: Date.now() }, { merge: true });
-          if (emailKey) {
-            await setDoc(doc(db, "users", emailKey), { uid: user.uid, email: emailKey, pin: foundPin, updatedAt: Date.now() }, { merge: true });
-          }
+          await persistPinToCloud(user, emailKey, foundPin);
         } catch (_) {}
       } else if (allowCreateIfMissing) {
         const cached =
@@ -1090,10 +1095,7 @@
         if (emailLocalKey) localStorage.setItem(emailLocalKey, foundPin);
 
         try {
-          await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
-          if (emailKey) {
-            await setDoc(doc(db, "users", emailKey), { uid: user.uid, email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
-          }
+          await persistPinToCloud(user, emailKey, foundPin);
         } catch (e) {
           lastError = e;
         }
@@ -1145,7 +1147,7 @@
       showAuthMsg("جاري تسجيل الدخول...", false);
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
-        await loadOrCreateUserPin(cred.user, false);
+        await loadOrCreateUserPin(cred.user, true);
         if (window.wadiaaSetAuthModalOpen) window.wadiaaSetAuthModalOpen(false);
       } catch (err) {
         showAuthMsg("بيانات الدخول غير صحيحة.", true);
@@ -1179,7 +1181,7 @@
         sessionBox.classList.remove("hidden-view");
         openAuthBtn.textContent = "متصل";
         openAuthBtn.classList.add("signed-in");
-        await loadOrCreateUserPin(user, false);
+        await loadOrCreateUserPin(user, true);
       } else {
         userEmailSpan.textContent = "";
         if (userPinSpan) userPinSpan.textContent = "";
