@@ -628,7 +628,21 @@
       <div id="auth-session-box" class="auth-session-box hidden-view">
         <div><strong id="auth-user-display"></strong></div>
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
-        <div style="margin-top:4px;">PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></div>
+        <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span>PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></span>
+          <button id="btn-edit-pin-toggle" type="button" class="auth-close-btn">تعديل PIN</button>
+        </div>
+        <div id="pin-edit-panel" class="hidden-view" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(11,138,116,0.4);">
+          <div class="auth-field" style="margin-bottom:8px;">
+            <label for="edit-pin-passcode">كلمة السر</label>
+            <input id="edit-pin-passcode" type="password" dir="ltr" placeholder="أدخل كلمة السر..." />
+          </div>
+          <div class="auth-field" style="margin-bottom:8px;">
+            <label for="edit-pin-new-value">الـ PIN الجديد</label>
+            <input id="edit-pin-new-value" type="text" inputmode="numeric" dir="ltr" maxlength="16" placeholder="مثال: 123456" />
+          </div>
+          <button id="btn-save-new-pin" type="button" class="auth-submit-btn">حفظ PIN الجديد</button>
+        </div>
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
       </div>
 
@@ -727,17 +741,15 @@
       const roleInput = document.getElementById("signup-role");
 
       function setRole(role) {
-        const lockedRole = localStorage.getItem("wadiaa_locked_role_v1");
-        const effectiveRole = (lockedRole === "male" || lockedRole === "female") ? lockedRole : role;
-        const isFemale = effectiveRole === "female";
+        const isFemale = role === "female";
         if (roleInput) roleInput.value = isFemale ? "female" : "male";
         if (roleMaleBtn) {
           roleMaleBtn.classList.toggle("active", !isFemale);
-          roleMaleBtn.disabled = Boolean(lockedRole);
+          roleMaleBtn.disabled = false;
         }
         if (roleFemaleBtn) {
           roleFemaleBtn.classList.toggle("active", isFemale);
-          roleFemaleBtn.disabled = Boolean(lockedRole);
+          roleFemaleBtn.disabled = false;
         }
       }
 
@@ -851,25 +863,11 @@
       }
     }
 
-    const ROLE_LOCK_STORAGE_KEY = "wadiaa_locked_role_v1";
-
-    function getLockedRole(incomingRole, hasPin) {
-      const savedRole = localStorage.getItem(ROLE_LOCK_STORAGE_KEY);
-      if (savedRole === "male" || savedRole === "female") {
-        return savedRole;
-      }
-      if (hasPin && (incomingRole === "male" || incomingRole === "female")) {
-        localStorage.setItem(ROLE_LOCK_STORAGE_KEY, incomingRole);
-        return incomingRole;
-      }
-      return incomingRole === "female" ? "female" : "male";
-    }
-
     window.wadiaaSyncProfile = function (profile) {
       const firstName = String((profile && profile.firstName) || "").trim();
       const lastName = String((profile && profile.lastName) || "").trim();
       const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      const role = getLockedRole((profile && profile.role) === "female" ? "female" : "male", Boolean(cleanPin));
+      const role = (profile && profile.role) === "female" ? "female" : "male";
       const formatted = formatTeacherLabel(firstName, lastName, role);
 
       if (formatted || cleanPin) {
@@ -1195,8 +1193,6 @@
     }
 
     function cleanRole(val) {
-      const lockedRole = localStorage.getItem("wadiaa_locked_role_v1");
-      if (lockedRole === "male" || lockedRole === "female") return lockedRole;
       return val === "female" ? "female" : "male";
     }
 
@@ -1371,12 +1367,85 @@
       }
     });
 
+    const editPinToggleBtn = document.getElementById("btn-edit-pin-toggle");
+    const pinEditPanel = document.getElementById("pin-edit-panel");
+    const editPinPasscodeInput = document.getElementById("edit-pin-passcode");
+    const editPinNewValueInput = document.getElementById("edit-pin-new-value");
+    const saveNewPinBtn = document.getElementById("btn-save-new-pin");
+    let currentAuthUser = null;
+
+    if (editPinToggleBtn && pinEditPanel) {
+      editPinToggleBtn.addEventListener("click", () => {
+        pinEditPanel.classList.toggle("hidden-view");
+        if (!pinEditPanel.classList.contains("hidden-view") && editPinPasscodeInput) {
+          editPinPasscodeInput.focus();
+        }
+      });
+    }
+
+    if (saveNewPinBtn) {
+      saveNewPinBtn.addEventListener("click", async () => {
+        if (!currentAuthUser) return;
+        const passVal = (editPinPasscodeInput && editPinPasscodeInput.value || "").trim();
+        const nextPin = cleanPin(editPinNewValueInput && editPinNewValueInput.value);
+        if (!passVal) {
+          showAuthMsg("أدخل كلمة السر أولاً.", true);
+          return;
+        }
+        const enteredHash = await sha256Hex(passVal);
+        const expectedHash = await sha256Hex(ADMIN_PASSCODE);
+        if (enteredHash !== expectedHash) {
+          showAuthMsg("كلمة السر غير صحيحة.", true);
+          return;
+        }
+        if (!nextPin) {
+          showAuthMsg("أدخل رمز PIN الجديد.", true);
+          return;
+        }
+
+        const emailKey = (currentAuthUser.email || "").trim().toLowerCase();
+        const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
+        const emailLocalKey = emailKey ? "wadiaa_email_profile_" + emailKey : "";
+        let cached = {};
+        try {
+          cached = JSON.parse(
+            (emailLocalKey && localStorage.getItem(emailLocalKey)) ||
+            localStorage.getItem(uidLocalKey) ||
+            "{}"
+          );
+        } catch (_) {}
+
+        const updatedProfile = {
+          pin: nextPin,
+          firstName: cleanText(cached.firstName),
+          lastName: cleanText(cached.lastName),
+          role: cleanRole(cached.role || "male")
+        };
+
+        localStorage.setItem(PIN_STORAGE_KEY, nextPin);
+        localStorage.setItem(uidLocalKey, JSON.stringify(updatedProfile));
+        if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(updatedProfile));
+
+        try {
+          await persistProfileToCloud(currentAuthUser, emailKey, updatedProfile);
+        } catch (_) {}
+
+        if (userPinSpan) userPinSpan.textContent = nextPin;
+        if (window.wadiaaSyncProfile) window.wadiaaSyncProfile(updatedProfile);
+        if (editPinPasscodeInput) editPinPasscodeInput.value = "";
+        if (editPinNewValueInput) editPinNewValueInput.value = "";
+        if (pinEditPanel) pinEditPanel.classList.add("hidden-view");
+        showAuthMsg("تم تحديث PIN بنجاح.", false);
+      });
+    }
+
     logoutBtn.addEventListener("click", async () => {
       await signOut(auth);
       showAuthMsg("تم تسجيل الخروج.", false);
     });
 
     onAuthStateChanged(auth, async (user) => {
+      currentAuthUser = user || null;
       if (user) {
         userEmailSpan.textContent = user.email || user.uid;
         sessionBox.classList.remove("hidden-view");
