@@ -2,571 +2,292 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>وديعة | WADIAA — عارض الملفات الذكي</title>
-
-  <meta name="theme-color" content="#0c3559" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="وديعة" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WADIAA | وديعة - عارض الملفات الذكي</title>
   <style>
     :root {
-      --navy: #0b2d4d;
-      --navy-2: #12416b;
-      --teal: #0b8a74;
-      --amber: #e39e2b;
-      --bg: #eef3f8;
-      --card: #ffffff;
-      --text: #0f2235;
-      --muted: #5a6d82;
-      --border: #d5e0ea;
-      --danger: #b91c1c;
-      --success: #0b8a74;
-      --radius-lg: 22px;
-      --radius-md: 14px;
-      --radius-sm: 10px;
+      --primary-col: #0b2b52;
+      --accent-col: #2563eb;
+      --bg-col: #f8fafc;
+      --card-bg: #ffffff;
+      --border-col: #e2e8f0;
+      --text-col: #1e293b;
     }
-
-    * { box-sizing: border-box; }
-
-    html, body {
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-col);
+      color: var(--text-col);
       margin: 0;
       padding: 0;
+      display: flex;
+      flex-direction: column;
       min-height: 100vh;
-      font-family: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top, #f7faff 0%, var(--bg) 65%, #e4ecf4 100%);
-      color: var(--text);
-      -webkit-font-smoothing: antialiased;
     }
-
-    .hidden-view { display: none !important; }
-
-    .scanner-screen {
-      min-height: 100vh;
+    header {
+      background: var(--primary-col);
+      color: #fff;
+      padding: 1rem;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .tabs {
       display: flex;
       justify-content: center;
-      align-items: center;
-      padding: 18px;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
     }
-
-    .scanner-card {
-      width: 100%;
-      max-width: 440px;
-      background-color: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 22px 20px 20px;
-      box-shadow: 0 18px 42px rgba(11, 45, 77, 0.10);
-    }
-
-    .brand-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding-bottom: 16px;
-      margin-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .emblem {
-      width: 50px;
-      height: 50px;
-      border-radius: 15px;
-      background: linear-gradient(145deg, var(--navy), var(--navy-2));
-      border: 2px solid var(--amber);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      box-shadow: 0 6px 14px rgba(11, 45, 77, 0.18);
-    }
-
-    .brand-title {
-      margin: 0;
-      font-size: 19px;
-      font-weight: 800;
-      color: var(--navy);
-      font-family: 'Inter', 'Tajawal', sans-serif;
-    }
-
-    .brand-subtitle {
-      margin: 3px 0 0;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--teal);
-    }
-
-    .auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      padding: 5px;
-      border-radius: var(--radius-md);
-      background-color: var(--bg);
-      border: 1px solid var(--border);
-      margin-bottom: 14px;
-    }
-
-    .auth-field {
-      width: 100%;
-      padding: 11px 12px;
-      margin-bottom: 10px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background-color: #ffffff;
-      color: var(--text);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      outline: none;
-    }
-
-    .auth-btn-primary {
-      width: 100%;
-      padding: 11px 14px;
-      border: none;
-      border-radius: var(--radius-sm);
-      background: linear-gradient(90deg, var(--navy), var(--navy-2));
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-      margin-bottom: 8px;
-    }
-
-    .auth-btn-secondary {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background-color: #f4f7fa;
-      color: var(--navy);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      margin-bottom: 8px;
-    }
-
-    .auth-msg {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      font-size: 12.5px;
-      font-weight: 700;
-      margin-bottom: 12px;
-      display: none;
-    }
-    .auth-msg.err { display: block; background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
-    .auth-msg.ok { display: block; background: #ecfdf5; color: var(--success); border: 1px solid #a7f3d0; }
-
-    .session-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 12px;
-      margin-bottom: 12px;
-      border-radius: 12px;
-      background: #f4f7fa;
-      border: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--navy);
-    }
-
-    .logout-btn {
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #ffffff;
-      color: var(--danger);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .tab-bar {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      padding: 5px;
-      border-radius: var(--radius-md);
-      background-color: var(--bg);
-      border: 1px solid var(--border);
-      margin-bottom: 16px;
-    }
-
     .tab-btn {
-      padding: 11px 12px;
-      border: none;
-      border-radius: var(--radius-sm);
-      background-color: transparent;
-      color: var(--navy);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .tab-btn.active {
-      background-color: var(--navy);
-      color: #ffffff;
-      box-shadow: 0 4px 10px rgba(11, 45, 77, 0.16);
-    }
-
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-
-    .camera-viewport {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      border-radius: 18px;
-      background: linear-gradient(160deg, var(--navy), #071f36);
-      border: 2px solid var(--border);
-      overflow: hidden;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .camera-viewport.live { border-color: var(--teal); cursor: default; }
-
-    #video-preview { width: 100%; height: 100%; object-fit: cover; display: none; }
-    #video-preview.visible { display: block; }
-
-    .scan-frame-guide {
-      position: absolute;
-      inset: 16%;
-      border-radius: 18px;
-      border: 2px solid rgba(227, 158, 43, 0.72);
-      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.25);
-      pointer-events: none;
-      z-index: 1;
-    }
-
-    .camera-prompt {
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 20px;
-      text-align: center;
-      background-color: rgba(11, 45, 77, 0.92);
-      color: #ffffff;
-    }
-
-    .camera-prompt.hidden { display: none; }
-
-    .prompt-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 999px;
-      background-color: var(--amber);
-      box-shadow: 0 0 0 5px rgba(227, 158, 43, 0.22);
-    }
-
-    .prompt-label { margin: 0; font-size: 15px; font-weight: 700; color: #ffffff; }
-
-    .gallery-dropzone {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      min-height: 230px;
-      padding: 28px 18px;
-      border-radius: 18px;
-      border: 2px dashed var(--teal);
-      background-color: #f7fbfa;
-      color: var(--navy);
-      text-align: center;
-      cursor: pointer;
-    }
-
-    .gallery-title { margin: 12px 0 4px; font-size: 15px; font-weight: 800; color: var(--navy); }
-    .gallery-hint { margin: 0; font-size: 13px; font-weight: 600; color: var(--teal); }
-    #gallery-file-input { display: none; }
-
-    .history-box {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-    }
-
-    .history-title { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; color: var(--navy); }
-
-    .history-item {
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: #f4f7fa;
-      border: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text);
-      margin-bottom: 6px;
-      word-break: break-all;
-    }
-
-    .file-page {
-      display: none;
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100dvh;
-      margin: 0;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-      z-index: 50;
-      background-color: var(--bg);
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .file-page.active { display: flex; }
-
-    .file-topbar {
-      position: relative;
-      z-index: 30;
-      height: 62px;
-      padding: 0 14px;
-      background: linear-gradient(90deg, var(--navy), var(--navy-2));
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      border-bottom: 2px solid var(--amber);
-      flex-shrink: 0;
-    }
-
-    .file-topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-
-    #qr-mini-canvas {
-      width: 36px;
-      height: 36px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      padding: 8px 16px;
       border-radius: 8px;
-      background: #ffffff;
-      padding: 2px;
-      flex-shrink: 0;
-      border: 1px solid rgba(227, 158, 43, 0.65);
-    }
-
-    .file-topbar-title { margin: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .top-btn {
-      padding: 8px 13px;
-      border-radius: var(--radius-sm);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
       cursor: pointer;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+    .tab-btn.active, .tab-btn:hover {
+      background: #ffffff;
+      color: var(--primary-col);
+    }
+    #view-auth .tab-btn {
+      background: #f1f5f9;
+      color: var(--text-col);
+      border-color: var(--border-col);
+    }
+    #view-auth .tab-btn.active {
+      background: var(--primary-col);
+      color: #fff;
+      border-color: var(--primary-col);
+    }
+    main {
+      flex: 1;
+      padding: 20px;
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .view-section {
+      background: var(--card-bg);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border-col);
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+    }
+    .hidden-view {
+      display: none !important;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-size: 16px;
+    }
+    button.auth-submit {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent-col);
+      color: white;
       border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 10px;
     }
-
-    .top-btn.back { background-color: #ffffff; color: var(--navy); }
-
-    .drive-arrow-guard {
-      display: none;
-      position: fixed;
-      top: calc(62px + env(safe-area-inset-top, 0px));
-      right: 0;
-      width: 68px;
-      height: 68px;
-      z-index: 9999;
-      pointer-events: auto;
+    button.auth-submit:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
     }
-
-    .file-page.active .drive-arrow-guard { display: block; }
-
-    .file-stage { position: relative; flex: 1; width: 100%; min-height: 0; background-color: #ffffff; overflow: auto; }
-    #file-frame { width: 100%; height: 100%; min-height: 100%; border: 0; display: block; background-color: #ffffff; }
-
-    .file-status-msg {
-      display: none;
-      position: absolute;
-      inset: 0;
-      background-color: #ffffff;
-      color: var(--navy);
+    #auth-msg {
+      margin-top: 15px;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      text-align: center;
+    }
+    .auth-msg-success {
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #10b981;
+    }
+    .auth-msg-error {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #ef4444;
+    }
+    .scanner-box {
+      text-align: center;
+      padding: 40px 20px;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+    }
+    .user-bar {
+      display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
-      z-index: 15;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
     }
-    .file-status-msg.visible { display: flex; }
+    .btn-logout {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
   </style>
 </head>
 <body>
-  <div id="scanner-screen" class="scanner-screen">
-    <main class="scanner-card">
-      <header class="brand-header">
-        <div class="emblem" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
-            <polygon points="14,3 24,8.5 24,19.5 14,25 4,19.5 4,8.5" stroke="#e39e2b" stroke-width="2" />
-            <polygon points="14,8 19.5,11 19.5,17 14,20 8.5,17 8.5,11" fill="#0b8a74" />
-            <circle cx="14" cy="14" r="2.2" fill="#ffffff" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">WADIAA | وديعة</h1>
-          <p class="brand-subtitle">ماسح البطاقات الشامل</p>
-        </div>
-      </header>
 
-      <section id="auth-section" aria-label="تسجيل الدخول والحساب">
-        <div class="auth-tabs">
-          <button id="tab-auth-login" class="tab-btn active" type="button">تسجيل الدخول</button>
-          <button id="tab-auth-signup" class="tab-btn" type="button">إنشاء حساب</button>
-        </div>
-
-        <div id="auth-msg" class="auth-msg"></div>
-
-        <form id="auth-login-form">
-          <input id="login-email" class="auth-field" type="email" placeholder="البريد الإلكتروني" autocomplete="email" required />
-          <input id="login-password" class="auth-field" type="password" placeholder="كلمة المرور" autocomplete="current-password" required />
-          <button class="auth-btn-primary" type="submit">تسجيل الدخول</button>
-          <button id="forgot-password-btn" class="auth-btn-secondary" type="button">نسيت كلمة المرور؟</button>
-        </form>
-
-        <form id="auth-signup-form" class="hidden-view">
-          <input id="signup-email" class="auth-field" type="email" placeholder="البريد الإلكتروني" autocomplete="email" required />
-          <input id="signup-password" class="auth-field" type="password" placeholder="كلمة المرور (6 أحرف فأكثر)" minlength="6" required />
-          <button class="auth-btn-primary" type="submit">إنشاء حساب وتوليد PIN تلقائي</button>
-        </form>
-
-        <div id="verify-email-box" class="hidden-view" style="margin-top:8px;">
-          <p style="margin:0 0 8px;font-size:12.5px;font-weight:700;color:var(--muted);">
-            فعّل بريدك الإلكتروني من صندوق الوارد أو Spam ثم اضغط تحقق.
-          </p>
-          <button id="check-verified-btn" class="auth-btn-primary" type="button">تحققت من بريدي</button>
-          <button id="resend-verified-btn" class="auth-btn-secondary" type="button">إعادة إرسال رابط التفعيل</button>
-        </div>
-      </section>
-
-      <section id="scanner-workspace" class="hidden-view" aria-label="الماسح والأغراض">
-        <div class="session-bar">
-          <span id="session-user-email">✓ متصل</span>
-          <button id="logout-btn" class="logout-btn" type="button">تسجيل الخروج</button>
-        </div>
-
-        <div style="padding:10px 12px;border-radius:14px;background:#f4f7fa;border:1px solid var(--border);margin-bottom:14px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <div style="flex:1;min-width:0;">
-              <label for="frozen-pin-input" style="display:block;font-size:12px;font-weight:800;color:var(--navy);margin-bottom:3px;">رمز PIN الخاص بحسابك (يتولد ويتجمد تلقائياً)</label>
-              <input id="frozen-pin-input" type="text" inputmode="numeric" dir="ltr" placeholder="------" maxlength="16"
-                style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:16px;letter-spacing:4px;font-weight:800;color:var(--text);background:#ffffff;outline:none;" />
-            </div>
-            <button id="reset-pin-btn" type="button" title="تغيير الرقم بكلمة سر"
-              style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:#ffffff;color:var(--navy);font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;align-self:flex-end;">
-              تغيير
-            </button>
-          </div>
-          <div id="admin-unlock-box" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);gap:6px;align-items:center;">
-            <input id="admin-pass-input" type="password" dir="ltr" placeholder="أدخل كلمة السر لتغيير الرقم..."
-              style="flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;font-weight:700;background:#ffffff;outline:none;" />
-            <button id="confirm-unlock-btn" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:var(--teal);color:#ffffff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تأكيد</button>
-            <button id="cancel-unlock-btn" type="button" style="padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:#ffffff;color:var(--muted);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">إلغاء</button>
-          </div>
-        </div>
-        <p id="pin-status-msg" style="margin:-8px 0 14px;font-size:11.5px;font-weight:700;color:var(--muted);min-height:16px;"></p>
-
-        <nav class="tab-bar" aria-label="أوضاع المسح">
-          <button id="btn-tab-camera" class="tab-btn active" type="button">الكاميرا</button>
-          <button id="btn-tab-gallery" class="tab-btn" type="button">المعرض</button>
-        </nav>
-
-        <section id="panel-camera" class="tab-panel active" aria-label="المسح بالكاميرا">
-          <div id="camera-viewport" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل الكاميرا">
-            <video id="video-preview" playsinline muted></video>
-            <div class="scan-frame-guide" aria-hidden="true"></div>
-            <div id="camera-prompt" class="camera-prompt">
-              <span class="prompt-dot" aria-hidden="true"></span>
-              <p id="camera-prompt-text" class="prompt-label">اضغط هنا لتشغيل الكاميرا</p>
-            </div>
-          </div>
-        </section>
-
-        <section id="panel-gallery" class="tab-panel" aria-label="المسح من المعرض">
-          <label for="gallery-file-input" class="gallery-dropzone">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0b8a74" stroke-width="2">
-              <rect x="3" y="4" width="18" height="16" rx="3" />
-              <circle cx="8.5" cy="9.5" r="1.5" />
-              <path d="M21 15l-5-5L5 20" />
-            </svg>
-            <p class="gallery-title">اختر صورة من المعرض</p>
-            <p class="gallery-hint">PNG, JPG, WEBP</p>
-          </label>
-          <input id="gallery-file-input" type="file" accept="image/*" />
-        </section>
-
-        <div class="history-box">
-          <p class="history-title">الأغراض الممسوحة</p>
-          <div id="scanned-history-list"></div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <section id="file-page" class="file-page" aria-label="صفحة الملف">
-    <header class="file-topbar">
-      <div class="file-topbar-left">
-        <canvas id="qr-mini-canvas" width="34" height="34"></canvas>
-        <h2 class="file-topbar-title">وديعة</h2>
-      </div>
-      <button id="back-to-scan-btn" class="top-btn back" type="button">مسح جديد</button>
-    </header>
-    <div id="drive-arrow-guard" class="drive-arrow-guard" aria-hidden="true"></div>
-    <div class="file-stage">
-      <div id="file-status-msg" class="file-status-msg">
-        <p style="margin:0;font-size:16px;font-weight:800;">جاري تحميل الملف...</p>
-      </div>
-      <iframe id="file-frame" src="about:blank" allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"></iframe>
+  <header>
+    <h1>وديعة | WADIAA</h1>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tab-nav-scanner">الماسح</button>
+      <button type="button" class="tab-btn" id="tab-nav-items">الأغراض</button>
+      <button type="button" class="tab-btn" id="tab-nav-auth">الحساب</button>
     </div>
-  </section>
+  </header>
+
+  <main>
+    <section id="view-scanner" class="view-section">
+      <h2>ماسح رموز QR</h2>
+      <div class="scanner-box">
+        <p>قم بتوجيه الكاميرا لقراءة رمز QR</p>
+      </div>
+    </section>
+
+    <section id="view-items" class="view-section hidden-view">
+      <h2>الأغراض المسجلة</h2>
+      <p>قائمة الأغراض الخاصة بك ستظهر هنا.</p>
+    </section>
+
+    <section id="view-auth" class="view-section hidden-view">
+      <div id="user-session-bar" class="user-bar hidden-view">
+        <span>المستخدم: <strong id="user-email-label"></strong></span>
+        <button type="button" class="btn-logout" id="btn-logout">تسجيل الخروج</button>
+      </div>
+
+      <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+        <button type="button" class="tab-btn active" id="tab-auth-login">تسجيل الدخول</button>
+        <button type="button" class="tab-btn" id="tab-auth-signup">إنشاء حساب</button>
+      </div>
+
+      <div id="auth-msg" class="hidden-view"></div>
+
+      <form id="auth-login-form">
+        <div class="form-group">
+          <label for="login-email">البريد الإلكتروني</label>
+          <input type="email" id="login-email" required autocomplete="email" placeholder="example@mail.com" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">كلمة المرور</label>
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <button type="submit" class="auth-submit" id="btn-login-submit">دخول</button>
+      </form>
+
+      <form id="auth-signup-form" class="hidden-view">
+        <div class="form-group">
+          <label for="signup-email">البريد الإلكتروني</label>
+          <input type="email" id="signup-email" required autocomplete="email" placeholder="example@mail.com" />
+        </div>
+        <div class="form-group">
+          <label for="signup-password">كلمة المرور (6 أحرف على الأقل)</label>
+          <input type="password" id="signup-password" required minlength="6" autocomplete="new-password" placeholder="••••••••" />
+        </div>
+        <button type="submit" class="auth-submit" id="btn-signup-submit">إنشاء الحساب</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      function switchMainView(viewId) {
+        var sections = document.querySelectorAll(".view-section");
+        sections.forEach(function (sec) {
+          sec.classList.toggle("hidden-view", sec.id !== viewId);
+        });
+
+        var map = {
+          "view-scanner": "tab-nav-scanner",
+          "view-items": "tab-nav-items",
+          "view-auth": "tab-nav-auth"
+        };
+        Object.keys(map).forEach(function (k) {
+          var btn = document.getElementById(map[k]);
+          if (btn) btn.classList.toggle("active", k === viewId);
+        });
+      }
+
+      function switchAuthTab(mode) {
+        var isSignup = mode === "signup";
+        var loginTab = document.getElementById("tab-auth-login");
+        var signupTab = document.getElementById("tab-auth-signup");
+        var loginForm = document.getElementById("auth-login-form");
+        var signupForm = document.getElementById("auth-signup-form");
+        var msg = document.getElementById("auth-msg");
+
+        if (loginTab) loginTab.classList.toggle("active", !isSignup);
+        if (signupTab) signupTab.classList.toggle("active", isSignup);
+        if (loginForm) loginForm.classList.toggle("hidden-view", isSignup);
+        if (signupForm) signupForm.classList.toggle("hidden-view", !isSignup);
+        if (msg) {
+          msg.textContent = "";
+          msg.className = "hidden-view";
+        }
+      }
+
+      document.addEventListener("click", function (e) {
+        var navBtn = e.target.closest("#tab-nav-scanner, #tab-nav-items, #tab-nav-auth");
+        if (navBtn) {
+          e.preventDefault();
+          if (navBtn.id === "tab-nav-scanner") switchMainView("view-scanner");
+          if (navBtn.id === "tab-nav-items") switchMainView("view-items");
+          if (navBtn.id === "tab-nav-auth") switchMainView("view-auth");
+          return;
+        }
+
+        var authTab = e.target.closest("#tab-auth-login, #tab-auth-signup");
+        if (authTab) {
+          e.preventDefault();
+          switchAuthTab(authTab.id === "tab-auth-signup" ? "signup" : "login");
+        }
+      }, true);
+    })();
+  </script>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getAuth,
-      onAuthStateChanged,
-      signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
-      sendEmailVerification,
-      sendPasswordResetEmail,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      updateDoc,
-      arrayUnion,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-    const SECRET_KEY = "WADIAA-2026-KEY";
-    const PREFIX = "WADIAA_ENC:";
-    const PIN_PREFIX = "WADIAA_PIN:";
-    const HARDCODED_FROZEN_PIN = "";
-    const ADMIN_PASSCODE = "Wadiaa..002231";
-    const PIN_STORAGE_KEY = "wadiaa_frozen_pin_v2";
-    const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAlVAJaYSSJq-ezXVV2Cel6s2KAAjmecf4",
@@ -580,507 +301,76 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
 
-    const authSection = document.getElementById("auth-section");
-    const scannerWorkspace = document.getElementById("scanner-workspace");
-    const tabAuthLogin = document.getElementById("tab-auth-login");
-    const tabAuthSignup = document.getElementById("tab-auth-signup");
-    const authLoginForm = document.getElementById("auth-login-form");
-    const authSignupForm = document.getElementById("auth-signup-form");
-    const verifyEmailBox = document.getElementById("verify-email-box");
-    const authMsg = document.getElementById("auth-msg");
-    const sessionUserEmail = document.getElementById("session-user-email");
-    const scannedHistoryList = document.getElementById("scanned-history-list");
+    const msgEl = document.getElementById("auth-msg");
+    const sessionBar = document.getElementById("user-session-bar");
+    const emailLabel = document.getElementById("user-email-label");
+    const signupBtn = document.getElementById("btn-signup-submit");
+    const loginBtn = document.getElementById("btn-login-submit");
 
-    const frozenPinInput = document.getElementById("frozen-pin-input");
-    const resetPinBtn = document.getElementById("reset-pin-btn");
-    const adminUnlockBox = document.getElementById("admin-unlock-box");
-    const adminPassInput = document.getElementById("admin-pass-input");
-    const confirmUnlockBtn = document.getElementById("confirm-unlock-btn");
-    const cancelUnlockBtn = document.getElementById("cancel-unlock-btn");
-    const pinStatusMsg = document.getElementById("pin-status-msg");
-    let pinFreezeTimer = null;
-
-    function generateRandomPin(length = 6) {
-      const arr = new Uint32Array(length);
-      window.crypto.getRandomValues(arr);
-      return Array.from(arr, (n) => String(n % 10)).join("");
+    function setMsg(text, isError) {
+      msgEl.textContent = text;
+      msgEl.className = isError ? "auth-msg auth-msg-error" : "auth-msg auth-msg-success";
     }
 
-    function setAuthMessage(text, isError = false) {
-      authMsg.textContent = text;
-      authMsg.className = "auth-msg " + (isError ? "err" : "ok");
-    }
-
-    tabAuthLogin.addEventListener("click", () => {
-      tabAuthLogin.classList.add("active");
-      tabAuthSignup.classList.remove("active");
-      authLoginForm.classList.remove("hidden-view");
-      authSignupForm.classList.add("hidden-view");
-      authMsg.className = "auth-msg";
-    });
-
-    tabAuthSignup.addEventListener("click", () => {
-      tabAuthSignup.classList.add("active");
-      tabAuthLogin.classList.remove("active");
-      authSignupForm.classList.remove("hidden-view");
-      authLoginForm.classList.add("hidden-view");
-      authMsg.className = "auth-msg";
-    });
-
-    authLoginForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("login-email").value.trim();
-      const password = document.getElementById("login-password").value;
-      try {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        if (!cred.user.emailVerified) {
-          verifyEmailBox.classList.remove("hidden-view");
-          setAuthMessage("الحساب غير مفعّل بعد. فعّل بريدك الإلكتروني أولاً.", true);
-        }
-      } catch (err) {
-        setAuthMessage("تعذر تسجيل الدخول: " + err.message, true);
+    function mapAuthError(code) {
+      if (code === "auth/email-already-in-use") return "هذا البريد الإلكتروني مستعمل مسبقاً.";
+      if (code === "auth/invalid-email") return "صيغة البريد الإلكتروني غير صحيحة.";
+      if (code === "auth/weak-password") return "كلمة المرور ضعيفة (6 أحرف على الأقل).";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
       }
-    });
+      if (code === "auth/network-request-failed") return "تعذر الاتصال بالإنترنت، تحقق من الشبكة.";
+      return "حدث خطأ أثناء العملية (" + (code || "غير معروف") + ").";
+    }
 
-    authSignupForm.addEventListener("submit", async (e) => {
+    document.getElementById("auth-signup-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("signup-email").value.trim();
       const password = document.getElementById("signup-password").value;
+      signupBtn.disabled = true;
+      setMsg("جاري إنشاء الحساب...", false);
       try {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const generatedPin = generateRandomPin(6);
-        await setDoc(doc(db, "users", cred.user.uid), {
-          email: cred.user.email,
-          frozenPin: generatedPin,
-          pinLocked: true,
-          items: [],
-          createdAt: serverTimestamp()
-        });
-        await sendEmailVerification(cred.user);
-        verifyEmailBox.classList.remove("hidden-view");
-        setAuthMessage(`تم إنشاء الحساب وتوليد PIN تلقائي (${generatedPin}). فعّل بريدك الآن.`);
+        await createUserWithEmailAndPassword(auth, email, password);
+        setMsg("تم إنشاء الحساب بنجاح وحُفظ في Firebase.", false);
+        e.target.reset();
       } catch (err) {
-        setAuthMessage("تعذر إنشاء الحساب: " + err.message, true);
-      }
-    });
-
-    document.getElementById("forgot-password-btn").addEventListener("click", async () => {
-      const email = document.getElementById("login-email").value.trim();
-      if (!email) {
-        setAuthMessage("اكتب بريدك الإلكتروني أولاً لإرسال رابط استعادة كلمة المرور.", true);
-        return;
-      }
-      try {
-        await sendPasswordResetEmail(auth, email);
-        setAuthMessage("تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك.");
-      } catch (err) {
-        setAuthMessage("تعذر إرسال الرابط: " + err.message, true);
-      }
-    });
-
-    document.getElementById("resend-verified-btn").addEventListener("click", async () => {
-      if (!auth.currentUser) return;
-      try {
-        await sendEmailVerification(auth.currentUser);
-        setAuthMessage("تمت إعادة إرسال رابط التفعيل.");
-      } catch (err) {
-        setAuthMessage("انتظر قليلاً ثم أعد المحاولة: " + err.message, true);
-      }
-    });
-
-    document.getElementById("check-verified-btn").addEventListener("click", async () => {
-      if (!auth.currentUser) return;
-      await auth.currentUser.reload();
-      if (auth.currentUser.emailVerified) {
-        await auth.currentUser.getIdToken(true);
-        showVerifiedWorkspace(auth.currentUser);
-      } else {
-        setAuthMessage("لم يتم تأكيد البريد بعد.", true);
-      }
-    });
-
-    document.getElementById("logout-btn").addEventListener("click", async () => {
-      stopCameraTracks();
-      await signOut(auth);
-    });
-
-    function getActivePin() {
-      if (HARDCODED_FROZEN_PIN.trim()) return HARDCODED_FROZEN_PIN.trim();
-      return (localStorage.getItem(PIN_STORAGE_KEY) || "").trim();
-    }
-
-    async function sha256Hex(str) {
-      if (window.crypto && window.crypto.subtle && typeof TextEncoder === "function") {
-        const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-      }
-      return str;
-    }
-
-    async function syncUserCloud(dataPatch) {
-      const user = auth.currentUser;
-      if (!user || !user.emailVerified) return;
-      try {
-        const ref = doc(db, "users", user.uid);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          await setDoc(ref, { email: user.email, frozenPin: getActivePin(), pinLocked: true, items: [], ...dataPatch });
-        } else {
-          await updateDoc(ref, dataPatch);
-        }
-      } catch (_) {}
-    }
-
-    function applyFrozenPinState(pinValue, skipCloudSync = false) {
-      const clean = (pinValue || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      if (!frozenPinInput || !pinStatusMsg) return;
-
-      if (HARDCODED_FROZEN_PIN.trim()) {
-        frozenPinInput.value = HARDCODED_FROZEN_PIN.trim();
-        frozenPinInput.disabled = true;
-        if (resetPinBtn) resetPinBtn.style.display = "none";
-        pinStatusMsg.style.color = "var(--teal)";
-        pinStatusMsg.textContent = `🔒 مجمد نهائياً داخل الكود: ${HARDCODED_FROZEN_PIN.trim()}`;
-        return;
-      }
-
-      if (clean) {
-        localStorage.setItem(PIN_STORAGE_KEY, clean);
-        frozenPinInput.value = clean;
-        frozenPinInput.disabled = true;
-        frozenPinInput.style.backgroundColor = "#e8f5f2";
-        frozenPinInput.style.borderColor = "var(--teal)";
-        pinStatusMsg.style.color = "var(--teal)";
-        pinStatusMsg.textContent = `🔒 PIN الحساب مجمد تلقائياً: ${clean}`;
-        if (!skipCloudSync) syncUserCloud({ frozenPin: clean, pinLocked: true });
-      } else {
-        frozenPinInput.disabled = false;
-        frozenPinInput.style.backgroundColor = "#ffffff";
-        frozenPinInput.style.borderColor = "var(--border)";
-        pinStatusMsg.style.color = "var(--muted)";
-        pinStatusMsg.textContent = "اكتب الرقم وسيتجمد تلقائياً بعد التوقف عن الكتابة";
-      }
-    }
-
-    function closeUnlockBox() {
-      if (!adminUnlockBox || !adminPassInput) return;
-      adminUnlockBox.style.display = "none";
-      adminPassInput.value = "";
-    }
-
-    if (frozenPinInput) {
-      const freezeNow = () => {
-        if (HARDCODED_FROZEN_PIN.trim()) return;
-        const val = frozenPinInput.value.trim();
-        if (val) {
-          closeUnlockBox();
-          applyFrozenPinState(val);
-        }
-      };
-      frozenPinInput.addEventListener("input", () => {
-        if (pinFreezeTimer) clearTimeout(pinFreezeTimer);
-        pinFreezeTimer = setTimeout(freezeNow, 800);
-      });
-      frozenPinInput.addEventListener("change", freezeNow);
-      frozenPinInput.addEventListener("blur", freezeNow);
-    }
-
-    resetPinBtn.addEventListener("click", () => {
-      if (HARDCODED_FROZEN_PIN.trim()) return;
-      adminUnlockBox.style.display = "flex";
-      adminPassInput.focus();
-    });
-
-    cancelUnlockBtn.addEventListener("click", () => {
-      closeUnlockBox();
-      applyFrozenPinState(getActivePin(), true);
-    });
-
-    confirmUnlockBtn.addEventListener("click", async () => {
-      const entered = (adminPassInput.value || "").trim();
-      if (!entered) return;
-      const enteredHash = await sha256Hex(entered);
-      const expectedHash = await sha256Hex(ADMIN_PASSCODE);
-      if (enteredHash !== expectedHash) {
-        pinStatusMsg.style.color = "#b91c1c";
-        pinStatusMsg.textContent = "✕ كلمة السر غير صحيحة — PIN الحساب يبقى مجمداً";
-        adminPassInput.value = "";
-        return;
-      }
-      closeUnlockBox();
-      const newAutoPin = generateRandomPin(6);
-      applyFrozenPinState(newAutoPin);
-      pinStatusMsg.style.color = "var(--navy)";
-      pinStatusMsg.textContent = `🔓 تم توليد وتجميد PIN جديد: ${newAutoPin}`;
-    });
-
-    function decryptPayload(rawText) {
-      if (typeof rawText !== "string") return null;
-      const trimmed = rawText.trim();
-      let encodedPart = "";
-      const activePin = getActivePin();
-
-      if (trimmed.startsWith(PIN_PREFIX)) {
-        const rest = trimmed.slice(PIN_PREFIX.length);
-        const colonIdx = rest.indexOf(":");
-        if (colonIdx <= 0) return null;
-        const qrPin = rest.slice(0, colonIdx).trim();
-        encodedPart = rest.slice(colonIdx + 1).trim();
-        if (!activePin || activePin !== qrPin) {
-          pinStatusMsg.style.color = "#b91c1c";
-          pinStatusMsg.textContent = "✕ الرقم في الرمز لا يطابق PIN الحساب المجمد";
-          return null;
-        }
-      } else if (trimmed.startsWith(PREFIX)) {
-        encodedPart = trimmed.slice(PREFIX.length).trim();
-        if (activePin) {
-          pinStatusMsg.style.color = "#b91c1c";
-          pinStatusMsg.textContent = "✕ هذا الرمز لا يحتوي على PIN مطابق لحسابك";
-          return null;
-        }
-      } else {
-        return null;
-      }
-
-      if (!encodedPart) return null;
-      try {
-        const binaryStr = atob(encodedPart);
-        const unxoredBytes = new Uint8Array(binaryStr.length);
-        for (let i = 0; i < binaryStr.length; i++) {
-          unxoredBytes[i] = binaryStr.charCodeAt(i) ^ SECRET_KEY.charCodeAt(i % SECRET_KEY.length);
-        }
-        return new TextDecoder("utf-8", { fatal: true }).decode(unxoredBytes);
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function extractValidHttpUrl(decryptedText) {
-      if (typeof decryptedText !== "string") return null;
-      const rawCandidate = decryptedText.includes(" | ") ? decryptedText.split(" | ")[0].trim() : decryptedText.trim();
-      if (!/^https?:\/\//i.test(rawCandidate)) return null;
-      try {
-        const urlObj = new URL(rawCandidate);
-        const driveFileMatch = urlObj.href.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-        if (driveFileMatch && driveFileMatch[1]) return `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`;
-        const idParam = urlObj.searchParams.get("id");
-        if (urlObj.hostname.includes("drive.google.com") && idParam) return `https://drive.google.com/file/d/${idParam}/preview`;
-        const docsMatch = urlObj.href.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
-        if (docsMatch && docsMatch[1] && docsMatch[2]) return `https://docs.google.com/${docsMatch[1]}/d/${docsMatch[2]}/preview`;
-        return urlObj.href;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function renderHistory(items) {
-      const safe = Array.isArray(items) ? items.slice(-10).reverse() : [];
-      scannedHistoryList.innerHTML = safe.length
-        ? safe.map((txt) => `<div class="history-item">${String(txt).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]))}</div>`).join("")
-        : `<div class="history-item">لا توجد أغراض ممسوحة بعد.</div>`;
-    }
-
-    async function showVerifiedWorkspace(user) {
-      authSection.classList.add("hidden-view");
-      scannerWorkspace.classList.remove("hidden-view");
-      sessionUserEmail.textContent = `✓ ${user.email}`;
-
-      try {
-        const ref = doc(db, "users", user.uid);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          const data = snap.data();
-          const pin = data.frozenPin || generateRandomPin(6);
-          if (!data.frozenPin) {
-            await updateDoc(ref, { frozenPin: pin, pinLocked: true });
-          }
-          applyFrozenPinState(pin, true);
-          renderHistory(data.items || []);
-        } else {
-          const pin = generateRandomPin(6);
-          await setDoc(ref, { email: user.email, frozenPin: pin, pinLocked: true, items: [], createdAt: serverTimestamp() });
-          applyFrozenPinState(pin, true);
-          renderHistory([]);
-        }
-      } catch (_) {
-        applyFrozenPinState(getActivePin() || generateRandomPin(6), true);
-        renderHistory([]);
-      }
-    }
-
-    onAuthStateChanged(auth, async (user) => {
-      if (user && user.emailVerified) {
-        await showVerifiedWorkspace(user);
-      } else {
-        stopCameraTracks();
-        scannerWorkspace.classList.add("hidden-view");
-        authSection.classList.remove("hidden-view");
-        if (user && !user.emailVerified) {
-          verifyEmailBox.classList.remove("hidden-view");
-          setAuthMessage("حسابك بانتظار تأكيد البريد الإلكتروني.", true);
-        }
-      }
-    });
-
-    const scannerScreen = document.getElementById("scanner-screen");
-    const filePage = document.getElementById("file-page");
-    const fileFrame = document.getElementById("file-frame");
-    const backToScanBtn = document.getElementById("back-to-scan-btn");
-    const qrMiniCanvas = document.getElementById("qr-mini-canvas");
-    const btnTabCamera = document.getElementById("btn-tab-camera");
-    const btnTabGallery = document.getElementById("btn-tab-gallery");
-    const panelCamera = document.getElementById("panel-camera");
-    const panelGallery = document.getElementById("panel-gallery");
-    const cameraViewport = document.getElementById("camera-viewport");
-    const videoPreview = document.getElementById("video-preview");
-    const cameraPrompt = document.getElementById("camera-prompt");
-    const cameraPromptText = document.getElementById("camera-prompt-text");
-    const galleryFileInput = document.getElementById("gallery-file-input");
-    const fileStatusMsg = document.getElementById("file-status-msg");
-
-    const offscreenCanvas = document.createElement("canvas");
-    const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
-
-    let currentTab = "camera";
-    let activeStream = null;
-    let isScanning = false;
-    let isStarting = false;
-    let rafId = null;
-    let frameLoadTimer = null;
-
-    function setCameraPrompt(text) {
-      cameraPromptText.textContent = text;
-      cameraPrompt.classList.remove("hidden");
-    }
-
-    function stopCameraTracks() {
-      isScanning = false;
-      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
-      if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
-      videoPreview.srcObject = null;
-      videoPreview.classList.remove("visible");
-      cameraViewport.classList.remove("live");
-    }
-
-    function renderMiniQr(qrData) {
-      if (typeof QRCode !== "function") return;
-      const ctx = qrMiniCanvas.getContext("2d");
-      ctx.clearRect(0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
-      const tempHolder = document.createElement("div");
-      new QRCode(tempHolder, { text: qrData, width: qrMiniCanvas.width, height: qrMiniCanvas.height, colorDark: "#0c3559", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
-      const draw = () => {
-        const c = tempHolder.querySelector("canvas");
-        if (c) { ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height); return true; }
-        const img = tempHolder.querySelector("img");
-        if (img && img.complete) { ctx.drawImage(img, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height); return true; }
-        return false;
-      };
-      if (!draw()) {
-        const img = tempHolder.querySelector("img");
-        if (img) img.onload = () => draw();
-      }
-    }
-
-    function openStandaloneFilePage(validUrl, rawQrValue, decryptedText) {
-      stopCameraTracks();
-      renderMiniQr(rawQrValue);
-      scannerScreen.style.display = "none";
-      filePage.classList.add("active");
-      fileStatusMsg.classList.add("visible");
-      if (frameLoadTimer) clearTimeout(frameLoadTimer);
-      frameLoadTimer = setTimeout(() => fileStatusMsg.classList.remove("visible"), 4500);
-      fileFrame.onload = () => {
-        if (frameLoadTimer) clearTimeout(frameLoadTimer);
-        if (fileFrame.src && fileFrame.src !== "about:blank") fileStatusMsg.classList.remove("visible");
-      };
-      fileFrame.src = validUrl;
-      syncUserCloud({ items: arrayUnion(decryptedText || validUrl) });
-    }
-
-    function handleScannedData(rawQrValue) {
-      const decrypted = decryptPayload(rawQrValue);
-      if (!decrypted) return false;
-      const validUrl = extractValidHttpUrl(decrypted);
-      if (!validUrl) return false;
-      openStandaloneFilePage(validUrl, rawQrValue, decrypted);
-      return true;
-    }
-
-    async function acquireCameraStream() {
-      try {
-        return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false });
-      } catch (_) {
-        return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      }
-    }
-
-    function scanFrameLoop() {
-      if (!isScanning) return;
-      if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
-        offscreenCanvas.width = videoPreview.videoWidth;
-        offscreenCanvas.height = videoPreview.videoHeight;
-        offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-        const imageData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
-        if (code && code.data && handleScannedData(code.data)) return;
-      }
-      rafId = requestAnimationFrame(scanFrameLoop);
-    }
-
-    async function launchCamera() {
-      if (isStarting || isScanning) return;
-      isStarting = true;
-      setCameraPrompt("جاري تشغيل الكاميرا...");
-      try {
-        const stream = await acquireCameraStream();
-        activeStream = stream;
-        videoPreview.srcObject = stream;
-        await videoPreview.play();
-        videoPreview.classList.add("visible");
-        cameraViewport.classList.add("live");
-        cameraPrompt.classList.add("hidden");
-        isScanning = true;
-        scanFrameLoop();
-      } catch (_) {
-        stopCameraTracks();
-        setCameraPrompt(DEFAULT_CAMERA_LABEL);
+        setMsg(mapAuthError(err.code), true);
       } finally {
-        isStarting = false;
+        signupBtn.disabled = false;
       }
-    }
+    });
 
-    function scanGalleryFile(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 1280;
-          let w = img.naturalWidth || img.width;
-          let h = img.naturalHeight || img.height;
-          if (w > maxDim || h > maxDim) {
-            const s = Math.min(maxDim / w, maxDim / h);
-            w = Math.round(w * s);
-            h = Math.round(h * s);
-          }
-          offscreenCanvas.width = w;
-          offscreenCanvas.height = h;
-          offscreenCtx.clearRect(0, 0, w, h);
-          offscreenCtx.drawImage(img, 0, 0, w, h);
-          const imageData = offscreenCtx.getImageData(0, 0, w, h);
-          const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
-          if (code && code.data) handleScannedData(code.data);
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    }
+    document.getElementById("auth-login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
+      loginBtn.disabled = true;
+      setMsg("جاري تسجيل الدخول...", false);
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        setMsg("تم تسجيل الدخول بنجاح.", false);
+      } catch (err) {
+        setMsg(mapAuthError(err.code), true);
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
 
-    btnTabCamera.addEventListener("click", () => {
-      currentTab = "camera";
-      btnTabCamera.classList.add("active");
-      btnTabGallery.classList.remove("active");
-      panelCamera.classList.add("active");
-      panelGallery.classList.
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      await signOut(auth);
+      setMsg("تم تسجيل الخروج.", false);
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        emailLabel.textContent = user.email || user.uid;
+        sessionBar.classList.remove("hidden-view");
+      } else {
+        emailLabel.textContent = "";
+        sessionBar.classList.add("hidden-view");
+      }
+    });
+  </script>
+</body>
+</html>
