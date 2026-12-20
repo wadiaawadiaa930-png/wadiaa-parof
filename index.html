@@ -575,7 +575,7 @@
         </div>
         <div class="brand-meta">
           <h1 class="brand-title">WADIAA | وديعة</h1>
-          <p class="brand-subtitle">ماسح البطاقات الشامل</p>
+          <p class="brand-subtitle">ماسح</p>
         </div>
         <button id="open-auth-modal-btn" class="account-chip-btn" type="button">الحساب</button>
       </header>
@@ -585,32 +585,7 @@
         <span id="teacher-side-pin" class="teacher-side-pin"></span>
       </div>
 
-      <div style="padding:10px 12px;border-radius:14px;background:#f4f7fa;border:1px solid var(--border);margin-bottom:14px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div style="flex:1;min-width:0;">
-            <label for="frozen-pin-input" style="display:block;font-size:12px;font-weight:800;color:var(--navy);margin-bottom:3px;">رقم التحقق (يتجمد تلقائياً بعد كتابته)</label>
-            <input id="frozen-pin-input" type="text" inputmode="numeric" dir="ltr" placeholder="اكتب الرقم هنا..." maxlength="16"
-              style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:14px;font-weight:800;color:var(--text);background:#ffffff;outline:none;" />
-          </div>
-          <button id="reset-pin-btn" type="button" title="تغيير الرقم بكلمة سر"
-            style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:#ffffff;color:var(--navy);font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;align-self:flex-end;">
-            تغيير
-          </button>
-        </div>
-        <div id="admin-unlock-box" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);gap:6px;align-items:center;">
-          <input id="admin-pass-input" type="password" dir="ltr" placeholder="أدخل كلمة السر لتغيير الرقم..."
-            style="flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;font-weight:700;background:#ffffff;outline:none;" />
-          <button id="confirm-unlock-btn" type="button"
-            style="padding:7px 11px;border-radius:8px;border:none;background:var(--teal);color:#ffffff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">
-            تأكيد
-          </button>
-          <button id="cancel-unlock-btn" type="button"
-            style="padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:#ffffff;color:var(--muted);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
-            إلغاء
-          </button>
-        </div>
-      </div>
-      <p id="pin-status-msg" style="margin:-8px 0 14px;font-size:11.5px;font-weight:700;color:var(--muted);min-height:16px;"></p>
+
 
       <nav class="tab-bar" aria-label="أوضاع المسح">
         <button id="btn-tab-camera" class="tab-btn active" type="button">الكاميرا</button>
@@ -752,10 +727,18 @@
       const roleInput = document.getElementById("signup-role");
 
       function setRole(role) {
-        const isFemale = role === "female";
+        const lockedRole = localStorage.getItem("wadiaa_locked_role_v1");
+        const effectiveRole = (lockedRole === "male" || lockedRole === "female") ? lockedRole : role;
+        const isFemale = effectiveRole === "female";
         if (roleInput) roleInput.value = isFemale ? "female" : "male";
-        if (roleMaleBtn) roleMaleBtn.classList.toggle("active", !isFemale);
-        if (roleFemaleBtn) roleFemaleBtn.classList.toggle("active", isFemale);
+        if (roleMaleBtn) {
+          roleMaleBtn.classList.toggle("active", !isFemale);
+          roleMaleBtn.disabled = Boolean(lockedRole);
+        }
+        if (roleFemaleBtn) {
+          roleFemaleBtn.classList.toggle("active", isFemale);
+          roleFemaleBtn.disabled = Boolean(lockedRole);
+        }
       }
 
       if (roleMaleBtn) roleMaleBtn.addEventListener("click", () => setRole("male"));
@@ -838,7 +821,7 @@
 
     function applyFrozenPinState(pinValue) {
       const clean = (pinValue || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      if (!frozenPinInput || !pinStatusMsg) return;
+      if (!pinStatusMsg) return;
 
       if (HARDCODED_FROZEN_PIN.trim()) {
         frozenPinInput.value = HARDCODED_FROZEN_PIN.trim();
@@ -868,11 +851,25 @@
       }
     }
 
+    const ROLE_LOCK_STORAGE_KEY = "wadiaa_locked_role_v1";
+
+    function getLockedRole(incomingRole, hasPin) {
+      const savedRole = localStorage.getItem(ROLE_LOCK_STORAGE_KEY);
+      if (savedRole === "male" || savedRole === "female") {
+        return savedRole;
+      }
+      if (hasPin && (incomingRole === "male" || incomingRole === "female")) {
+        localStorage.setItem(ROLE_LOCK_STORAGE_KEY, incomingRole);
+        return incomingRole;
+      }
+      return incomingRole === "female" ? "female" : "male";
+    }
+
     window.wadiaaSyncProfile = function (profile) {
       const firstName = String((profile && profile.firstName) || "").trim();
       const lastName = String((profile && profile.lastName) || "").trim();
-      const role = (profile && profile.role) === "female" ? "female" : "male";
       const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      const role = getLockedRole((profile && profile.role) === "female" ? "female" : "male", Boolean(cleanPin));
       const formatted = formatTeacherLabel(firstName, lastName, role);
 
       if (formatted || cleanPin) {
@@ -1198,6 +1195,8 @@
     }
 
     function cleanRole(val) {
+      const lockedRole = localStorage.getItem("wadiaa_locked_role_v1");
+      if (lockedRole === "male" || lockedRole === "female") return lockedRole;
       return val === "female" ? "female" : "male";
     }
 
