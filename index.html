@@ -68,7 +68,7 @@
       align-items: center;
       gap: 12px;
       padding-bottom: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
 
@@ -121,6 +121,43 @@
       background: #e8f5f2;
       border-color: var(--teal);
       color: var(--teal);
+    }
+
+    .teacher-side-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #e8f5f2;
+      border: 1px solid var(--teal);
+      margin-bottom: 14px;
+    }
+
+    .teacher-side-bar.visible { display: flex; }
+
+    .teacher-side-identity {
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--navy);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .teacher-side-pin {
+      font-family: 'Inter', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--teal);
+      background: #ffffff;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(11, 138, 116, 0.35);
+      direction: ltr;
+      flex-shrink: 0;
     }
 
     .tab-bar {
@@ -308,6 +345,37 @@
       outline: none;
     }
 
+    .name-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .role-toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .role-btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .role-btn.active {
+      background: #e8f5f2;
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
     .auth-submit-btn {
       width: 100%;
       padding: 11px;
@@ -425,6 +493,7 @@
     }
 
     .file-topbar-title { margin: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-topbar-sub { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .file-topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .top-btn {
@@ -511,6 +580,11 @@
         <button id="open-auth-modal-btn" class="account-chip-btn" type="button">الحساب</button>
       </header>
 
+      <div id="teacher-side-bar" class="teacher-side-bar">
+        <div id="teacher-side-identity" class="teacher-side-identity"></div>
+        <span id="teacher-side-pin" class="teacher-side-pin"></span>
+      </div>
+
       <div style="padding:10px 12px;border-radius:14px;background:#f4f7fa;border:1px solid var(--border);margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="flex:1;min-width:0;">
@@ -577,40 +651,63 @@
       </div>
 
       <div id="auth-session-box" class="auth-session-box hidden-view">
-        <div>متصل بالحساب: <span id="auth-user-email"></span></div>
+        <div><strong id="auth-user-display"></strong></div>
+        <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
         <div style="margin-top:4px;">PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></div>
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
       </div>
 
-      <div class="auth-tabs">
-        <button id="tab-auth-login" class="tab-btn active" type="button">تسجيل الدخول</button>
-        <button id="tab-auth-signup" class="tab-btn" type="button">إنشاء حساب</button>
+      <div id="auth-forms-wrapper">
+        <div class="auth-tabs">
+          <button id="tab-auth-login" class="tab-btn active" type="button">تسجيل الدخول</button>
+          <button id="tab-auth-signup" class="tab-btn" type="button">إنشاء حساب</button>
+        </div>
+
+        <form id="auth-login-form">
+          <div class="auth-field">
+            <label for="login-email">البريد الإلكتروني</label>
+            <input id="login-email" type="email" required autocomplete="email" placeholder="example@mail.com" />
+          </div>
+          <div class="auth-field">
+            <label for="login-password">كلمة المرور</label>
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+          </div>
+          <button id="btn-login-submit" class="auth-submit-btn" type="submit">دخول</button>
+          <button id="btn-forgot-password" class="auth-link-btn" type="button">نسيت كلمة المرور؟</button>
+        </form>
+
+        <form id="auth-signup-form" class="hidden-view">
+          <div class="auth-field">
+            <label>النوع</label>
+            <div class="role-toggle-group" role="group" aria-label="اختر معلم أو معلمة">
+              <button id="btn-role-male" type="button" class="role-btn active" data-role="male">معلم</button>
+              <button id="btn-role-female" type="button" class="role-btn" data-role="female">معلمة</button>
+            </div>
+            <input id="signup-role" type="hidden" value="male" />
+          </div>
+          <div class="auth-field">
+            <div class="name-row">
+              <div>
+                <label for="signup-first-name">الاسم</label>
+                <input id="signup-first-name" type="text" required autocomplete="given-name" placeholder="الاسم" />
+              </div>
+              <div>
+                <label for="signup-last-name">اللقب</label>
+                <input id="signup-last-name" type="text" required autocomplete="family-name" placeholder="اللقب" />
+              </div>
+            </div>
+          </div>
+          <div class="auth-field">
+            <label for="signup-email">البريد الإلكتروني</label>
+            <input id="signup-email" type="email" required autocomplete="email" placeholder="example@mail.com" />
+          </div>
+          <div class="auth-field">
+            <label for="signup-password">كلمة المرور (6 أحرف على الأقل)</label>
+            <input id="signup-password" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" />
+          </div>
+          <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب + توليد PIN</button>
+        </form>
       </div>
-
-      <form id="auth-login-form">
-        <div class="auth-field">
-          <label for="login-email">البريد الإلكتروني</label>
-          <input id="login-email" type="email" required autocomplete="email" placeholder="example@mail.com" />
-        </div>
-        <div class="auth-field">
-          <label for="login-password">كلمة المرور</label>
-          <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" />
-        </div>
-        <button id="btn-login-submit" class="auth-submit-btn" type="submit">دخول</button>
-        <button id="btn-forgot-password" class="auth-link-btn" type="button">نسيت كلمة المرور؟</button>
-      </form>
-
-      <form id="auth-signup-form" class="hidden-view">
-        <div class="auth-field">
-          <label for="signup-email">البريد الإلكتروني</label>
-          <input id="signup-email" type="email" required autocomplete="email" placeholder="example@mail.com" />
-        </div>
-        <div class="auth-field">
-          <label for="signup-password">كلمة المرور (6 أحرف على الأقل)</label>
-          <input id="signup-password" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" />
-        </div>
-        <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب + توليد PIN</button>
-      </form>
 
       <div id="auth-msg"></div>
     </div>
@@ -622,6 +719,7 @@
         <canvas id="qr-mini-canvas" width="34" height="34"></canvas>
         <div style="display:flex;flex-direction:column;min-width:0;">
           <h2 class="file-topbar-title">وديعة</h2>
+          <span id="file-topbar-sub" class="file-topbar-sub"></span>
         </div>
       </div>
       <div class="file-topbar-actions">
@@ -647,11 +745,30 @@
       const signupTab = document.getElementById("tab-auth-signup");
       const loginForm = document.getElementById("auth-login-form");
       const signupForm = document.getElementById("auth-signup-form");
+      const formsWrapper = document.getElementById("auth-forms-wrapper");
       const msgEl = document.getElementById("auth-msg");
+      const roleMaleBtn = document.getElementById("btn-role-male");
+      const roleFemaleBtn = document.getElementById("btn-role-female");
+      const roleInput = document.getElementById("signup-role");
+
+      function setRole(role) {
+        const isFemale = role === "female";
+        if (roleInput) roleInput.value = isFemale ? "female" : "male";
+        if (roleMaleBtn) roleMaleBtn.classList.toggle("active", !isFemale);
+        if (roleFemaleBtn) roleFemaleBtn.classList.toggle("active", isFemale);
+      }
+
+      if (roleMaleBtn) roleMaleBtn.addEventListener("click", () => setRole("male"));
+      if (roleFemaleBtn) roleFemaleBtn.addEventListener("click", () => setRole("female"));
 
       window.wadiaaSetAuthModalOpen = function (isOpen) {
         if (!modal) return;
         modal.classList.toggle("open", isOpen);
+      };
+
+      window.wadiaaSetAuthFormsVisible = function (isVisible) {
+        if (!formsWrapper) return;
+        formsWrapper.classList.toggle("hidden-view", !isVisible);
       };
 
       function switchAuthTab(mode) {
@@ -683,6 +800,7 @@
     const HARDCODED_FROZEN_PIN = "";
     const ADMIN_PASSCODE = "Wadiaa..002231";
     const PIN_STORAGE_KEY = "wadiaa_frozen_pin_v2";
+    const PROFILE_STORAGE_KEY = "wadiaa_profile_v1";
     const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
 
     const frozenPinInput = document.getElementById("frozen-pin-input");
@@ -692,7 +810,18 @@
     const confirmUnlockBtn = document.getElementById("confirm-unlock-btn");
     const cancelUnlockBtn = document.getElementById("cancel-unlock-btn");
     const pinStatusMsg = document.getElementById("pin-status-msg");
+    const teacherSideBar = document.getElementById("teacher-side-bar");
+    const teacherSideIdentity = document.getElementById("teacher-side-identity");
+    const teacherSidePin = document.getElementById("teacher-side-pin");
+    const authUserDisplay = document.getElementById("auth-user-display");
+    const fileTopbarSub = document.getElementById("file-topbar-sub");
     let pinFreezeTimer = null;
+
+    function formatTeacherLabel(firstName, lastName, role) {
+      const fullName = [String(firstName || "").trim(), String(lastName || "").trim()].filter(Boolean).join(" ");
+      const roleWord = role === "female" ? "معلمة" : "معلم";
+      return fullName ? `${fullName} ${roleWord}` : "";
+    }
 
     function getActivePin() {
       if (HARDCODED_FROZEN_PIN.trim()) return HARDCODED_FROZEN_PIN.trim();
@@ -739,9 +868,46 @@
       }
     }
 
+    window.wadiaaSyncProfile = function (profile) {
+      const firstName = String((profile && profile.firstName) || "").trim();
+      const lastName = String((profile && profile.lastName) || "").trim();
+      const role = (profile && profile.role) === "female" ? "female" : "male";
+      const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      const formatted = formatTeacherLabel(firstName, lastName, role);
+
+      if (formatted || cleanPin) {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ firstName, lastName, role, pin: cleanPin }));
+      } else {
+        localStorage.removeItem(PROFILE_STORAGE_KEY);
+      }
+
+      if (authUserDisplay) authUserDisplay.textContent = formatted || "";
+
+      if (teacherSideBar && teacherSideIdentity && teacherSidePin) {
+        if (formatted || cleanPin) {
+          teacherSideIdentity.textContent = formatted || "حساب متصل";
+          teacherSidePin.textContent = cleanPin ? `PIN: ${cleanPin}` : "";
+          teacherSideBar.classList.add("visible");
+        } else {
+          teacherSideIdentity.textContent = "";
+          teacherSidePin.textContent = "";
+          teacherSideBar.classList.remove("visible");
+        }
+      }
+
+      if (fileTopbarSub) {
+        fileTopbarSub.textContent = formatted
+          ? (cleanPin ? `${formatted} — PIN: ${cleanPin}` : formatted)
+          : (cleanPin ? `PIN: ${cleanPin}` : "");
+      }
+
+      applyFrozenPinState(cleanPin);
+    };
+
     window.wadiaaSyncAccountPin = function (pinValue) {
-      const clean = (pinValue || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      applyFrozenPinState(clean);
+      let current = {};
+      try { current = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
+      window.wadiaaSyncProfile({ ...current, pin: pinValue });
     };
 
     function closeUnlockBox() {
@@ -751,7 +917,9 @@
     }
 
     if (frozenPinInput) {
-      applyFrozenPinState(getActivePin());
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
+      window.wadiaaSyncProfile({ ...saved, pin: getActivePin() || saved.pin || "" });
       const freezeNow = () => {
         if (HARDCODED_FROZEN_PIN.trim()) return;
         const val = frozenPinInput.value.trim();
@@ -972,7 +1140,8 @@
       signInWithEmailAndPassword,
       sendPasswordResetEmail,
       signOut,
-      onAuthStateChanged
+      onAuthStateChanged,
+      updateProfile
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import {
       getFirestore,
@@ -1024,103 +1193,131 @@
       return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
     }
 
-    async function persistPinToCloud(user, emailKey, pin) {
-      const payload = { uid: user.uid, email: emailKey, pin, updatedAt: Date.now() };
+    function cleanText(val) {
+      return String(val || "").trim().replace(/\s+/g, " ");
+    }
+
+    function cleanRole(val) {
+      return val === "female" ? "female" : "male";
+    }
+
+    async function persistProfileToCloud(user, emailKey, profile) {
+      const payload = {
+        uid: user.uid,
+        email: emailKey,
+        pin: profile.pin,
+        firstName: profile.firstName || "",
+        lastName: profile.lastName || "",
+        role: cleanRole(profile.role),
+        updatedAt: Date.now()
+      };
       await setDoc(doc(db, "users", user.uid), payload, { merge: true });
       if (emailKey) {
         await setDoc(doc(db, "users", emailKey), payload, { merge: true });
       }
     }
 
-    async function loadOrCreateUserPin(user, allowCreateIfMissing) {
+    async function loadOrCreateUserProfile(user, allowCreateIfMissing, preferredProfile) {
       const emailKey = (user.email || "").trim().toLowerCase();
-      const uidLocalKey = "wadiaa_user_pin_" + user.uid;
-      const emailLocalKey = emailKey ? "wadiaa_email_pin_" + emailKey : "";
+      const uidLocalKey = "wadiaa_user_profile_" + user.uid;
+      const emailLocalKey = emailKey ? "wadiaa_email_profile_" + emailKey : "";
 
       if (userPinSpan) userPinSpan.textContent = "جاري الجلب...";
 
       let foundPin = "";
+      let firstName = cleanText(preferredProfile && preferredProfile.firstName);
+      let lastName = cleanText(preferredProfile && preferredProfile.lastName);
+      let role = preferredProfile && preferredProfile.role ? cleanRole(preferredProfile.role) : "";
       let lastError = null;
 
-      // 1) البحث في وثيقة UID
       try {
         const uidSnap = await getDoc(doc(db, "users", user.uid));
-        if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
-          foundPin = cleanPin(uidSnap.data().pin);
+        if (uidSnap.exists()) {
+          const d = uidSnap.data() || {};
+          if (cleanPin(d.pin)) foundPin = cleanPin(d.pin);
+          if (!firstName && cleanText(d.firstName)) firstName = cleanText(d.firstName);
+          if (!lastName && cleanText(d.lastName)) lastName = cleanText(d.lastName);
+          if (!role && d.role) role = cleanRole(d.role);
         }
-      } catch (e) {
-        lastError = e;
-      }
+      } catch (e) { lastError = e; }
 
-      // 2) البحث في وثيقة البريد الإلكتروني
-      if (!foundPin && emailKey) {
+      if ((!foundPin || !firstName || !lastName || !role) && emailKey) {
         try {
           const emailSnap = await getDoc(doc(db, "users", emailKey));
-          if (emailSnap.exists() && cleanPin(emailSnap.data().pin)) {
-            foundPin = cleanPin(emailSnap.data().pin);
+          if (emailSnap.exists()) {
+            const d = emailSnap.data() || {};
+            if (!foundPin && cleanPin(d.pin)) foundPin = cleanPin(d.pin);
+            if (!firstName && cleanText(d.firstName)) firstName = cleanText(d.firstName);
+            if (!lastName && cleanText(d.lastName)) lastName = cleanText(d.lastName);
+            if (!role && d.role) role = cleanRole(d.role);
           }
-        } catch (e) {
-          lastError = e;
-        }
+        } catch (e) { lastError = e; }
       }
 
-      // 3) استعلام احتياطي عن أي وثيقة تحمل نفس البريد الإلكتروني
-      if (!foundPin && emailKey) {
+      if ((!foundPin || !firstName || !lastName || !role) && emailKey) {
         try {
           const q = query(collection(db, "users"), where("email", "==", emailKey));
           const snap = await getDocs(q);
-          snap.forEach((d) => {
-            if (!foundPin && cleanPin(d.data().pin)) {
-              foundPin = cleanPin(d.data().pin);
-            }
+          snap.forEach((docItem) => {
+            const d = docItem.data() || {};
+            if (!foundPin && cleanPin(d.pin)) foundPin = cleanPin(d.pin);
+            if (!firstName && cleanText(d.firstName)) firstName = cleanText(d.firstName);
+            if (!lastName && cleanText(d.lastName)) lastName = cleanText(d.lastName);
+            if (!role && d.role) role = cleanRole(d.role);
           });
-        } catch (e) {
-          lastError = e;
-        }
+        } catch (e) { lastError = e; }
       }
 
+      let cachedObj = {};
+      try {
+        cachedObj = JSON.parse(
+          (emailLocalKey && localStorage.getItem(emailLocalKey)) ||
+          localStorage.getItem(uidLocalKey) ||
+          "{}"
+        );
+      } catch (_) {}
+
+      if (!firstName) firstName = cleanText(cachedObj.firstName);
+      if (!lastName) lastName = cleanText(cachedObj.lastName);
+      if (!role) role = cleanRole(cachedObj.role || "male");
+
       if (foundPin) {
-        localStorage.setItem(uidLocalKey, foundPin);
-        if (emailLocalKey) localStorage.setItem(emailLocalKey, foundPin);
-        try {
-          await persistPinToCloud(user, emailKey, foundPin);
-        } catch (_) {}
+        const finalProfile = { pin: foundPin, firstName, lastName, role };
+        localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
+        if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(finalProfile));
+        try { await persistProfileToCloud(user, emailKey, finalProfile); } catch (_) {}
       } else if (allowCreateIfMissing) {
-        const cached =
-          (emailLocalKey ? cleanPin(localStorage.getItem(emailLocalKey)) : "") ||
-          cleanPin(localStorage.getItem(uidLocalKey));
-        foundPin = cached || generateSixDigitPin();
-
-        localStorage.setItem(uidLocalKey, foundPin);
-        if (emailLocalKey) localStorage.setItem(emailLocalKey, foundPin);
-
-        try {
-          await persistPinToCloud(user, emailKey, foundPin);
-        } catch (e) {
-          lastError = e;
-        }
+        foundPin = cleanPin(cachedObj.pin) || generateSixDigitPin();
+        const finalProfile = { pin: foundPin, firstName, lastName, role };
+        localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
+        if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(finalProfile));
+        try { await persistProfileToCloud(user, emailKey, finalProfile); } catch (e) { lastError = e; }
       } else {
-        foundPin =
-          (emailLocalKey ? cleanPin(localStorage.getItem(emailLocalKey)) : "") ||
-          cleanPin(localStorage.getItem(uidLocalKey));
+        foundPin = cleanPin(cachedObj.pin);
+      }
+
+      const displayLabel = [firstName, lastName, role === "female" ? "معلمة" : "معلم"].filter(Boolean).join(" ");
+      if (displayLabel && user.displayName !== displayLabel) {
+        try { await updateProfile(user, { displayName: displayLabel }); } catch (_) {}
       }
 
       if (foundPin) {
         if (userPinSpan) userPinSpan.textContent = foundPin;
-        if (window.wadiaaSyncAccountPin) window.wadiaaSyncAccountPin(foundPin);
+        if (window.wadiaaSyncProfile) window.wadiaaSyncProfile({ pin: foundPin, firstName, lastName, role });
       } else {
-        const reason = lastError && (lastError.code || lastError.message)
-          ? ` (${lastError.code || lastError.message})`
-          : "";
+        const reason = lastError && (lastError.code || lastError.message) ? ` (${lastError.code || lastError.message})` : "";
         if (userPinSpan) userPinSpan.textContent = "تعذر الجلب من السحابة" + reason;
         showAuthMsg("تعذر جلب PIN القديم من Firestore" + reason, true);
       }
 
-      return foundPin;
+      return { pin: foundPin, firstName, lastName, role };
     }
 
     signupForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const role = cleanRole(document.getElementById("signup-role").value);
+      const firstName = cleanText(document.getElementById("signup-first-name").value);
+      const lastName = cleanText(document.getElementById("signup-last-name").value);
       const email = document.getElementById("signup-email").value.trim();
       const password = document.getElementById("signup-password").value;
       const btn = document.getElementById("btn-signup-submit");
@@ -1128,8 +1325,12 @@
       showAuthMsg("جاري إنشاء الحساب وتوليد PIN...", false);
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
-        await loadOrCreateUserPin(cred.user, true);
+        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, role });
         signupForm.reset();
+        document.getElementById("signup-role").value = "male";
+        document.getElementById("btn-role-male").classList.add("active");
+        document.getElementById("btn-role-female").classList.remove("active");
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(false);
         if (window.wadiaaSetAuthModalOpen) window.wadiaaSetAuthModalOpen(false);
       } catch (err) {
         showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
@@ -1147,7 +1348,8 @@
       showAuthMsg("جاري تسجيل الدخول...", false);
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
-        await loadOrCreateUserPin(cred.user, true);
+        await loadOrCreateUserProfile(cred.user, true, null);
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(false);
         if (window.wadiaaSetAuthModalOpen) window.wadiaaSetAuthModalOpen(false);
       } catch (err) {
         showAuthMsg("بيانات الدخول غير صحيحة.", true);
@@ -1179,16 +1381,19 @@
       if (user) {
         userEmailSpan.textContent = user.email || user.uid;
         sessionBox.classList.remove("hidden-view");
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(false);
+        if (window.wadiaaSetAuthModalOpen) window.wadiaaSetAuthModalOpen(false);
         openAuthBtn.textContent = "متصل";
         openAuthBtn.classList.add("signed-in");
-        await loadOrCreateUserPin(user, true);
+        await loadOrCreateUserProfile(user, true, null);
       } else {
         userEmailSpan.textContent = "";
         if (userPinSpan) userPinSpan.textContent = "";
         sessionBox.classList.add("hidden-view");
+        if (window.wadiaaSetAuthFormsVisible) window.wadiaaSetAuthFormsVisible(true);
         openAuthBtn.textContent = "الحساب";
         openAuthBtn.classList.remove("signed-in");
-        if (window.wadiaaSyncAccountPin) window.wadiaaSyncAccountPin("");
+        if (window.wadiaaSyncProfile) window.wadiaaSyncProfile(null);
       }
     });
   </script>
