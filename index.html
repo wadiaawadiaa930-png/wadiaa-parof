@@ -84,10 +84,24 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(11, 45, 77, 0.18);
     }
 
-    .brand-title { margin: 0; font-size: 19px; font-weight: 800; color: var(--navy); }
-    .brand-subtitle { margin: 3px 0 0; font-size: 13px; font-weight: 700; color: var(--teal); }
+    .brand-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--navy);
+      font-family: 'Inter', 'Tajawal', sans-serif;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-subtitle {
+      margin: 3px 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--teal);
+    }
 
     .account-chip-btn {
       padding: 8px 11px;
@@ -99,9 +113,15 @@
       font-size: 12px;
       font-weight: 800;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .account-chip-btn.signed-in { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
+    .account-chip-btn.signed-in {
+      background: #e8f5f2;
+      border-color: var(--teal);
+      color: var(--teal);
+    }
 
     .teacher-side-bar {
       display: none;
@@ -117,22 +137,29 @@
 
     .teacher-side-bar.visible { display: flex; }
 
-    .scan-alert {
-      display: none;
-      margin-bottom: 12px;
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 12.5px;
+    .teacher-side-identity {
+      min-width: 0;
+      font-size: 13px;
       font-weight: 800;
-      text-align: center;
-      background: #fee2e2;
-      color: #991b1b;
-      border: 1px solid #fca5a5;
+      color: var(--navy);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .scan-alert.visible { display: block; }
-
-    .tab-bar {
+    .teacher-side-pin {
+      font-family: 'Inter', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--teal);
+      background: #ffffff;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(11, 138, 116, 0.35);
+      direction: ltr;
+      flex-shrink: 0;
+    }
+.tab-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
@@ -153,9 +180,15 @@
       font-size: 14px;
       font-weight: 800;
       cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease;
     }
 
-    .tab-btn.active { background-color: var(--navy); color: #ffffff; }
+    .tab-btn.active {
+      background-color: var(--navy);
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(11, 45, 77, 0.16);
+    }
+
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
@@ -168,38 +201,96 @@
       border: 2px solid var(--border);
       overflow: hidden;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    #video-preview { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .camera-viewport.live { border-color: var(--teal); cursor: default; }
+
+    #video-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
     #video-preview.visible { display: block; }
+
+    .scan-frame-guide {
+      position: absolute;
+      inset: 16%;
+      border-radius: 18px;
+      border: 2px solid rgba(227, 158, 43, 0.72);
+      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.25);
+      pointer-events: none;
+      z-index: 1;
+    }
 
     .camera-prompt {
       position: absolute;
       inset: 0;
+      z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 10px;
+      padding: 20px;
+      text-align: center;
       background-color: rgba(11, 45, 77, 0.92);
       color: #ffffff;
     }
 
     .camera-prompt.hidden { display: none; }
 
+    .prompt-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      background-color: var(--amber);
+      box-shadow: 0 0 0 5px rgba(227, 158, 43, 0.22);
+    }
+
+    .prompt-label { margin: 0; font-size: 15px; font-weight: 700; color: #ffffff; }
+
+    .scan-feedback {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+      text-align: center;
+      display: none;
+    }
+
+    .scan-feedback.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
     .gallery-dropzone {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      width: 100%;
       min-height: 230px;
       padding: 28px 18px;
       border-radius: 18px;
       border: 2px dashed var(--teal);
       background-color: #f7fbfa;
+      color: var(--navy);
+      text-align: center;
       cursor: pointer;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
     }
 
+    .gallery-dropzone:hover { border-color: var(--navy); background-color: #eef6f4; }
+    .gallery-title { margin: 12px 0 4px; font-size: 15px; font-weight: 800; color: var(--navy); }
+    .gallery-hint { margin: 0; font-size: 13px; font-weight: 600; color: var(--teal); }
     #gallery-file-input { display: none; }
 
     .auth-modal-backdrop {
@@ -208,6 +299,7 @@
       inset: 0;
       z-index: 10000;
       background: rgba(7, 31, 54, 0.58);
+      backdrop-filter: blur(3px);
       align-items: center;
       justify-content: center;
       padding: 16px;
@@ -219,25 +311,292 @@
       width: 100%;
       max-width: 400px;
       background: var(--card);
+      border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       padding: 20px;
+      box-shadow: 0 22px 48px rgba(7, 31, 54, 0.25);
     }
 
-    .auth-field { margin-bottom: 10px; }
-    .auth-field label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 4px; }
-    .auth-field input { width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border); }
-    .auth-submit-btn { width: 100%; padding: 10px; border: 0; border-radius: 10px; background: var(--navy); color: #fff; font-weight: 800; cursor: pointer; }
-    .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: 0; border-radius: 9px; background: #b91c1c; color: #fff; font-weight: 800; cursor: pointer; }
+    .auth-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .auth-modal-title { margin: 0; font-size: 17px; font-weight: 800; color: var(--navy); }
+
+    .auth-close-btn {
+      border: 1px solid var(--border);
+      background: #f4f7fa;
+      color: var(--navy);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .auth-field { margin-bottom: 12px; }
+    .auth-field label { display: block; font-size: 12.5px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+    .auth-field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .password-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-input-wrap input { padding-left: 64px; }
+
+    .toggle-pass-btn {
+      position: absolute;
+      left: 8px;
+      border: 1px solid var(--border);
+      background: #f4f7fa;
+      color: var(--navy);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .name-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .role-toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .role-btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .role-btn.active {
+      background: #e8f5f2;
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
+    .auth-submit-btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      background: var(--navy);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .auth-submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .auth-link-btn {
+      margin-top: 8px;
+      width: 100%;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #f8fafc;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .auth-session-box {
+      padding: 12px;
+      border-radius: 12px;
+      background: #e8f5f2;
+      border: 1px solid var(--teal);
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .auth-logout-btn {
+      margin-top: 8px;
+      width: 100%;
+      padding: 9px;
+      border: none;
+      border-radius: 9px;
+      background: #b91c1c;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #auth-msg {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      display: none;
+    }
+
+    #auth-msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
     .hidden-view { display: none !important; }
 
-    .file-page { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); flex-direction: column; }
+    .file-page {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      max-width: 100%;
+      max-height: 100dvh;
+      margin: 0;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      z-index: 50;
+      background-color: var(--bg);
+      flex-direction: column;
+      overflow: hidden;
+    }
+
     .file-page.active { display: flex; }
-    .file-topbar { height: 60px; padding: 0 14px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--amber); }
-    .file-stage { position: relative; flex: 1; background: #fff; }
-    #file-frame { width: 100%; height: 100%; border: 0; }
-    .file-status-msg { display: none; position: absolute; inset: 0; background: #fff; align-items: center; justify-content: center; font-weight: 800; }
+
+    .file-topbar {
+      position: relative;
+      z-index: 30;
+      height: 62px;
+      padding: 0 14px;
+      background: linear-gradient(90deg, var(--navy), var(--navy-2));
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid var(--amber);
+      flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(11, 45, 77, 0.16);
+    }
+
+    .file-topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    #qr-mini-canvas {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 2px;
+      flex-shrink: 0;
+      border: 1px solid rgba(227, 158, 43, 0.65);
+    }
+
+    .file-topbar-title { margin: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-topbar-sub { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .top-btn {
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .top-btn:active { transform: scale(0.97); }
+    .top-btn.back { background-color: #ffffff; color: var(--navy); }
+
+    .drive-arrow-guard {
+      display: none;
+      position: fixed;
+      top: calc(62px + env(safe-area-inset-top, 0px));
+      right: 0;
+      width: 68px;
+      height: 68px;
+      background: transparent;
+      border: 0;
+      z-index: 9999;
+      pointer-events: auto;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .file-page.active .drive-arrow-guard { display: block; }
+
+    .file-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      background-color: #ffffff;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #file-frame { width: 100%; height: 100%; min-height: 100%; border: 0; display: block; background-color: #ffffff; }
+
+    .file-status-msg {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background-color: #ffffff;
+      color: var(--navy);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      z-index: 15;
+    }
+
     .file-status-msg.visible { display: flex; }
-    #auth-msg { margin-top: 10px; font-size: 12.5px; font-weight: 700; text-align: center; }
   </style>
 </head>
 <body>
@@ -247,7 +606,8 @@
         <div class="emblem" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
             <polygon points="14,3 24,8.5 24,19.5 14,25 4,19.5 4,8.5" stroke="#e39e2b" stroke-width="2" />
-            <circle cx="14" cy="14" r="3" fill="#0b8a74" />
+            <polygon points="14,8 19.5,11 19.5,17 14,20 8.5,17 8.5,11" fill="#0b8a74" />
+            <circle cx="14" cy="14" r="2.2" fill="#ffffff" />
           </svg>
         </div>
         <div class="brand-meta">
@@ -258,104 +618,162 @@
       </header>
 
       <div id="teacher-side-bar" class="teacher-side-bar">
-        <span id="teacher-side-identity" style="font-size:13px;font-weight:800;"></span>
-        <span id="teacher-side-pin" dir="ltr" style="font-size:12px;font-weight:800;color:var(--teal);"></span>
+        <div id="teacher-side-identity" class="teacher-side-identity"></div>
+        <span id="teacher-side-pin" class="teacher-side-pin"></span>
       </div>
-
-      <div id="scan-alert" class="scan-alert" role="alert"></div>
-
-      <nav class="tab-bar">
+<nav class="tab-bar" aria-label="أوضاع المسح">
         <button id="btn-tab-camera" class="tab-btn active" type="button">الكاميرا</button>
         <button id="btn-tab-gallery" class="tab-btn" type="button">المعرض</button>
       </nav>
 
-      <section id="panel-camera" class="tab-panel active">
-        <div id="camera-viewport" class="camera-viewport">
+      <section id="panel-camera" class="tab-panel active" aria-label="المسح بالكاميرا">
+        <div id="camera-viewport" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل الكاميرا">
           <video id="video-preview" playsinline muted></video>
+          <div class="scan-frame-guide" aria-hidden="true"></div>
           <div id="camera-prompt" class="camera-prompt">
-            <p id="camera-prompt-text" style="margin:0;font-weight:800;">اضغط هنا لتشغيل الكاميرا</p>
+            <span class="prompt-dot" aria-hidden="true"></span>
+            <p id="camera-prompt-text" class="prompt-label">اضغط هنا لتشغيل الكاميرا</p>
           </div>
         </div>
       </section>
 
-      <section id="panel-gallery" class="tab-panel">
+      <section id="panel-gallery" class="tab-panel" aria-label="المسح من المعرض">
         <label for="gallery-file-input" class="gallery-dropzone">
-          <p style="margin:0;font-weight:800;color:var(--navy);">اختر صورة QR من المعرض</p>
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0b8a74" stroke-width="2">
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <circle cx="8.5" cy="9.5" r="1.5" />
+            <path d="M21 15l-5-5L5 20" />
+          </svg>
+          <p class="gallery-title">اختر صورة من المعرض</p>
+          <p class="gallery-hint">PNG, JPG, WEBP</p>
         </label>
         <input id="gallery-file-input" type="file" accept="image/*" />
       </section>
+
+      <div id="scan-feedback" class="scan-feedback" role="status"></div>
     </main>
   </div>
 
-  <div id="auth-modal" class="auth-modal-backdrop" role="dialog" aria-modal="true">
+  <div id="auth-modal" class="auth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="auth-modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <strong style="color:var(--navy);">حساب وديعة</strong>
-        <button id="close-auth-modal-btn" type="button">إغلاق</button>
+      <div class="auth-modal-head">
+        <h2 id="auth-modal-title" class="auth-modal-title">حساب وديعة</h2>
+        <button id="close-auth-modal-btn" class="auth-close-btn" type="button">إغلاق</button>
       </div>
 
-      <div id="auth-session-box" class="hidden-view">
+      <div id="auth-session-box" class="auth-session-box hidden-view">
         <div><strong id="auth-user-display"></strong></div>
-        <div style="font-size:12px;margin-top:4px;">البريد: <span id="auth-user-email"></span></div>
-        <div style="font-size:12px;margin-top:4px;">PIN: <strong id="auth-user-pin" dir="ltr"></strong></div>
-        <button id="btn-edit-profile-toggle" type="button" style="margin-top:8px;width:100%;padding:8px;">تعديل الاسم واللقب والقسم</button>
-        <div id="profile-edit-panel" class="hidden-view" style="margin-top:8px;">
-          <div class="auth-field"><input id="edit-profile-first-name" type="text" placeholder="الاسم" /></div>
-          <div class="auth-field"><input id="edit-profile-last-name" type="text" placeholder="اللقب" /></div>
-          <div class="auth-field"><input id="edit-profile-section" type="text" placeholder="القسم" /></div>
-          <div class="auth-field"><input id="edit-profile-password" type="password" placeholder="كلمة سر الحساب" /></div>
-          <button id="btn-save-profile" class="auth-submit-btn" type="button">حفظ التعديلات</button>
+        <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
+        <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span>PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></span>
+          <button id="btn-edit-pin-toggle" type="button" class="auth-close-btn">تعديل PIN</button>
+        </div>
+        <div id="pin-edit-panel" class="hidden-view" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(11,138,116,0.4);">
+          <div class="auth-field" style="margin-bottom:8px;">
+            <label for="edit-pin-passcode">كلمة السر</label>
+            <input id="edit-pin-passcode" type="password" dir="ltr" placeholder="أدخل كلمة السر..." />
+          </div>
+          <div class="auth-field" style="margin-bottom:8px;">
+            <label for="edit-pin-new-value">الـ PIN الجديد</label>
+            <input id="edit-pin-new-value" type="text" inputmode="numeric" dir="ltr" maxlength="16" placeholder="مثال: 123456" />
+          </div>
+          <button id="btn-save-new-pin" type="button" class="auth-submit-btn">حفظ PIN الجديد</button>
         </div>
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
       </div>
 
       <div id="auth-forms-wrapper">
-        <div class="tab-bar">
-          <button id="tab-auth-login" class="tab-btn active" type="button">دخول</button>
-          <button id="tab-auth-signup" class="tab-btn" type="button">حساب جديد</button>
+        <div class="auth-tabs">
+          <button id="tab-auth-login" class="tab-btn active" type="button">تسجيل الدخول</button>
+          <button id="tab-auth-signup" class="tab-btn" type="button">إنشاء حساب</button>
         </div>
 
         <form id="auth-login-form">
-          <div class="auth-field"><input id="login-email" type="email" required placeholder="البريد الإلكتروني" /></div>
-          <div class="auth-field"><input id="login-password" type="password" required placeholder="كلمة المرور" /></div>
+          <div class="auth-field">
+            <label for="login-email">البريد الإلكتروني</label>
+            <input id="login-email" type="email" required autocomplete="email" placeholder="example@mail.com" />
+          </div>
+          <div class="auth-field">
+            <label for="login-password">كلمة المرور</label>
+            <div class="password-input-wrap">
+              <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+              <button type="button" class="toggle-pass-btn" data-target="login-password">إظهار</button>
+            </div>
+          </div>
           <button id="btn-login-submit" class="auth-submit-btn" type="submit">دخول</button>
-          <button id="btn-forgot-password" type="button" style="margin-top:6px;width:100%;padding:7px;">نسيت كلمة المرور؟</button>
+          <button id="btn-forgot-password" class="auth-link-btn" type="button">نسيت كلمة المرور؟</button>
         </form>
 
         <form id="auth-signup-form" class="hidden-view">
           <div class="auth-field">
-            <select id="signup-role" style="width:100%;padding:9px;border-radius:9px;border:1px solid var(--border);">
-              <option value="male">معلم</option>
-              <option value="female">معلمة</option>
-            </select>
+            <label>النوع</label>
+            <div class="role-toggle-group" role="group" aria-label="اختر معلم أو معلمة">
+              <button id="btn-role-male" type="button" class="role-btn active" data-role="male">معلم</button>
+              <button id="btn-role-female" type="button" class="role-btn" data-role="female">معلمة</button>
+            </div>
+            <input id="signup-role" type="hidden" value="male" />
           </div>
-          <div class="auth-field"><input id="signup-first-name" type="text" required placeholder="الاسم" /></div>
-          <div class="auth-field"><input id="signup-last-name" type="text" required placeholder="اللقب" /></div>
-          <div class="auth-field"><input id="signup-section" type="text" placeholder="القسم (اختياري)" /></div>
-          <div class="auth-field"><input id="signup-email" type="email" required placeholder="البريد الإلكتروني" /></div>
-          <div class="auth-field"><input id="signup-password" type="password" required minlength="6" placeholder="كلمة المرور" /></div>
-          <div class="auth-field"><input id="signup-password-confirm" type="password" required minlength="6" placeholder="تأكيد كلمة المرور" /></div>
-          <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب</button>
+          <div class="auth-field">
+            <div class="name-row">
+              <div>
+                <label for="signup-first-name">الاسم</label>
+                <input id="signup-first-name" type="text" required autocomplete="given-name" placeholder="الاسم" />
+              </div>
+              <div>
+                <label for="signup-last-name">اللقب</label>
+                <input id="signup-last-name" type="text" required autocomplete="family-name" placeholder="اللقب" />
+              </div>
+            </div>
+          </div>
+          <div class="auth-field">
+            <label for="signup-section">القسم (اختياري)</label>
+            <input id="signup-section" type="text" autocomplete="organization-title" placeholder="مثال: السنة الأولى ابتدائي" />
+          </div>
+          <div class="auth-field">
+            <label for="signup-email">البريد الإلكتروني</label>
+            <input id="signup-email" type="email" required autocomplete="email" placeholder="example@mail.com" />
+          </div>
+          <div class="auth-field">
+            <label for="signup-password">كلمة المرور (6 أحرف على الأقل)</label>
+            <div class="password-input-wrap">
+              <input id="signup-password" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" />
+              <button type="button" class="toggle-pass-btn" data-target="signup-password">إظهار</button>
+            </div>
+          </div>
+          <div class="auth-field">
+            <label for="signup-password-confirm">تأكيد كلمة المرور</label>
+            <div class="password-input-wrap">
+              <input id="signup-password-confirm" type="password" required minlength="6" autocomplete="new-password" placeholder="أعد إدخال كلمة المرور" />
+              <button type="button" class="toggle-pass-btn" data-target="signup-password-confirm">إظهار</button>
+            </div>
+          </div>
+          <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب + توليد PIN</button>
         </form>
       </div>
+
       <div id="auth-msg"></div>
     </div>
   </div>
 
-  <section id="file-page" class="file-page">
+  <section id="file-page" class="file-page" aria-label="صفحة الملف">
     <header class="file-topbar">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        <canvas id="qr-mini-canvas" width="34" height="34" style="background:#fff;border-radius:6px;"></canvas>
-        <div style="min-width:0;">
-          <div style="font-weight:800;font-size:15px;">وديعة</div>
-          <div id="file-topbar-sub" style="font-size:11px;color:#cbd5e1;"></div>
+      <div class="file-topbar-left">
+        <canvas id="qr-mini-canvas" width="34" height="34"></canvas>
+        <div style="display:flex;flex-direction:column;min-width:0;">
+          <h2 class="file-topbar-title">وديعة</h2>
+          <span id="file-topbar-sub" class="file-topbar-sub"></span>
         </div>
       </div>
-      <button id="back-to-scan-btn" type="button" style="padding:7px 12px;border-radius:8px;border:0;font-weight:800;cursor:pointer;">مسح جديد</button>
+      <div class="file-topbar-actions">
+        <button id="back-to-scan-btn" class="top-btn back" type="button">مسح جديد</button>
+      </div>
     </header>
+    <div id="drive-arrow-guard" class="drive-arrow-guard" aria-hidden="true"></div>
     <div class="file-stage">
-      <div id="file-status-msg" class="file-status-msg">جاري تحميل الملف...</div>
-      <iframe id="file-frame" src="about:blank" allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+      <div id="file-status-msg" class="file-status-msg">
+        <p style="margin:0;font-size:16px;font-weight:800;">جاري تحميل الملف...</p>
+      </div>
+      <iframe id="file-frame" src="about:blank" allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"></iframe>
     </div>
   </section>
 
@@ -364,29 +782,40 @@
     const PREFIX = "WADIAA_ENC:";
     const PIN_PREFIX = "WADIAA_PIN:";
     const SCH_PREFIX = "WADIAA_SCH:";
+    const ADMIN_PASSCODE = "Wadiaa..002231";
+    const LOCK_STORAGE_KEY = "wadiaa_qr_lock_v1";
     const PROFILE_STORAGE_KEY = "wadiaa_profile_v1";
-
-    const scanAlert = document.getElementById("scan-alert");
+    const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
     const teacherSideBar = document.getElementById("teacher-side-bar");
     const teacherSideIdentity = document.getElementById("teacher-side-identity");
     const teacherSidePin = document.getElementById("teacher-side-pin");
+    const authUserDisplay = document.getElementById("auth-user-display");
     const fileTopbarSub = document.getElementById("file-topbar-sub");
+    const scanFeedback = document.getElementById("scan-feedback");
 
-    function cleanKey(v) {
-      return String(v || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+    function cleanKey(val) {
+      return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
     }
 
-    function showScanAlert(msg) {
-      scanAlert.textContent = msg;
-      scanAlert.classList.add("visible");
+    function showScanError(msg) {
+      if (!scanFeedback) return;
+      scanFeedback.textContent = msg;
+      scanFeedback.className = "scan-feedback error";
     }
 
-    function clearScanAlert() {
-      scanAlert.textContent = "";
-      scanAlert.classList.remove("visible");
+    function clearScanError() {
+      if (!scanFeedback) return;
+      scanFeedback.textContent = "";
+      scanFeedback.className = "scan-feedback";
     }
-
-    function xorDecodeBase64(encodedPart, pinVal, schoolVal) {
+async function sha256Hex(str) {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder === "function") {
+        const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return str;
+    }
+function xorDecodeComposite(encodedPart, pinVal, schoolVal) {
       const key = `${SECRET_KEY}|PIN:${cleanKey(pinVal)}|SCH:${cleanKey(schoolVal)}`;
       const binaryStr = atob(encodedPart);
       let decoded = "";
@@ -396,219 +825,296 @@
       return decodeURIComponent(escape(decoded));
     }
 
-    function decryptGeneratorPayload(rawText) {
+    function xorDecodeLegacy(encodedPart) {
+      const binaryStr = atob(encodedPart);
+      const unxoredBytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        unxoredBytes[i] = binaryStr.charCodeAt(i) ^ SECRET_KEY.charCodeAt(i % SECRET_KEY.length);
+      }
+      return new TextDecoder("utf-8", { fatal: true }).decode(unxoredBytes);
+    }
+
+    function getStoredLock() {
+      let cached = {};
+      try { cached = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
+      let lock = {};
+      try { lock = JSON.parse(localStorage.getItem(LOCK_STORAGE_KEY) || "{}"); } catch (_) {}
+      return {
+        school: cleanKey(lock.school || cached.school || ""),
+        pin: cleanKey(lock.pin || cached.pin || ""),
+        passHash: String(lock.passHash || "")
+      };
+    }
+
+    function decryptPayload(rawText) {
       if (typeof rawText !== "string") return null;
       const trimmed = rawText.trim();
-
       let qrPin = "";
       let qrSchool = "";
       let encodedPart = "";
 
       if (trimmed.startsWith(SCH_PREFIX)) {
-        // يدعم WADIAA_SCH:<school>:WADIAA_PIN:<pin>:<b64> و WADIAA_SCH:<school>:PIN:<pin>:<b64>
         const m = trimmed.match(/^WADIAA_SCH:([^:]*):(?:WADIAA_PIN:|PIN:)?([^:]*):(.+)$/);
-        if (!m) return { error: "صيغة الرمز غير صالحة." };
+        if (!m) return null;
         qrSchool = cleanKey(m[1]);
         qrPin = cleanKey(m[2]);
         encodedPart = m[3].trim();
-      } else if (trimmed.startsWith(PIN_PREFIX)) {
-        const rest = trimmed.slice(PIN_PREFIX.length);
-        const colonIdx = rest.indexOf(":");
-        if (colonIdx <= 0) return { error: "صيغة PIN في الرمز غير صالحة." };
-        qrPin = cleanKey(rest.slice(0, colonIdx));
-        encodedPart = rest.slice(colonIdx + 1).trim();
-      } else if (trimmed.startsWith(PREFIX)) {
-        encodedPart = trimmed.slice(PREFIX.length).trim();
       } else {
-        return { error: "الرمز ليس من نوع وديعة المشفّر." };
+        return null;
       }
 
-      if (!encodedPart) return { error: "محتوى الرمز فارغ." };
+      if (!qrPin || !qrSchool || !encodedPart) return null;
+
+      const lock = getStoredLock();
+      if (!lock.school || !lock.pin) return null;
+      if (qrSchool !== lock.school || qrPin !== lock.pin) return null;
+
+      let plain = "";
+      try {
+        plain = xorDecodeComposite(encodedPart, qrPin, qrSchool);
+      } catch (_) {
+        return null;
+      }
 
       try {
-        const plain = xorDecodeBase64(encodedPart, qrPin, qrSchool);
-        try {
-          const obj = JSON.parse(plain);
-          if (obj && typeof obj.url === "string") {
-            return { url: obj.url, school: obj.school || qrSchool, pin: obj.pin || qrPin };
-          }
-        } catch (_) {}
-        return { url: plain, school: qrSchool, pin: qrPin };
-      } catch (_) {
-        return { error: "تعذر فك التشفير — تأكد من توافق المولّد مع الماسح." };
-      }
+        const obj = JSON.parse(plain);
+        if (obj && typeof obj.url === "string") {
+          const objSchool = cleanKey(obj.school);
+          const objPin = cleanKey(obj.pin);
+          const objPassHash = String(obj.passHash || obj.secretHash || "");
+          if (!objSchool || !objPin || objSchool !== qrSchool || objPin !== qrPin) return null;
+          if (lock.passHash && objPassHash !== lock.passHash) return null;
+          return {
+            url: obj.url,
+            school: objSchool,
+            pin: objPin
+          };
+        }
+      } catch (_) {}
+
+      return null;
     }
 
-    function normalizePreviewUrl(rawUrl) {
-      const candidate = String(rawUrl || "").includes(" | ") ? rawUrl.split(" | ")[0].trim() : String(rawUrl || "").trim();
-      if (!/^https?:\/\//i.test(candidate)) return null;
+    function extractValidHttpUrl(decryptedText) {
+      if (typeof decryptedText !== "string") return null;
+      const rawCandidate = decryptedText.includes(" | ") ? decryptedText.split(" | ")[0].trim() : decryptedText.trim();
+      if (!/^https?:\/\//i.test(rawCandidate)) return null;
       try {
-        const u = new URL(candidate);
-        const driveMatch = u.href.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-        if (driveMatch && driveMatch[1]) return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
-        const docsMatch = u.href.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
-        if (docsMatch) return `https://docs.google.com/${docsMatch[1]}/d/${docsMatch[2]}/preview`;
-        return u.href;
-      } catch (_) {
+        const urlObj = new URL(rawCandidate);
+        const driveFileMatch = urlObj.href.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (driveFileMatch && driveFileMatch[1]) return `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`;
+        const idParam = urlObj.searchParams.get("id");
+        if (urlObj.hostname.includes("drive.google.com") && idParam) return `https://drive.google.com/file/d/${idParam}/preview`;
+        const docsMatch = urlObj.href.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
+        if (docsMatch && docsMatch[1] && docsMatch[2]) return `https://docs.google.com/${docsMatch[1]}/d/${docsMatch[2]}/preview`;
+        return urlObj.href;
+      } catch (err) {
         return null;
       }
     }
 
-    window.wadiaaSyncProfile = function (profile) {
-      if (!profile) {
-        teacherSideBar.classList.remove("visible");
-        fileTopbarSub.textContent = "";
-        return;
-      }
-      const roleWord = profile.role === "female" ? "معلمة" : "معلم";
-      const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
-      const label = fullName ? `${fullName} ${roleWord}` : "حساب متصل";
-      const sec = profile.section ? ` — ${profile.section}` : "";
-      teacherSideIdentity.textContent = label + sec;
-      teacherSidePin.textContent = profile.pin ? `PIN: ${profile.pin}` : "";
-      teacherSideBar.classList.add("visible");
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-    };
-
-    const modal = document.getElementById("auth-modal");
-    const openAuthBtn = document.getElementById("open-auth-modal-btn");
-    const closeAuthBtn = document.getElementById("close-auth-modal-btn");
-    const loginTab = document.getElementById("tab-auth-login");
-    const signupTab = document.getElementById("tab-auth-signup");
-    const loginForm = document.getElementById("auth-login-form");
-    const signupForm = document.getElementById("auth-signup-form");
-    window.wadiaaSetAuthModalOpen = (open) => modal.classList.toggle("open", open);
-    window.wadiaaSetAuthFormsVisible = (vis) => document.getElementById("auth-forms-wrapper").classList.toggle("hidden-view", !vis);
-    openAuthBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(true));
-    closeAuthBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
-    loginTab.addEventListener("click", () => { loginTab.classList.add("active"); signupTab.classList.remove("active"); loginForm.classList.remove("hidden-view"); signupForm.classList.add("hidden-view"); });
-    signupTab.addEventListener("click", () => { signupTab.classList.add("active"); loginTab.classList.remove("active"); signupForm.classList.remove("hidden-view"); loginForm.classList.add("hidden-view"); });
-
     const scannerScreen = document.getElementById("scanner-screen");
     const filePage = document.getElementById("file-page");
     const fileFrame = document.getElementById("file-frame");
-    const fileStatusMsg = document.getElementById("file-status-msg");
+    const backToScanBtn = document.getElementById("back-to-scan-btn");
     const qrMiniCanvas = document.getElementById("qr-mini-canvas");
+    const btnTabCamera = document.getElementById("btn-tab-camera");
+    const btnTabGallery = document.getElementById("btn-tab-gallery");
+    const panelCamera = document.getElementById("panel-camera");
+    const panelGallery = document.getElementById("panel-gallery");
+    const cameraViewport = document.getElementById("camera-viewport");
     const videoPreview = document.getElementById("video-preview");
     const cameraPrompt = document.getElementById("camera-prompt");
-    const offscreen = document.createElement("canvas");
-    const offCtx = offscreen.getContext("2d", { willReadFrequently: true });
-    let activeStream = null, isScanning = false, rafId = null;
+    const cameraPromptText = document.getElementById("camera-prompt-text");
+    const galleryFileInput = document.getElementById("gallery-file-input");
+    const fileStatusMsg = document.getElementById("file-status-msg");
+    const offscreenCanvas = document.createElement("canvas");
+    const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
-    function stopCamera() {
+    let activeStream = null, isScanning = false, isStarting = false, rafId = null, frameLoadTimer = null;
+
+    function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
+
+    function stopCameraTracks() {
       isScanning = false;
-      if (rafId) cancelAnimationFrame(rafId);
-      if (activeStream) activeStream.getTracks().forEach((t) => t.stop());
-      activeStream = null;
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
+      videoPreview.srcObject = null;
       videoPreview.classList.remove("visible");
-      cameraPrompt.classList.remove("hidden");
+      cameraViewport.classList.remove("live");
     }
 
-    function renderMiniQr(text) {
+    function renderMiniQr(qrData) {
       if (typeof QRCode !== "function") return;
       const ctx = qrMiniCanvas.getContext("2d");
-      ctx.clearRect(0, 0, 34, 34);
-      const tmp = document.createElement("div");
-      new QRCode(tmp, { text, width: 34, height: 34, correctLevel: QRCode.CorrectLevel.M });
-      setTimeout(() => { const c = tmp.querySelector("canvas"); if (c) ctx.drawImage(c, 0, 0, 34, 34); }, 30);
+      ctx.clearRect(0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
+      const holder = document.createElement("div");
+      new QRCode(holder, { text: qrData, width: qrMiniCanvas.width, height: qrMiniCanvas.height, colorDark: "#0c3559", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+      const draw = () => {
+        const c = holder.querySelector("canvas");
+        if (c) { ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height); return true; }
+        return false;
+      };
+      if (!draw()) { const img = holder.querySelector("img"); if (img) img.onload = draw; }
     }
 
-    function handleScannedData(rawQrValue) {
-      const res = decryptGeneratorPayload(rawQrValue);
-      if (!res || res.error) {
-        showScanAlert((res && res.error) || "تعذر قراءة الرمز.");
-        return false;
-      }
-      const validUrl = normalizePreviewUrl(res.url);
-      if (!validUrl) {
-        showScanAlert("الرابط داخل الرمز غير صالح.");
-        return false;
-      }
-      clearScanAlert();
-      stopCamera();
+    function openStandaloneFilePage(validUrl, rawQrValue) {
+      clearScanError();
+      stopCameraTracks();
       renderMiniQr(rawQrValue);
-      fileTopbarSub.textContent = [res.school ? `مدرسة: ${res.school}` : "", res.pin ? `PIN: ${res.pin}` : ""].filter(Boolean).join(" — ");
       scannerScreen.style.display = "none";
       filePage.classList.add("active");
       fileStatusMsg.classList.add("visible");
-      fileFrame.onload = () => fileStatusMsg.classList.remove("visible");
-      setTimeout(() => fileStatusMsg.classList.remove("visible"), 4500);
+      if (frameLoadTimer) clearTimeout(frameLoadTimer);
+      frameLoadTimer = setTimeout(() => fileStatusMsg.classList.remove("visible"), 4500);
+      fileFrame.onload = () => { if (fileFrame.src && fileFrame.src !== "about:blank") fileStatusMsg.classList.remove("visible"); };
       fileFrame.src = validUrl;
+    }
+
+    function handleScannedData(rawQrValue) {
+      const lock = getStoredLock();
+      if (!lock.school || !lock.pin) {
+        showScanError("يجب ضبط رقم المدرسة ورمز PIN في الحساب أولاً.");
+        return false;
+      }
+      const decrypted = decryptPayload(rawQrValue);
+      if (!decrypted || !decrypted.url) {
+        showScanError("تم رفض الكود: رقم المدرسة أو PIN أو كلمة السر غير متطابقة.");
+        return false;
+      }
+      const validUrl = extractValidHttpUrl(decrypted.url);
+      if (!validUrl) {
+        showScanError("الرابط داخل الكود غير صالح.");
+        return false;
+      }
+      if (fileTopbarSub) {
+        const parts = [];
+        if (decrypted.school) parts.push(`مدرسة: ${decrypted.school}`);
+        if (decrypted.pin) parts.push(`PIN: ${decrypted.pin}`);
+        fileTopbarSub.textContent = parts.join(" — ");
+      }
+      openStandaloneFilePage(validUrl, rawQrValue);
       return true;
     }
 
-    document.getElementById("camera-viewport").addEventListener("click", async () => {
-      if (isScanning) return;
-      clearScanAlert();
+    async function launchCamera() {
+      if (isStarting || isScanning) return;
+      isStarting = true;
+      clearScanError();
+      setCameraPrompt("جاري تشغيل الكاميرا...");
       try {
-        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
-        videoPreview.srcObject = activeStream;
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+        activeStream = stream;
+        videoPreview.srcObject = stream;
         await videoPreview.play();
         videoPreview.classList.add("visible");
+        cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
-        const tick = () => {
+        const loop = () => {
           if (!isScanning) return;
-          if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA) {
-            offscreen.width = videoPreview.videoWidth;
-            offscreen.height = videoPreview.videoHeight;
-            offCtx.drawImage(videoPreview, 0, 0);
-            const code = jsQR(offCtx.getImageData(0, 0, offscreen.width, offscreen.height).data, offscreen.width, offscreen.height, { inversionAttempts: "attemptBoth" });
+          if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
+            offscreenCanvas.width = videoPreview.videoWidth;
+            offscreenCanvas.height = videoPreview.videoHeight;
+            offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+            const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
             if (code && code.data && handleScannedData(code.data)) return;
           }
-          rafId = requestAnimationFrame(tick);
+          rafId = requestAnimationFrame(loop);
         };
-        rafId = requestAnimationFrame(tick);
-      } catch (_) {
-        showScanAlert("تعذر تشغيل الكاميرا.");
-      }
-    });
+        rafId = requestAnimationFrame(loop);
+      } catch (err) {
+        stopCameraTracks();
+        setCameraPrompt(DEFAULT_CAMERA_LABEL);
+      } finally { isStarting = false; }
+    }
 
-    document.getElementById("gallery-file-input").addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      clearScanAlert();
+    function scanGalleryFile(file) {
+      if (!file) return;
+      clearScanError();
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          offscreen.width = img.naturalWidth || img.width;
-          offscreen.height = img.naturalHeight || img.height;
-          offCtx.drawImage(img, 0, 0);
-          const code = jsQR(offCtx.getImageData(0, 0, offscreen.width, offscreen.height).data, offscreen.width, offscreen.height, { inversionAttempts: "attemptBoth" });
-          if (code && code.data) handleScannedData(code.data);
-          else showScanAlert("لم يتم العثور على رمز QR في الصورة.");
+          offscreenCanvas.width = img.naturalWidth || img.width;
+          offscreenCanvas.height = img.naturalHeight || img.height;
+          offscreenCtx.drawImage(img, 0, 0);
+          const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
+          if (!code || !code.data) {
+            showScanError("لم يتم العثور على رمز QR في الصورة.");
+            return;
+          }
+          handleScannedData(code.data);
         };
         img.src = reader.result;
       };
-      reader.readAsDataURL(f);
-    });
+      reader.readAsDataURL(file);
+    }
 
-    document.getElementById("btn-tab-camera").addEventListener("click", () => {
-      document.getElementById("btn-tab-camera").classList.add("active");
-      document.getElementById("btn-tab-gallery").classList.remove("active");
-      document.getElementById("panel-camera").classList.add("active");
-      document.getElementById("panel-gallery").classList.remove("active");
-    });
+    btnTabCamera.addEventListener("click", () => { btnTabCamera.classList.add("active"); btnTabGallery.classList.remove("active"); panelCamera.classList.add("active"); panelGallery.classList.remove("active"); clearScanError(); setCameraPrompt(DEFAULT_CAMERA_LABEL); });
+    btnTabGallery.addEventListener("click", () => { stopCameraTracks(); btnTabGallery.classList.add("active"); btnTabCamera.classList.remove("active"); panelGallery.classList.add("active"); panelCamera.classList.remove("active"); clearScanError(); galleryFileInput.value = ""; });
+    cameraViewport.addEventListener("click", launchCamera);
+    galleryFileInput.addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) scanGalleryFile(f); });
+    backToScanBtn.addEventListener("click", () => { fileStatusMsg.classList.remove("visible"); filePage.classList.remove("active"); fileFrame.src = "about:blank"; scannerScreen.style.display = "flex"; clearScanError(); setCameraPrompt(DEFAULT_CAMERA_LABEL); });
 
-    document.getElementById("btn-tab-gallery").addEventListener("click", () => {
-      stopCamera();
-      document.getElementById("btn-tab-gallery").classList.add("active");
-      document.getElementById("btn-tab-camera").classList.remove("active");
-      document.getElementById("panel-gallery").classList.add("active");
-      document.getElementById("panel-camera").classList.remove("active");
-    });
+    const modal = document.getElementById("auth-modal");
+    const formsWrapper = document.getElementById("auth-forms-wrapper");
+    const msgEl = document.getElementById("auth-msg");
+    const roleMaleBtn = document.getElementById("btn-role-male");
+    const roleFemaleBtn = document.getElementById("btn-role-female");
+    const roleInput = document.getElementById("signup-role");
 
-    document.getElementById("back-to-scan-btn").addEventListener("click", () => {
-      filePage.classList.remove("active");
-      fileFrame.src = "about:blank";
-      scannerScreen.style.display = "flex";
-    });
+    function setRole(role) {
+      const isFemale = role === "female";
+      if (roleInput) roleInput.value = isFemale ? "female" : "male";
+      if (roleMaleBtn) roleMaleBtn.classList.toggle("active", !isFemale);
+      if (roleFemaleBtn) roleFemaleBtn.classList.toggle("active", isFemale);
+    }
+    if (roleMaleBtn) roleMaleBtn.addEventListener("click", () => setRole("male"));
+    if (roleFemaleBtn) roleFemaleBtn.addEventListener("click", () => setRole("female"));
+
+    document.getElementById("open-auth-modal-btn").addEventListener("click", () => modal.classList.add("open"));
+    document.getElementById("close-auth-modal-btn").addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+
+    document.addEventListener("click", (e) => {
+      const toggleBtn = e.target.closest ? e.target.closest(".toggle-pass-btn") : null;
+      if (toggleBtn) {
+        const targetId = toggleBtn.getAttribute("data-target");
+        const inputEl = targetId ? document.getElementById(targetId) : null;
+        if (inputEl) {
+          const isHidden = inputEl.type === "password";
+          inputEl.type = isHidden ? "text" : "password";
+          toggleBtn.textContent = isHidden ? "إخفاء" : "إظهار";
+        }
+        return;
+      }
+      const tab = e.target.closest ? e.target.closest("#tab-auth-login, #tab-auth-signup") : null;
+      if (!tab) return;
+      e.preventDefault();
+      const isSignup = tab.id === "tab-auth-signup";
+      document.getElementById("tab-auth-login").classList.toggle("active", !isSignup);
+      document.getElementById("tab-auth-signup").classList.toggle("active", isSignup);
+      document.getElementById("auth-login-form").classList.toggle("hidden-view", isSignup);
+      document.getElementById("auth-signup-form").classList.toggle("hidden-view", !isSignup);
+      msgEl.textContent = "";
+      msgEl.className = "";
+    }, true);
+
+    window.wadiaaSetAuthModalOpen = (isOpen) => modal.classList.toggle("open", isOpen);
+    window.wadiaaSetAuthFormsVisible = (isVisible) => formsWrapper.classList.toggle("hidden-view", !isVisible);
   </script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged, updateProfile, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      sendPasswordResetEmail,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -624,90 +1130,145 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-    const authMsg = document.getElementById("auth-msg");
-    let currentUser = null;
 
-    const genPin = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    const openAuthBtn = document.getElementById("open-auth-modal-btn");
+    const sessionBox = document.getElementById("auth-session-box");
+    const formsWrapper = document.getElementById("auth-forms-wrapper");
+    const userEmailSpan = document.getElementById("auth-user-email");
+    const userPinSpan = document.getElementById("auth-user-pin");
+    const msgEl = document.getElementById("auth-msg");
 
-    async function syncUserDoc(user, profile) {
-      const emailKey = (user.email || "").toLowerCase();
-      const payload = { uid: user.uid, email: emailKey, ...profile, updatedAt: Date.now() };
-      await setDoc(doc(db, "users", user.uid), payload, { merge: true });
-      if (emailKey) await setDoc(doc(db, "users", emailKey), payload, { merge: true });
-      if (profile.pin) await setDoc(doc(db, "users", profile.pin), payload, { merge: true });
+    const loginForm = document.getElementById("auth-login-form");
+    const signupForm = document.getElementById("auth-signup-form");
+    const forgotBtn = document.getElementById("btn-forgot-password");
+    const editPinToggleBtn = document.getElementById("btn-edit-pin-toggle");
+    const pinEditPanel = document.getElementById("pin-edit-panel");
+    const saveNewPinBtn = document.getElementById("btn-save-new-pin");
+
+    let currentAuthUser = null;
+
+    function showMsg(text, isError) {
+      msgEl.textContent = text;
+      msgEl.className = isError ? "error" : "success";
     }
 
-    document.getElementById("auth-signup-form").addEventListener("submit", async (e) => {
+    function genPin() {
+      const arr = new Uint32Array(1);
+      window.crypto.getRandomValues(arr);
+      return String(100000 + (arr[0] % 900000));
+    }
+
+    signupForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const p1 = document.getElementById("signup-password").value;
-      const p2 = document.getElementById("signup-password-confirm").value;
-      if (p1 !== p2) { authMsg.textContent = "كلمتا المرور غير متطابقتين."; return; }
-      const profile = {
-        role: document.getElementById("signup-role").value,
-        firstName: document.getElementById("signup-first-name").value.trim(),
-        lastName: document.getElementById("signup-last-name").value.trim(),
-        section: document.getElementById("signup-section").value.trim(),
-        pin: genPin()
-      };
-      const cred = await createUserWithEmailAndPassword(auth, document.getElementById("signup-email").value.trim(), p1);
-      await syncUserDoc(cred.user, profile);
-      window.wadiaaSyncProfile(profile);
-      window.wadiaaSetAuthModalOpen(false);
+      const role = document.getElementById("signup-role").value === "female" ? "female" : "male";
+      const firstName = document.getElementById("signup-first-name").value.trim();
+      const lastName = document.getElementById("signup-last-name").value.trim();
+      const section = document.getElementById("signup-section").value.trim();
+      const email = document.getElementById("signup-email").value.trim();
+      const password = document.getElementById("signup-password").value;
+      const passwordConfirm = document.getElementById("signup-password-confirm").value;
+      if (password !== passwordConfirm) {
+        showMsg("كلمتا المرور غير متطابقتين.", true);
+        return;
+      }
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const pin = genPin();
+        const profile = { uid: cred.user.uid, email, firstName, lastName, section, role, pin, updatedAt: Date.now() };
+        await setDoc(doc(db, "users", cred.user.uid), profile, { merge: true });
+        await setDoc(doc(db, "users", pin), profile, { merge: true });
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+        signupForm.reset();
+        modal.classList.remove("open");
+      } catch (err) {
+        showMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
+      }
     });
 
-    document.getElementById("auth-login-form").addEventListener("submit", async (e) => {
+    loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      await signInWithEmailAndPassword(auth, document.getElementById("login-email").value.trim(), document.getElementById("login-password").value);
-      window.wadiaaSetAuthModalOpen(false);
-    });
-
-    document.getElementById("btn-forgot-password").addEventListener("click", async () => {
       const email = document.getElementById("login-email").value.trim();
-      if (!email) { authMsg.textContent = "أدخل البريد أولاً."; return; }
-      await sendPasswordResetEmail(auth, email);
-      authMsg.textContent = "تم إرسال رابط الاستعادة.";
+      const password = document.getElementById("login-password").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        modal.classList.remove("open");
+      } catch (err) {
+        showMsg("بيانات الدخول غير صحيحة.", true);
+      }
     });
 
-    document.getElementById("btn-edit-profile-toggle").addEventListener("click", () => {
-      document.getElementById("profile-edit-panel").classList.toggle("hidden-view");
-    });
+    if (forgotBtn) {
+      forgotBtn.addEventListener("click", async () => {
+        const email = document.getElementById("login-email").value.trim();
+        if (!email) {
+          showMsg("أدخل بريدك الإلكتروني أولاً.", true);
+          return;
+        }
+        try {
+          await sendPasswordResetEmail(auth, email);
+          showMsg("تم إرسال رابط استعادة كلمة المرور.", false);
+        } catch (err) {
+          showMsg("تعذر إرسال رابط الاستعادة.", true);
+        }
+      });
+    }
 
-    document.getElementById("btn-save-profile").addEventListener("click", async () => {
-      if (!currentUser || !currentUser.email) return;
-      const pass = document.getElementById("edit-profile-password").value;
-      await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pass));
-      const cached = JSON.parse(localStorage.getItem("wadiaa_profile_v1") || "{}");
-      const updated = {
-        pin: cached.pin || genPin(),
-        role: cached.role || "male",
-        firstName: document.getElementById("edit-profile-first-name").value.trim(),
-        lastName: document.getElementById("edit-profile-last-name").value.trim(),
-        section: document.getElementById("edit-profile-section").value.trim()
-      };
-      await syncUserDoc(currentUser, updated);
-      await updateProfile(currentUser, { displayName: `${updated.firstName} ${updated.lastName}`.trim() });
-      window.wadiaaSyncProfile(updated);
-      authMsg.textContent = "تم حفظ الاسم واللقب والقسم.";
-    });
+    if (editPinToggleBtn && pinEditPanel) {
+      editPinToggleBtn.addEventListener("click", () => {
+        pinEditPanel.classList.toggle("hidden-view");
+      });
+    }
+
+    if (saveNewPinBtn) {
+      saveNewPinBtn.addEventListener("click", async () => {
+        if (!currentAuthUser) return;
+        const passVal = (document.getElementById("edit-pin-passcode").value || "").trim();
+        const nextPin = cleanKey(document.getElementById("edit-pin-new-value").value);
+        if (!passVal || !nextPin) {
+          showMsg("أدخل كلمة السر والـ PIN الجديد.", true);
+          return;
+        }
+        const enteredHash = await sha256Hex(passVal);
+        const expectedHash = await sha256Hex(ADMIN_PASSCODE);
+        if (enteredHash !== expectedHash) {
+          showMsg("كلمة السر غير صحيحة.", true);
+          return;
+        }
+        let cached = {};
+        try { cached = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
+        const updated = { ...cached, pin: nextPin, updatedAt: Date.now() };
+        await setDoc(doc(db, "users", currentAuthUser.uid), updated, { merge: true });
+        await setDoc(doc(db, "users", nextPin), updated, { merge: true });
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updated));
+        localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify({
+          school: cleanKey(updated.school || ""),
+          pin: nextPin,
+          passHash: enteredHash
+        }));
+        userPinSpan.textContent = nextPin;
+        teacherSidePin.textContent = `PIN: ${nextPin}`;
+        pinEditPanel.classList.add("hidden-view");
+        showMsg("تم تحديث PIN بنجاح.", false);
+      });
+    }
 
     document.getElementById("btn-auth-logout").addEventListener("click", () => signOut(auth));
 
     onAuthStateChanged(auth, async (user) => {
-      currentUser = user || null;
-      const sessionBox = document.getElementById("auth-session-box");
+      currentAuthUser = user || null;
       if (!user) {
         sessionBox.classList.add("hidden-view");
-        window.wadiaaSetAuthFormsVisible(true);
+        formsWrapper.classList.remove("hidden-view");
         openAuthBtn.textContent = "الحساب";
         openAuthBtn.classList.remove("signed-in");
-        window.wadiaaSyncProfile(null);
+        teacherSideBar.classList.remove("visible");
         return;
       }
       sessionBox.classList.remove("hidden-view");
-      window.wadiaaSetAuthFormsVisible(false);
+      formsWrapper.classList.add("hidden-view");
       openAuthBtn.textContent = "متصل";
       openAuthBtn.classList.add("signed-in");
-      document.getElementById("auth-user-email").textContent = user.email || user.uid;
+      userEmailSpan.textContent = user.email || user.uid;
 
       let profile = {};
       try {
@@ -715,13 +1276,14 @@
         if (snap.exists()) profile = snap.data();
       } catch (_) {}
       if (!profile.pin) profile.pin = genPin();
-      document.getElementById("auth-user-pin").textContent = profile.pin;
-      document.getElementById("auth-user-display").textContent = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
-      document.getElementById("edit-profile-first-name").value = profile.firstName || "";
-      document.getElementById("edit-profile-last-name").value = profile.lastName || "";
-      document.getElementById("edit-profile-section").value = profile.section || "";
-      await syncUserDoc(user, profile);
-      window.wadiaaSyncProfile(profile);
+      const roleWord = profile.role === "female" ? "معلمة" : "معلم";
+      const label = [profile.firstName, profile.lastName, roleWord].filter(Boolean).join(" ");
+      userPinSpan.textContent = profile.pin;
+      authUserDisplay.textContent = label || "";
+      teacherSideIdentity.textContent = label || "حساب متصل";
+      teacherSidePin.textContent = `PIN: ${profile.pin}`;
+      teacherSideBar.classList.add("visible");
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
     });
   </script>
 </body>
