@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>وديعة | WADIAA — عارض الملفات الذكي</title>
+  <title>وديعة | WADIAA — الماسح المشفّر بـ PIN</title>
 
   <meta name="theme-color" content="#0c3559" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -584,9 +584,24 @@
     }
 
     .file-status-msg.visible { display: flex; }
+  
+    .studio-mode-bar {
+      max-width: 480px;
+      margin: 14px auto 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 24px rgba(11, 45, 77, 0.08);
+    }
+
   </style>
 </head>
 <body>
+
   <div id="scanner-screen" class="scanner-screen">
     <main class="scanner-card">
       <header class="brand-header">
@@ -640,6 +655,7 @@
     </main>
   </div>
 
+
   <div id="auth-modal" class="auth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="auth-modal-card">
       <div class="auth-modal-head">
@@ -653,40 +669,13 @@
         <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <span>PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></span>
           <div style="display:flex;gap:6px;">
-            <button id="btn-edit-profile-toggle" type="button" class="auth-close-btn">تعديل الاسم</button>
+            
             <button id="btn-edit-pin-toggle" type="button" class="auth-close-btn">تعديل PIN</button>
           </div>
         </div>
 
-        <div id="profile-edit-panel" style="margin-top:12px;padding-top:12px;border-top:1px dashed rgba(11,138,116,0.4);">
-          <div class="auth-field" style="margin-bottom:8px;">
-            <label>النوع</label>
-            <div class="role-toggle-group" role="group" aria-label="تعديل النوع">
-              <button id="btn-edit-role-male" type="button" class="role-btn active" data-role="male">معلم</button>
-              <button id="btn-edit-role-female" type="button" class="role-btn" data-role="female">معلمة</button>
-            </div>
-            <input id="edit-profile-role" type="hidden" value="male" />
-          </div>
-          <div class="name-row" style="margin-bottom:8px;">
-            <div class="auth-field" style="margin-bottom:0;">
-              <label for="edit-profile-first-name">الاسم</label>
-              <input id="edit-profile-first-name" type="text" autocomplete="given-name" placeholder="الاسم" />
-            </div>
-            <div class="auth-field" style="margin-bottom:0;">
-              <label for="edit-profile-last-name">اللقب</label>
-              <input id="edit-profile-last-name" type="text" autocomplete="family-name" placeholder="اللقب" />
-            </div>
-          </div>
-          <div class="auth-field" style="margin-bottom:8px;">
-            <label for="edit-profile-section">القسم</label>
-            <input id="edit-profile-section" type="text" placeholder="مثال: السنة الأولى ابتدائي" />
-          </div>
-          <div class="auth-field" style="margin-bottom:8px;">
-            <label for="edit-profile-password">كلمة سر الحساب (لتأكيد التعديل)</label>
-            <input id="edit-profile-password" type="password" autocomplete="current-password" placeholder="••••••••" />
-            <button id="btn-auth-logout" class="auth-logout-btn" style="margin-top:10px;" type="button">تسجيل الخروج</button>
-          </div>
-          <button id="btn-save-profile" type="button" class="auth-submit-btn">حفظ الإعدادات</button>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(11,138,116,0.4);">
+          <button id="btn-auth-logout" class="auth-logout-btn" style="margin-top:0;" type="button">تسجيل الخروج</button>
         </div>
 
         <div id="pin-edit-panel" class="hidden-view" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(11,138,116,0.4);">
@@ -1527,51 +1516,7 @@
       });
     }
 
-    if (saveProfileBtn) {
-      saveProfileBtn.addEventListener("click", async () => {
-        if (!currentAuthUser || !currentAuthUser.email) return;
-        const firstName = cleanText(editProfileFirstInput && editProfileFirstInput.value);
-        const lastName = cleanText(editProfileLastInput && editProfileLastInput.value);
-        const section = cleanText(editProfileSectionInput && editProfileSectionInput.value);
-        const role = cleanRole(editProfileRoleInput && editProfileRoleInput.value);
-        const emailPassword = (editProfilePassInput && editProfilePassInput.value) || "";
-
-        if (!firstName || !lastName) { showAuthMsg("أدخل الاسم واللقب معاً.", true); return; }
-        if (!emailPassword) { showAuthMsg("أدخل كلمة سر حساب الإيميل لتأكيد التعديل.", true); return; }
-
-        saveProfileBtn.disabled = true;
-        showAuthMsg("جاري التحقق من كلمة السر وحفظ التعديلات...", false);
-        try {
-          const credential = EmailAuthProvider.credential(currentAuthUser.email, emailPassword);
-          await reauthenticateWithCredential(currentAuthUser, credential);
-
-          const emailKey = (currentAuthUser.email || "").trim().toLowerCase();
-          const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
-          const emailLocalKey = emailKey ? "wadiaa_email_profile_" + emailKey : "";
-          const cached = getCachedProfileForUser(currentAuthUser);
-          const pin = cleanPin(cached.pin || (userPinSpan && userPinSpan.textContent) || "");
-
-          const updatedProfile = { pin, firstName, lastName, section, role };
-          localStorage.setItem(uidLocalKey, JSON.stringify(updatedProfile));
-          if (emailLocalKey) localStorage.setItem(emailLocalKey, JSON.stringify(updatedProfile));
-
-          await persistProfileToCloud(currentAuthUser, emailKey, updatedProfile);
-
-          const displayLabel = [firstName, lastName, role === "female" ? "معلمة" : "معلم"].filter(Boolean).join(" ");
-          try { await updateProfile(currentAuthUser, { displayName: displayLabel }); } catch (_) {}
-
-          if (window.wadiaaSyncProfile) window.wadiaaSyncProfile(updatedProfile);
-          if (editProfilePassInput) editProfilePassInput.value = "";
-          if (profileEditPanel) profileEditPanel.classList.add("hidden-view");
-          showAuthMsg("تم تحديث الاسم واللقب بنجاح.", false);
-        } catch (err) {
-          showAuthMsg("كلمة سر الإيميل غير صحيحة أو تعذر التحديث.", true);
-        } finally {
-          saveProfileBtn.disabled = false;
-        }
-      });
-    }
-
+    // Profile editing disabled in scanner
     logoutBtn.addEventListener("click", async () => {
       await signOut(auth);
       showAuthMsg("تم تسجيل الخروج.", false);
@@ -1604,5 +1549,6 @@
       }
     });
   </script>
+
 </body>
 </html>
