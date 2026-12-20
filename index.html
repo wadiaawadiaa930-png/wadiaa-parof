@@ -794,6 +794,42 @@
       });
     }
 
+    function extractEncryptedPayloadFromScan(rawValue) {
+      if (typeof rawValue !== "string") return null;
+      const trimmed = rawValue.trim();
+      if (!trimmed) return null;
+
+      if (trimmed.startsWith(PIN_PREFIX) || trimmed.startsWith(PREFIX)) {
+        return trimmed;
+      }
+
+      try {
+        const parsed = new URL(trimmed);
+        const paramNames = ["data", "qr", "payload", "code", "token", "enc"];
+        for (const key of paramNames) {
+          const val = parsed.searchParams.get(key);
+          if (val && (val.startsWith(PIN_PREFIX) || val.startsWith(PREFIX))) {
+            return decodeURIComponent(val);
+          }
+        }
+        if (parsed.hash) {
+          const hashClean = parsed.hash.replace(/^#/, "");
+          const hashParams = new URLSearchParams(hashClean);
+          for (const key of paramNames) {
+            const val = hashParams.get(key);
+            if (val && (val.startsWith(PIN_PREFIX) || val.startsWith(PREFIX))) {
+              return decodeURIComponent(val);
+            }
+          }
+          if (hashClean.startsWith(PIN_PREFIX) || hashClean.startsWith(PREFIX)) {
+            return decodeURIComponent(hashClean);
+          }
+        }
+      } catch (_) {}
+
+      return trimmed;
+    }
+
     function decryptPayload(rawText) {
       if (typeof rawText !== "string") return null;
       const trimmed = rawText.trim();
@@ -901,11 +937,13 @@
     }
 
     function handleScannedData(rawQrValue) {
-      const decrypted = decryptPayload(rawQrValue);
+      const candidatePayload = extractEncryptedPayloadFromScan(rawQrValue);
+      if (!candidatePayload) return false;
+      const decrypted = decryptPayload(candidatePayload);
       if (!decrypted) return false;
       const validUrl = extractValidHttpUrl(decrypted);
       if (!validUrl) return false;
-      openStandaloneFilePage(validUrl, rawQrValue);
+      openStandaloneFilePage(validUrl, candidatePayload);
       return true;
     }
 
