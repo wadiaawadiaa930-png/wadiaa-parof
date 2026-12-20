@@ -978,7 +978,11 @@
       getFirestore,
       doc,
       getDoc,
-      setDoc
+      setDoc,
+      collection,
+      query,
+      where,
+      getDocs
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1025,35 +1029,55 @@
       const uidLocalKey = "wadiaa_user_pin_" + user.uid;
       const emailLocalKey = emailKey ? "wadiaa_email_pin_" + emailKey : "";
 
-      let foundPin = "";
+      if (userPinSpan) userPinSpan.textContent = "جاري الجلب...";
 
-      // 1) البحث أولاً في وثيقة البريد الإلكتروني (لضمان الثبات عبر الأجهزة)
-      if (emailKey) {
+      let foundPin = "";
+      let lastError = null;
+
+      // 1) البحث في وثيقة UID
+      try {
+        const uidSnap = await getDoc(doc(db, "users", user.uid));
+        if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
+          foundPin = cleanPin(uidSnap.data().pin);
+        }
+      } catch (e) {
+        lastError = e;
+      }
+
+      // 2) البحث في وثيقة البريد الإلكتروني
+      if (!foundPin && emailKey) {
         try {
           const emailSnap = await getDoc(doc(db, "users", emailKey));
           if (emailSnap.exists() && cleanPin(emailSnap.data().pin)) {
             foundPin = cleanPin(emailSnap.data().pin);
           }
-        } catch (_) {}
+        } catch (e) {
+          lastError = e;
+        }
       }
 
-      // 2) ثم البحث في وثيقة UID
-      if (!foundPin) {
+      // 3) استعلام احتياطي عن أي وثيقة تحمل نفس البريد الإلكتروني
+      if (!foundPin && emailKey) {
         try {
-          const uidSnap = await getDoc(doc(db, "users", user.uid));
-          if (uidSnap.exists() && cleanPin(uidSnap.data().pin)) {
-            foundPin = cleanPin(uidSnap.data().pin);
-          }
-        } catch (_) {}
+          const q = query(collection(db, "users"), where("email", "==", emailKey));
+          const snap = await getDocs(q);
+          snap.forEach((d) => {
+            if (!foundPin && cleanPin(d.data().pin)) {
+              foundPin = cleanPin(d.data().pin);
+            }
+          });
+        } catch (e) {
+          lastError = e;
+        }
       }
 
       if (foundPin) {
         localStorage.setItem(uidLocalKey, foundPin);
         if (emailLocalKey) localStorage.setItem(emailLocalKey, foundPin);
         try {
-          await setDoc(doc(db, "users", user.uid), { email: emailKey, pin: foundPin }, { merge: true });
+          await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: foundPin, updatedAt: Date.now() }, { merge: true });
           if (emailKey) {
-            await setDoc(doc(db, "users", emailKey), { authUid: user.uid, email: emailKey, pin: foundPin }, { merge: true });
+            await setDoc(doc(db, "users", emailKey), { uid: user.uid, email: emailKey, pin: foundPin, updatedAt: Date.now() }, { merge: true });
           }
         } catch (_) {}
       } else if (allowCreateIfMissing) {
@@ -1066,11 +1090,13 @@
         if (emailLocalKey) localStorage.setItem(emailLocalKey, foundPin);
 
         try {
-          await setDoc(doc(db, "users", user.uid), { email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
+          await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
           if (emailKey) {
-            await setDoc(doc(db, "users", emailKey), { authUid: user.uid, email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
+            await setDoc(doc(db, "users", emailKey), { uid: user.uid, email: emailKey, pin: foundPin, createdAt: Date.now() }, { merge: true });
           }
-        } catch (_) {}
+        } catch (e) {
+          lastError = e;
+        }
       } else {
         foundPin =
           (emailLocalKey ? cleanPin(localStorage.getItem(emailLocalKey)) : "") ||
@@ -1080,8 +1106,12 @@
       if (foundPin) {
         if (userPinSpan) userPinSpan.textContent = foundPin;
         if (window.wadiaaSyncAccountPin) window.wadiaaSyncAccountPin(foundPin);
-      } else if (userPinSpan) {
-        userPinSpan.textContent = "تعذر الجلب من السحابة";
+      } else {
+        const reason = lastError && (lastError.code || lastError.message)
+          ? ` (${lastError.code || lastError.message})`
+          : "";
+        if (userPinSpan) userPinSpan.textContent = "تعذر الجلب من السحابة" + reason;
+        showAuthMsg("تعذر جلب PIN القديم من Firestore" + reason, true);
       }
 
       return foundPin;
