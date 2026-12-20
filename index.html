@@ -405,14 +405,13 @@
       let encodedPart = "";
 
       if (trimmed.startsWith(SCH_PREFIX)) {
-        // صيغة جديدة: WADIAA_SCH:<school>:PIN:<pin>:<b64>
-        const m = trimmed.match(/^WADIAA_SCH:([^:]*):PIN:([^:]*):(.+)$/);
+        // يدعم WADIAA_SCH:<school>:WADIAA_PIN:<pin>:<b64> و WADIAA_SCH:<school>:PIN:<pin>:<b64>
+        const m = trimmed.match(/^WADIAA_SCH:([^:]*):(?:WADIAA_PIN:|PIN:)?([^:]*):(.+)$/);
         if (!m) return { error: "صيغة الرمز غير صالحة." };
         qrSchool = cleanKey(m[1]);
         qrPin = cleanKey(m[2]);
         encodedPart = m[3].trim();
       } else if (trimmed.startsWith(PIN_PREFIX)) {
-        // صيغة المولد الحالية: WADIAA_PIN:<pin>:<b64>
         const rest = trimmed.slice(PIN_PREFIX.length);
         const colonIdx = rest.indexOf(":");
         if (colonIdx <= 0) return { error: "صيغة PIN في الرمز غير صالحة." };
@@ -426,7 +425,6 @@
 
       if (!encodedPart) return { error: "محتوى الرمز فارغ." };
 
-      // فك التشفير مباشرة من القيم المضمّنة داخل الرمز (أو بقيم فارغة كاحتياطي)
       try {
         const plain = xorDecodeBase64(encodedPart, qrPin, qrSchool);
         try {
