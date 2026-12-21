@@ -399,6 +399,7 @@
     .profile-label { font-size: 11px; font-weight: 700; color: var(--muted); }
     .profile-value { font-size: 13.5px; font-weight: 800; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .auth-delete-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #7c2d12; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
     #auth-msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
@@ -574,6 +575,7 @@
         </div>
 
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
+        <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً</button>
       </div>
 
       <div id="auth-forms-wrapper">
@@ -891,17 +893,20 @@
         }
 
         const candidateKeys = [
+          `${BASE_KEY}:SCHOOL:${activeSchoolNum}:${qrPin}`,
+          `${BASE_KEY}:SCHOOL:${activeSchoolNum}`,
           `${BASE_KEY}:${qrPin}:${activeSchoolNum}`,
-          `${BASE_KEY}:${activePin}:${activeSchoolNum}:${SECRET_KEY}`
+          `${BASE_KEY}:${activePin}:${activeSchoolNum}:${SECRET_KEY}`,
+          `${BASE_KEY}:${activeSchoolNum}`
         ];
 
         for (const compositeKey of candidateKeys) {
           try {
             const decoded = xorBase64DecodeUtf8(encodedPart, compositeKey);
             const parsed = JSON.parse(decoded);
-            if (parsed && parsed.v === 4 && parsed.url) {
-              if (String(parsed.pin || "") !== qrPin) continue;
-              if (String(parsed.schoolNum || "") !== activeSchoolNum) {
+            if (parsed && parsed.url) {
+              const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
+              if (payloadSchool && payloadSchool !== activeSchoolNum) {
                 showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
                 return null;
               }
@@ -1346,8 +1351,27 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      sendPasswordResetEmail,
+      sendEmailVerification,
+      signOut,
+      onAuthStateChanged,
+      setPersistence,
+      browserLocalPersistence,
+      deleteUser,
+      reauthenticateWithCredential,
+      EmailAuthProvider
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      deleteDoc
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAlVAJaYSSJq-ezXVV2Cel6s2KAAjmecf4",
@@ -1375,6 +1399,7 @@
     const loginSubmitBtn = document.getElementById("btn-login-submit");
     const forgotBtn = document.getElementById("btn-forgot-password");
     const logoutBtn = document.getElementById("btn-auth-logout");
+    const deleteBtn = document.getElementById("btn-auth-delete");
     const authMsg = document.getElementById("auth-msg");
 
     const verifyAlertBox = document.getElementById("verify-alert-box");
@@ -1419,6 +1444,55 @@
       localStorage.removeItem("wadiaa_saved_session_v1");
     }
 
+    async function deleteTeacherAccount(user) {
+      if (!user || !user.email) return;
+      const currentPassword = prompt("لحماية حسابك، يرجى إدخال كلمة المرور الحالية لتأكيد الحذف النهائي:");
+      if (!currentPassword) {
+        showAuthMsg("تم إلغاء عملية الحذف.", false);
+        return;
+      }
+
+      deleteBtn.disabled = true;
+      try {
+        const credential = EmailAuthProvider.credential(user.email, currentPassword);
+        await reauthenticateWithCredential(user, credential);
+
+        const uid = user.uid;
+        await deleteDoc(doc(db, "users", uid)).catch((e) => console.warn("Failed to delete user doc:", e));
+        await deleteUser(user);
+
+        manualLogoutInProgress = true;
+        try { localStorage.removeItem("wadiaa_user_profile_" + uid); } catch (_) {}
+        clearTeacherLocalSession();
+        window.wadiaaSyncProfile(null);
+        setAccountStatusUI(false, "الحساب");
+        sessionBox.classList.add("hidden-view");
+        verifyAlertBox.style.display = "none";
+        window.wadiaaSetAuthFormsVisible(true);
+        showAuthMsg("تم حذف حسابك وجميع بياناتك نهائياً من Firebase.", false);
+      } catch (err) {
+        if (err && (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential")) {
+          showAuthMsg("كلمة المرور الحالية غير صحيحة.", true);
+        } else if (err && err.code === "auth/too-many-requests") {
+          showAuthMsg("تم رفض الطلبات مؤقتاً بسبب كثرة المحاولات. حاول لاحقاً.", true);
+        } else {
+          showAuthMsg("تعذر حذف الحساب: " + (err.code || err.message), true);
+        }
+      } finally {
+        manualLogoutInProgress = false;
+        deleteBtn.disabled = false;
+      }
+    }
+
+    if (deleteBtn) {
+      deleteBtn.addEventListener("click", () => {
+        if (!currentAuthUser) return;
+        if (confirm("هل أنت متأكد من رغبتك في حذف حسابك وجميع معلوماتك نهائياً؟")) {
+          deleteTeacherAccount(currentAuthUser);
+        }
+      });
+    }
+
     window.wadiaaVerifySchoolExists = async () => true;
 
     window.wadiaaPersistSchoolNumOnce = async function (schoolNum, forceOverwrite) {
@@ -1454,7 +1528,8 @@
       await setDoc(doc(db, "users", user.uid), payload, { merge: true });
     }
 
-    async function rejectDirectorAccount(user, reasonMsg) {
+    async function rejectDirectorAccount(user, directorTitle) {
+      const titleWord = directorTitle || "مدير";
       window.__wadiaaRoleBlocked = true;
       window.__wadiaaSignedIn = false;
       clearTeacherLocalSession();
@@ -1467,8 +1542,8 @@
       window.wadiaaSetAuthFormsVisible(true);
       setAccountStatusUI(false, "الحساب");
       window.wadiaaSetAuthModalOpen(true);
-      showAuthMsg(reasonMsg || "هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.", true);
-      showScanFeedback("تم حظر دخول حساب المدير في تطبيق المعلم.", true);
+      showAuthMsg(`هذا الحساب مسجّل كـ ${titleWord} ولا يُسمح له بالدخول إلى تطبيق المعلم.`, true);
+      showScanFeedback(`تم حظر دخول حساب ${titleWord} في تطبيق المعلم.`, true);
     }
 
     async function loadOrCreateUserProfile(user, allowCreateIfMissing, preferredProfile) {
@@ -1482,7 +1557,8 @@
           const d = snap.data() || {};
           rawRole = String(d.role || d.appRole || "").trim().toLowerCase();
           if (isDirectorRole(rawRole) || String(d.appRole || "").trim().toLowerCase() === "director") {
-            await rejectDirectorAccount(user, "هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");
+            const directorTitle = String(d.gender || "").trim().toLowerCase() === "female" ? "مديرة" : "مدير";
+            await rejectDirectorAccount(user, directorTitle);
             return;
           }
           foundPin = cleanPin(d.pin);
@@ -1495,14 +1571,16 @@
       } catch (_) {}
 
       if (preferredProfile && isDirectorRole(preferredProfile.role)) {
-        await rejectDirectorAccount(user, "هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");
+        const directorTitle = String(preferredProfile.gender || "").trim().toLowerCase() === "female" ? "مديرة" : "مدير";
+        await rejectDirectorAccount(user, directorTitle);
         return;
       }
 
       let cached = {};
       try { cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}"); } catch (_) {}
       if (isDirectorRole(cached.role)) {
-        await rejectDirectorAccount(user, "هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");
+        const directorTitle = String(cached.gender || "").trim().toLowerCase() === "female" ? "مديرة" : "مدير";
+        await rejectDirectorAccount(user, directorTitle);
         return;
       }
 
