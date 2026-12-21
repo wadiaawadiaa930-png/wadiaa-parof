@@ -1036,13 +1036,6 @@
           showScanFeedback("يرجى إدخال رقم المدرسة أولاً.", true);
           return;
         }
-        if (typeof window.wadiaaVerifySchoolExists === "function") {
-          const exists = await window.wadiaaVerifySchoolExists(cleaned);
-          if (!exists) {
-            showScanFeedback("رقم المدرسة غير مسجّل في قاعدة البيانات. تأكد من الرقم مع الإدارة.", true);
-            return;
-          }
-        }
         schoolUnlockGranted = false;
         sessionSchoolInput.value = cleaned;
         localStorage.setItem(FIXED_SCHOOL_KEY, cleaned);
@@ -1365,15 +1358,8 @@
       localStorage.removeItem("wadiaa_saved_session_v1");
     }
 
-    window.wadiaaVerifySchoolExists = async function (schoolNum) {
-      const cleaned = cleanSchoolNum(schoolNum);
-      if (!cleaned) return false;
-      try {
-        const snap = await getDoc(doc(db, "schools", cleaned));
-        return snap.exists();
-      } catch (_) {
-        return false;
-      }
+    window.wadiaaVerifySchoolExists = async function () {
+      return true;
     };
 
     window.wadiaaPersistSchoolNumOnce = async function (schoolNum, forceOverwrite) {
@@ -1492,14 +1478,6 @@
       section = section || cleanText(cached.section);
       role = cleanTeacherRole((preferredProfile && preferredProfile.role) || cached.role || role || "male");
 
-      if (schoolNum) {
-        const schoolExists = await window.wadiaaVerifySchoolExists(schoolNum);
-        if (!schoolExists) {
-          showAuthMsg("رقم المدرسة غير مسجّل في قاعدة البيانات. تأكد من الرقم مع الإدارة.", true);
-          return;
-        }
-      }
-
       if (!foundPin && allowCreateIfMissing) foundPin = cleanPin(cached.pin) || generateSixDigitPin();
       const finalProfile = { pin: foundPin, schoolNum, firstName, lastName, section, role };
       if (foundPin || schoolNum) {
@@ -1526,10 +1504,6 @@
       try {
         if (await isEmailRegisteredForOtherApp(email, "teacher")) {
           return showAuthMsg("هذا البريد مسجّل في تطبيق المدير ولا يمكن إنشاء حساب معلم به.", true);
-        }
-        const schoolExists = await window.wadiaaVerifySchoolExists(schoolNum);
-        if (!schoolExists) {
-          return showAuthMsg("رقم المدرسة غير مسجّل في قاعدة البيانات. تأكد من الرقم مع الإدارة.", true);
         }
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         saveLocalSession(cred.user);
