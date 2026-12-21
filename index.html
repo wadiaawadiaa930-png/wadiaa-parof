@@ -311,6 +311,7 @@
     .toggle-pass-btn { position: absolute; left: 8px; border: 1px solid var(--border); background: #f4f7fa; color: var(--navy); border-radius: 7px; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
     .name-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
+    /* إطار مستقل لاختيار معلم / معلمة */
     .role-frame-box {
       border: 1.5px solid var(--border);
       background: #f4f8fc;
@@ -332,134 +333,7 @@
 
     .auth-submit-btn { width: 100%; padding: 11px; border: none; border-radius: 10px; background: var(--navy); color: #ffffff; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
     .auth-link-btn { margin-top: 8px; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: #f8fafc; color: var(--navy); font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
-
-    .auth-session-box {
-      padding: 14px;
-      border-radius: 14px;
-      background: #f4f7fa;
-      border: 1.5px solid var(--border);
-      margin-bottom: 12px;
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--navy);
-    }
-    .auth-session-box.hidden-view { display: none; }
-
-    .email-verify-box {
-      margin-bottom: 14px;
-      padding: 14px;
-      border-radius: 14px;
-      border: 2px solid #f6e05e;
-      background: #fffdf5;
-      color: #744210;
-      box-shadow: 0 4px 12px rgba(227, 158, 43, 0.08);
-    }
-    .email-verify-box.verified {
-      border: 2px solid #6ee7b7;
-      background: #f0fdf4;
-      color: #166534;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08);
-    }
-    .email-verify-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13.5px;
-      font-weight: 800;
-      margin-bottom: 8px;
-    }
-    .email-verify-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .verify-action-btn {
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: none;
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: opacity 0.15s;
-    }
-    .verify-action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .verify-action-btn.primary { background: var(--navy); color: #ffffff; }
-    .verify-action-btn.secondary { background: #ffffff; border: 1px solid var(--border); color: var(--navy); }
-
-    .verify-status-line {
-      margin-top: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #92400e;
-      line-height: 1.4;
-    }
-    .email-verify-box.verified .verify-status-line { color: #15803d; }
-
-    .profile-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .profile-grid-three {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    .auth-session-box {
-      background: #e8f5f2;
-      border-color: var(--teal);
-    }
-    .pin-under-settings-box {
-      margin-bottom: 14px;
-      padding: 11px 14px;
-      border-radius: 12px;
-      background: #f4f8fc;
-      border: 1.5px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--navy);
-    }
-    .pin-under-settings-box strong {
-      font-family: 'Inter', monospace;
-      color: var(--teal);
-      background: #ffffff;
-      padding: 3px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(11, 138, 116, 0.35);
-    }
-    .profile-item {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .profile-label {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-    }
-    .profile-value {
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--navy);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .pin-display-row {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px dashed var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
+    .auth-session-box { padding: 12px; border-radius: 12px; background: #e8f5f2; border: 1px solid var(--teal); margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy); }
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
     #auth-msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
@@ -480,6 +354,7 @@
     .file-status-msg { display: none; position: absolute; inset: 0; background-color: #ffffff; color: var(--navy); align-items: center; justify-content: center; z-index: 15; }
     .file-status-msg.visible { display: flex; }
 
+    /* حواجز منع أي نقر خارجي في زوايا معاينة Google Drive */
     .drive-corner-guard {
       position: fixed;
       top: calc(62px + env(safe-area-inset-top, 0px));
@@ -555,40 +430,23 @@
       </div>
 
       <div id="auth-session-box" class="auth-session-box hidden-view">
-        <div class="profile-grid profile-grid-three">
-          <div class="profile-item">
-            <span class="profile-label">الاسم</span>
-            <strong id="profile-first-name" class="profile-value">—</strong>
-          </div>
-          <div class="profile-item">
-            <span class="profile-label">اللقب</span>
-            <strong id="profile-last-name" class="profile-value">—</strong>
-          </div>
-          <div class="profile-item">
-            <span class="profile-label">القسم</span>
-            <strong id="profile-section" class="profile-value">—</strong>
-          </div>
-        </div>
-      </div>
+        <div><strong id="auth-user-display"></strong></div>
+        <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
 
-      <div id="pin-under-settings-box" class="pin-under-settings-box hidden-view">
-        <span>PIN الحساب</span>
-        <strong id="auth-user-pin" dir="ltr"></strong>
-      </div>
+        <!-- صندوق التنبيه الخاص بالبريد غير المفعل (يظهر عند عدم التحقق) -->
+        <div id="verify-alert-box" style="display:none; margin-top:8px; padding:8px; background:#fff3cd; border:1px solid #ffeeba; border-radius:8px; color:#856404; font-size:12px;">
+          <strong>تنبيه:</strong> لم يتم تأكيد بريدك الإلكتروني بعد.<br />
+          <div style="margin-top:6px; display:flex; gap:6px;">
+            <button id="btn-resend-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">إعادة إرسال الرابط</button>
+            <button id="btn-check-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">تم التأكيد؟ تحقّق</button>
+          </div>
+        </div>
 
-      <div id="email-verify-box" class="email-verify-box hidden-view">
-        <div class="email-verify-header">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-            <polyline points="22,6 12,13 2,6"/>
-          </svg>
-          <span id="verify-box-title">تفعيل البريد الإلكتروني</span>
+        <div style="margin-top:6px;">
+          <span>PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></span>
         </div>
-        <div class="email-verify-actions">
-          <button id="btn-resend-verify" class="verify-action-btn primary" type="button">إعادة إرسال الرابط</button>
-          <button id="btn-check-verify" class="verify-action-btn secondary" type="button">تم التأكيد؟ تحقّق</button>
-        </div>
-        <div id="verify-status-line" class="verify-status-line"></div>
+        <button id="btn-open-generator" class="auth-link-btn" type="button">فتح المولد بنفس PIN</button>
+        <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
       </div>
 
       <div id="auth-forms-wrapper">
@@ -614,6 +472,7 @@
         </form>
 
         <form id="auth-signup-form" class="hidden-view">
+          <!-- إطار مستقل لاختيار الصفة (معلم / معلمة) -->
           <div class="role-frame-box">
             <label>الصفة</label>
             <div class="role-toggle-group">
@@ -660,8 +519,6 @@
           <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب + توليد PIN</button>
         </form>
       </div>
-
-      <button id="btn-auth-logout" class="auth-logout-btn hidden-view" type="button">تسجيل الخروج</button>
       <div id="auth-msg"></div>
     </div>
   </div>
@@ -693,6 +550,7 @@
   </section>
 
   <script>
+    // منع فتح نوافذ جديدة تلقائياً من زر السهم مع السماح بروابط PDF
     (function guardDriveArrow() {
       const guard = document.querySelector(".drive-corner-guard");
       if (!guard) return;
@@ -704,6 +562,7 @@
       });
     })();
 
+    // بروتوكول وديعة الموحد بين الماسح والمولد
     const WADIAA_PROTOCOL = Object.freeze({
       SECRET_KEY: "WADIAA-2026-KEY",
       PREFIX: "WADIAA_ENC:",
@@ -754,12 +613,6 @@
       }
 
       if (authUserDisplay) authUserDisplay.textContent = formatted || "";
-      const elFirst = document.getElementById("profile-first-name");
-      const elLast = document.getElementById("profile-last-name");
-      const elSec = document.getElementById("profile-section");
-      if (elFirst) elFirst.textContent = firstName || "—";
-      if (elLast) elLast.textContent = lastName || "—";
-      if (elSec) elSec.textContent = section || "غير محدد";
       if (teacherSideBar && teacherSideIdentity && teacherSidePin) {
         if (formatted || cleanPin) {
           teacherSideIdentity.textContent = formatted || "حساب متصل";
@@ -1023,7 +876,6 @@
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
     const sessionBox = document.getElementById("auth-session-box");
-    const pinUnderSettingsBox = document.getElementById("pin-under-settings-box");
     const userEmailSpan = document.getElementById("auth-user-email");
     const userPinSpan = document.getElementById("auth-user-pin");
     const signupForm = document.getElementById("auth-signup-form");
@@ -1032,39 +884,17 @@
     const logoutBtn = document.getElementById("btn-auth-logout");
     const authMsg = document.getElementById("auth-msg");
 
-    const emailVerifyBox = document.getElementById("email-verify-box");
-    const verifyBoxTitle = document.getElementById("verify-box-title");
+    const verifyAlertBox = document.getElementById("verify-alert-box");
     const btnResendVerify = document.getElementById("btn-resend-verify");
     const btnCheckVerify = document.getElementById("btn-check-verify");
-    const verifyStatusLine = document.getElementById("verify-status-line");
 
     let currentAuthUser = null;
-    let resendCooldownTimer = null;
 
     function showAuthMsg(text, isError) { authMsg.textContent = text; authMsg.className = isError ? "error" : "success"; }
-    function setVerifyStatus(text) { if (verifyStatusLine) verifyStatusLine.textContent = text || ""; }
     function cleanPin(val) { return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, ""); }
     function cleanText(val) { return String(val || "").trim().replace(/\s+/g, " "); }
     function cleanRole(val) { return val === "female" ? "female" : "male"; }
     function generateSixDigitPin() { const arr = new Uint32Array(1); window.crypto.getRandomValues(arr); return String(100000 + (arr[0] % 900000)); }
-
-    function startResendCooldown(seconds = 60) {
-      if (resendCooldownTimer) clearInterval(resendCooldownTimer);
-      let remaining = seconds;
-      btnResendVerify.disabled = true;
-      btnResendVerify.textContent = `إعادة الإرسال (${remaining}s)`;
-      resendCooldownTimer = setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          clearInterval(resendCooldownTimer);
-          resendCooldownTimer = null;
-          btnResendVerify.disabled = false;
-          btnResendVerify.textContent = "إعادة إرسال الرابط";
-        } else {
-          btnResendVerify.textContent = `إعادة الإرسال (${remaining}s)`;
-        }
-      }, 1000);
-    }
 
     async function persistProfileToCloud(user, emailKey, profile) {
       const payload = { uid: user.uid, email: emailKey, pin: profile.pin, firstName: profile.firstName || "", lastName: profile.lastName || "", section: profile.section || "", role: cleanRole(profile.role), updatedAt: Date.now() };
@@ -1098,8 +928,14 @@
       if (foundPin) {
         localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
         try { await persistProfileToCloud(user, emailKey, finalProfile); } catch (_) {}
-        if (userPinSpan) userPinSpan.textContent = foundPin;
-        window.wadiaaSyncProfile(finalProfile);
+        if (user.emailVerified) {
+          if (userPinSpan) userPinSpan.textContent = foundPin;
+          window.wadiaaSyncProfile(finalProfile);
+        } else {
+          if (userPinSpan) userPinSpan.textContent = "بانتظار تأكيد البريد";
+          localStorage.removeItem("wadiaa_frozen_pin_v2");
+          window.wadiaaSyncProfile({ ...finalProfile, pin: "" });
+        }
       }
     }
 
@@ -1115,28 +951,14 @@
       if (password !== passwordConfirm) return showAuthMsg("كلمتا المرور غير متطابقتين.", true);
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
+
+        // إرسال كود التحقق فور إنشاء الحساب لأول مرة
+        await sendEmailVerification(cred.user);
+
         await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, role });
-
-        emailVerifyBox.classList.remove("hidden-view");
-        verifyBoxTitle.textContent = "تفعيل البريد الإلكتروني";
-        emailVerifyBox.classList.remove("verified");
-
-        try {
-          await sendEmailVerification(cred.user);
-          startResendCooldown(60);
-          showAuthMsg("تم إنشاء الحساب! تم إرسال رابط التأكيد إلى بريدك.", false);
-        } catch (mailErr) {
-          if (mailErr && mailErr.code === "auth/too-many-requests") {
-            startResendCooldown(60);
-            setVerifyStatus("تم إيقاف إرسال الروابط مؤقتاً لكثرة المحاولات؛ انتظر ثم أعد المحاولة.");
-            showAuthMsg("تم إنشاء الحساب، لكن تعذر إرسال رابط التفعيل الآن (auth/too-many-requests).", true);
-          } else {
-            showAuthMsg("تم إنشاء الحساب، وتعذر إرسال رابط التفعيل: " + (mailErr.code || mailErr.message), true);
-          }
-        }
-      } catch (err) {
-        showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
-      }
+        verifyAlertBox.style.display = "block";
+        showAuthMsg("تم إنشاء الحساب! تم إرسال رابط التأكيد إلى بريدك.", false);
+      } catch (err) { showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true); }
     });
 
     loginForm.addEventListener("submit", async (e) => {
@@ -1151,29 +973,41 @@
     forgotBtn.addEventListener("click", async () => {
       const email = document.getElementById("login-email").value.trim();
       if (!email) return showAuthMsg("أدخل بريدك الإلكتروني أولاً.", true);
-      try {
-        await sendPasswordResetEmail(auth, email);
-        showAuthMsg("تم إرسال رابط الاستعادة.", false);
-      } catch (err) {
-        showAuthMsg("تعذر إرسال رابط الاستعادة: " + (err.code || err.message), true);
-      }
+      await sendPasswordResetEmail(auth, email);
+      showAuthMsg("تم إرسال رابط الاستعادة.", false);
     });
 
     logoutBtn.addEventListener("click", async () => { await signOut(auth); showAuthMsg("تم تسجيل الخروج.", false); });
+
+    // دوال إدارة التحقق من البريد مع تفعيل PIN التشفير للمسح فقط بعد التأكيد
+    let resendCooldown = null;
+    function lockResendBtn(sec = 60) {
+      if (resendCooldown) clearInterval(resendCooldown);
+      let left = sec;
+      btnResendVerify.disabled = true;
+      btnResendVerify.textContent = `إعادة الإرسال (${left}s)`;
+      resendCooldown = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(resendCooldown);
+          resendCooldown = null;
+          btnResendVerify.disabled = false;
+          btnResendVerify.textContent = "إعادة إرسال الرابط";
+        } else {
+          btnResendVerify.textContent = `إعادة الإرسال (${left}s)`;
+        }
+      }, 1000);
+    }
 
     btnResendVerify.addEventListener("click", async () => {
       if (!currentAuthUser || btnResendVerify.disabled) return;
       try {
         await sendEmailVerification(currentAuthUser);
-        startResendCooldown(60);
-        setVerifyStatus("تمت إعادة إرسال رابط التحقق بنجاح إلى بريدك.");
+        lockResendBtn(60);
+        showAuthMsg("تمت إعادة إرسال رابط التأكيد إلى بريدك.", false);
       } catch (err) {
-        if (err && err.code === "auth/too-many-requests") {
-          startResendCooldown(60);
-          setVerifyStatus("تم تجاوز حد الإرسال المؤقت (too-many-requests). انتظر قليلاً.");
-        } else {
-          setVerifyStatus("تعذر الإرسال: " + (err.code || err.message));
-        }
+        if (err && err.code === "auth/too-many-requests") lockResendBtn(60);
+        showAuthMsg("تعذر الإرسال: " + (err.code || err.message), true);
       }
     });
 
@@ -1181,49 +1015,41 @@
       if (!currentAuthUser) return;
       await currentAuthUser.reload();
       if (currentAuthUser.emailVerified) {
-        verifyBoxTitle.textContent = "تم تأكيد البريد الإلكتروني بنجاح";
-        emailVerifyBox.classList.add("verified");
-        setVerifyStatus("");
-        showAuthMsg("تم تأكيد بريدك الإلكتروني بنجاح!", false);
-        setTimeout(() => window.wadiaaSetAuthModalOpen(false), 450);
+        verifyAlertBox.style.display = "none";
+        try {
+          await setDoc(doc(db, "users", currentAuthUser.uid), { emailVerified: true, updatedAt: Date.now() }, { merge: true });
+        } catch (_) {}
+        await loadOrCreateUserProfile(currentAuthUser, true, null);
+        showAuthMsg("تم تأكيد البريد الإلكتروني وتفعيل PIN التشفير للمسح!", false);
+        window.wadiaaSetAuthModalOpen(false);
       } else {
-        setVerifyStatus("لم يتم تأكيد البريد بعد. تفقد البريد الوارد أو Spam.");
+        showAuthMsg("لم يتم تأكيد البريد بعد. يرجى الضغط على الرابط في رسالتك.", true);
       }
     });
 
     onAuthStateChanged(auth, async (user) => {
       currentAuthUser = user || null;
       if (user) {
-        if (userEmailSpan) userEmailSpan.textContent = user.email || user.uid;
+        userEmailSpan.textContent = user.email || user.uid;
         sessionBox.classList.remove("hidden-view");
-        if (pinUnderSettingsBox) pinUnderSettingsBox.classList.remove("hidden-view");
-        logoutBtn.classList.remove("hidden-view");
         window.wadiaaSetAuthFormsVisible(false);
-        openAuthBtn.textContent = "الحساب";
+        openAuthBtn.textContent = "متصل";
         openAuthBtn.classList.add("signed-in");
-        await loadOrCreateUserProfile(user, true, null);
 
         await user.reload();
+        await loadOrCreateUserProfile(user, true, null);
+
         if (!user.emailVerified) {
-          emailVerifyBox.classList.remove("hidden-view");
-          verifyBoxTitle.textContent = "تفعيل البريد الإلكتروني";
-          emailVerifyBox.classList.remove("verified");
-          setVerifyStatus("يرجى تفعيل بريدك الإلكتروني للوصول الكامل.");
+          verifyAlertBox.style.display = "block";
         } else {
-          emailVerifyBox.classList.remove("hidden-view");
-          verifyBoxTitle.textContent = "تم تأكيد البريد الإلكتروني بنجاح";
-          emailVerifyBox.classList.add("verified");
-          setVerifyStatus("");
+          verifyAlertBox.style.display = "none";
           window.wadiaaSetAuthModalOpen(false);
         }
       } else {
-        if (userEmailSpan) userEmailSpan.textContent = "";
+        userEmailSpan.textContent = "";
         if (userPinSpan) userPinSpan.textContent = "";
         sessionBox.classList.add("hidden-view");
-        if (pinUnderSettingsBox) pinUnderSettingsBox.classList.add("hidden-view");
-        logoutBtn.classList.add("hidden-view");
-        emailVerifyBox.classList.add("hidden-view");
-        setVerifyStatus("");
+        verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
         openAuthBtn.textContent = "الحساب";
         openAuthBtn.classList.remove("signed-in");
