@@ -881,11 +881,7 @@
         const qrPin = rest.slice(0, colonIdx).trim();
         const encodedPart = rest.slice(colonIdx + 1).trim();
 
-        if (!activePin || activePin !== qrPin) {
-          showScanFeedback("تعذر فك التشفير", true);
-          return null;
-        }
-        if (!activeSchoolNum) {
+        if (!activePin || activePin !== qrPin || !activeSchoolNum) {
           showScanFeedback("تعذر فك التشفير", true);
           return null;
         }
@@ -909,20 +905,8 @@
           }
         } catch (_) {}
 
-        try {
-          const legacyDecoded = xorBase64DecodeUtf8(encodedPart, SECRET_KEY);
-          try {
-            const legacyObj = JSON.parse(legacyDecoded);
-            if (legacyObj && legacyObj.url) {
-              return { url: legacyObj.url, ref: legacyObj.ref || "", pin: qrPin, schoolNum: legacyObj.school || "" };
-            }
-          } catch (_) {
-            return { url: legacyDecoded, ref: "", pin: qrPin, schoolNum: "" };
-          }
-        } catch (_) {
-          showScanFeedback("تعذر فك التشفير", true);
-          return null;
-        }
+        showScanFeedback("تعذر فك التشفير", true);
+        return null;
       } else if (trimmed.startsWith(PREFIX)) {
         const encodedPart = trimmed.slice(PREFIX.length).trim();
         if (activePin) return null;
@@ -1013,7 +997,7 @@
     }
 
     if (saveSchoolBtn && sessionSchoolInput) {
-      saveSchoolBtn.addEventListener("click", () => {
+      saveSchoolBtn.addEventListener("click", async () => {
         const existing = getActiveSchoolNum();
         if (existing && !schoolUnlockGranted) {
           setSchoolNumFrozenUI(true);
@@ -1024,6 +1008,13 @@
         if (!cleaned) {
           showScanFeedback("يرجى إدخال رقم المدرسة أولاً.", true);
           return;
+        }
+        if (typeof window.wadiaaVerifySchoolExists === "function") {
+          const exists = await window.wadiaaVerifySchoolExists(cleaned);
+          if (!exists) {
+            showScanFeedback("رقم المدرسة غير مسجّل في قاعدة البيانات. تأكد من الرقم مع الإدارة.", true);
+            return;
+          }
         }
         schoolUnlockGranted = false;
         sessionSchoolInput.value = cleaned;
@@ -1316,6 +1307,17 @@
       localStorage.removeItem("wadiaa_profile_v1");
     }
 
+    window.wadiaaVerifySchoolExists = async function (schoolNum) {
+      const cleaned = cleanSchoolNum(schoolNum);
+      if (!cleaned) return false;
+      try {
+        const snap = await getDoc(doc(db, "schools", cleaned));
+        return snap.exists();
+      } catch (_) {
+        return false;
+      }
+    };
+
     window.wadiaaPersistSchoolNumOnce = async function (schoolNum, forceOverwrite) {
       if (!currentAuthUser || !schoolNum) return;
       const emailKey = (currentAuthUser.email || "").trim().toLowerCase();
@@ -1402,6 +1404,14 @@
       section = section || cleanText(cached.section);
       role = cleanTeacherRole((preferredProfile && preferredProfile.role) || cached.role || role || "male");
 
+      if (schoolNum) {
+        const schoolExists = await window.wadiaaVerifySchoolExists(schoolNum);
+        if (!schoolExists) {
+          showAuthMsg("رقم المدرسة غير مسجّل في قاعدة البيانات. تأكد من الرقم مع الإدارة.", true);
+          return;
+        }
+      }
+
       if (!foundPin && allowCreateIfMissing) foundPin = cleanPin(cached.pin) || generateSixDigitPin();
       const finalProfile = { pin: foundPin, schoolNum, firstName, lastName, section, role };
       if (foundPin || schoolNum) {
@@ -1432,6 +1442,10 @@
       if (!schoolNum) return showAuthMsg("يرجى إدخال رقم المدرسة (سيتم تجميده بعد الإنشاء).", true);
       if (password !== passwordConfirm) return showAuthMsg("كلمتا المرور غير متطابقتين.", true);
       try {
+        const schoolExists = await window.wadiaaVerifySchoolExists(schoolNum);
+        if (!schoolExists) {
+          return showAuthMsg("رقم المدرسة غير مسجّل في قاعدة البيانات. تأكد من الرقم مع الإدارة.", true);
+        }
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         await sendEmailVerification(cred.user);
         await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, role });
@@ -1448,6 +1462,12 @@
         const cred = await signInWithEmailAndPassword(auth, document.getElementById("login-email").value.trim(), document.getElementById("login-password").value);
         await loadOrCreateUserProfile(cred.user, true, null);
         if (window.__wadiaaRoleBlocked) return;
+        if (!cred.user.emailVerified) {
+          setAccountStatusUI(false, "بانتظار التأكيد");
+          verifyAlertBox.style.display = "block";
+          showAuthMsg("يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل PIN المسح.", true);
+          return;
+        }
         window.wadiaaSetAuthModalOpen(false);
       } catch (_) { showAuthMsg("بيانات الدخول غير صحيحة.", true); }
     });
@@ -1552,15 +1572,16 @@
         userEmailSpan.textContent = user.email || user.uid;
         sessionBox.classList.remove("hidden-view");
         window.wadiaaSetAuthFormsVisible(false);
-        setAccountStatusUI(true, "متصل");
 
         await user.reload();
         await loadOrCreateUserProfile(user, true, null);
         if (window.__wadiaaRoleBlocked) return;
 
         if (!user.emailVerified) {
+          setAccountStatusUI(false, "بانتظار التأكيد");
           verifyAlertBox.style.display = "block";
         } else {
+          setAccountStatusUI(true, "متصل");
           verifyAlertBox.style.display = "none";
           window.wadiaaSetAuthModalOpen(false);
         }
