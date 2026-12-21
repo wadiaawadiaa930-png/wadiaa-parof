@@ -139,213 +139,107 @@
 
   <script>
     (function(){
-      const _m=[0x57,0x44,0x32,0x36,0x2d,0x4f,0x42,0x46,0x39];
-      const _d=function(b64){const raw=atob(b64);let out="";for(let i=0;i<raw.length;i++)out+=String.fromCharCode(raw.charCodeAt(i)^_m[i%_m.length]^((i*7)&0x1f));return out;};
-      const _v={
+      const _k=[0x57,0x44,0x32,0x36,0x2d,0x4f,0x42,0x46,0x39];
+      const _d=s=>{const r=atob(s);let o="";for(let i=0;i<r.length;i++)o+=String.fromCharCode(r.charCodeAt(i)^_k[i%_k.length]^((i*7)&0x1f));return o};
+      const _t={
         bk:"ECEQMBkJFAk7GAE=",sk:"ECEQMBkJFAk7GAE=",px:"ECEQMBkJFAo6GAA=",pp:"ECEQMBkJFAo5Gws=",
         sp:"Oz4mDQIBBxZ0HAEAHR1wBDo=",fp:"Oz4mDQIBBxZ5GwsBHQ1wBDo=",fs:"Oz4mDQIBBxZ5HB0AHwt5HxQDEg==",
         pr:"Oz4mDQIBBxZ3HQIGDAh0BDo=",sn:"Oz4mDQIBBxZ0GwsADQ4GEE1wBDo=",ar:"L29nBg==",
-        gf:"Oz4mDQIBBxZ0GwYCBQ4cHRp0GwsBQ0R3Gw==",up:"EEo9DgMGBB0eG38aHR8=",
-        cl:"اضغط هنا لتشغيل الكاميرا"
+        gf:"Oz4mDQIBBxZ0GwYCBQ4cHRp0GwsBQ0R3Gw==",up:"EEo9DgMGBB0eG38aHR8="
       };
-      const _r=Object.freeze(Object.fromEntries(Object.entries(_v).map(([k,v])=>[k,k==="cl"?v:_d(v)])));
-      const _u=(function(){const g=document.querySelector(".drive-corner-guard");if(g)["pointerdown","touchstart","click"].forEach(ev=>g.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation()},{passive:false}));return _r;})();
+      const _c=Object.freeze(Object.fromEntries(Object.entries(_t).map(([k,v])=>[k,_d(v)])));
+      const DEF_CAM="اضغط هنا لتشغيل الكاميرا";
+
+      (function(){const g=document.querySelector(".drive-corner-guard");if(!g)return;["pointerdown","touchstart","click"].forEach(ev=>g.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation()},{passive:false}))})();
 
       const q=id=>document.getElementById(id);
-      const el={
-        bar:q("teacher-side-bar"),idn:q("teacher-side-identity"),pin:q("teacher-side-pin"),usr:q("auth-user-display"),
-        sub:q("file-topbar-sub"),fb:q("scan-feedback"),schIn:q("session-school-num"),schBtn:q("btn-save-school-num"),
-        schNote:q("school-locked-note"),ulBtn:q("btn-toggle-school-unlock"),ulPan:q("school-unlock-panel"),
-        ulPass:q("school-unlock-password"),ulOk:q("btn-confirm-school-unlock"),modal:q("auth-modal"),
-        openA:q("open-auth-modal-btn"),closeA:q("close-auth-modal-btn"),lTab:q("tab-auth-login"),sTab:q("tab-auth-signup"),
-        lForm:q("auth-login-form"),sForm:q("auth-signup-form"),fWrap:q("auth-forms-wrapper"),rM:q("btn-role-male"),
-        rF:q("btn-role-female"),rIn:q("signup-role"),scr:q("scanner-screen"),fp:q("file-page"),ff:q("file-frame"),
-        back:q("back-to-scan-btn"),mini:q("qr-mini-canvas"),tCam:q("btn-tab-camera"),tGal:q("btn-tab-gallery"),
-        pCam:q("panel-camera"),pGal:q("panel-gallery"),vp:q("camera-viewport"),vid:q("video-preview"),
-        prm:q("camera-prompt"),prmT:q("camera-prompt-text"),galIn:q("gallery-file-input"),st:q("file-status-msg"),
-        drop:document.querySelector(".gallery-dropzone")
+      const teacherSideBar=q("teacher-side-bar"),teacherSideIdentity=q("teacher-side-identity"),teacherSidePin=q("teacher-side-pin"),authUserDisplay=q("auth-user-display"),fileTopbarSub=q("file-topbar-sub"),scanFeedback=q("scan-feedback"),sessionSchoolInput=q("session-school-num"),saveSchoolBtnEl=q("btn-save-school-num"),schoolLockedNote=q("school-locked-note"),toggleSchoolUnlockBtn=q("btn-toggle-school-unlock"),schoolUnlockPanel=q("school-unlock-panel"),schoolUnlockPasswordInput=q("school-unlock-password"),confirmSchoolUnlockBtn=q("btn-confirm-school-unlock");
+      let schoolUnlockGranted=false;
+
+      function setSchoolNumFrozenUI(isFrozen){const locked=Boolean(isFrozen)&&!schoolUnlockGranted;if(sessionSchoolInput){sessionSchoolInput.readOnly=locked;sessionSchoolInput.disabled=locked}if(saveSchoolBtnEl){saveSchoolBtnEl.style.display=locked?"none":"inline-block";saveSchoolBtnEl.disabled=locked}if(schoolLockedNote){schoolLockedNote.style.display=isFrozen?"block":"none";schoolLockedNote.textContent=schoolUnlockGranted?"تم فتح التعديل مؤقتاً — أدخل الرقم الجديد ثم اضغط حفظ.":"تم تجميد رقم المدرسة ولا يمكن تعديله بعد إنشاء الحساب."}if(toggleSchoolUnlockBtn)toggleSchoolUnlockBtn.style.display=isFrozen?"inline-block":"none";if(!isFrozen&&schoolUnlockPanel)schoolUnlockPanel.classList.remove("open")}
+      function bindDigitsOnlyInput(el){if(!el)return;el.addEventListener("input",()=>{const c=String(el.value||"").replace(/[^0-9]/g,"");if(el.value!==c)el.value=c});el.addEventListener("paste",e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData("text")||"";const c=t.replace(/[^0-9]/g,"");const s=el.selectionStart??el.value.length,end=el.selectionEnd??el.value.length;el.value=el.value.slice(0,s)+c+el.value.slice(end);el.dispatchEvent(new Event("input",{bubbles:true}))})}
+      bindDigitsOnlyInput(sessionSchoolInput);bindDigitsOnlyInput(q("signup-school-num"));
+      function showScanFeedback(msg,isError){if(!scanFeedback)return;scanFeedback.textContent=msg;scanFeedback.className="scan-feedback "+(isError?"error":"info")}
+      function getActivePin(){return(localStorage.getItem(_c.sp)||localStorage.getItem(_c.fp)||"").trim()}
+      function getActiveSchoolNum(){return(localStorage.getItem(_c.fs)||"").trim()}
+      function isDirectorAccountRole(role){const r=String(role||"").trim().toLowerCase();return r==="director"||r==="principal"||r==="admin"}
+      function formatTeacherLabel(firstName,lastName,role,section){const fullName=[String(firstName||"").trim(),String(lastName||"").trim()].filter(Boolean).join(" ");const roleWord=role==="female"?"معلمة":"معلم";const base=fullName?`${fullName} ${roleWord}`:"";const sec=String(section||"").trim();return base?(sec?`${base} — ${sec}`:base):(sec||"")}
+
+      window.wadiaaSyncProfile=function(profile){
+        const firstName=String((profile&&profile.firstName)||"").trim(),lastName=String((profile&&profile.lastName)||"").trim(),section=String((profile&&profile.section)||"").trim(),cleanPin=String((profile&&profile.pin)||"").trim().replace(/[^a-zA-Z0-9_-]/g,""),schoolNum=String((profile&&profile.schoolNum)||getActiveSchoolNum()||"").replace(/[^0-9]/g,""),role=(profile&&profile.role)==="female"?"female":"male";
+        syncRoleLabels(role);const formatted=formatTeacherLabel(firstName,lastName,role,section);
+        if(cleanPin){localStorage.setItem(_c.sp,cleanPin);localStorage.setItem(_c.fp,cleanPin)}
+        if(schoolNum){localStorage.setItem(_c.fs,schoolNum);if(sessionSchoolInput)sessionSchoolInput.value=schoolNum;setSchoolNumFrozenUI(true)}else{if(sessionSchoolInput)sessionSchoolInput.value="";setSchoolNumFrozenUI(false)}
+        if(formatted||cleanPin||schoolNum)localStorage.setItem(_c.pr,JSON.stringify({firstName,lastName,section,role,pin:cleanPin,schoolNum}));else localStorage.removeItem(_c.pr);
+        if(authUserDisplay)authUserDisplay.textContent=formatted||"";
+        const elFirst=q("profile-first-name"),elLast=q("profile-last-name"),elSec=q("profile-section"),elRole=q("profile-role");
+        if(elFirst)elFirst.textContent=firstName||"—";if(elLast)elLast.textContent=lastName||"—";if(elSec)elSec.textContent=section||"غير محدد";if(elRole)elRole.textContent=(profile&&(firstName||lastName||cleanPin))?(role==="female"?"معلمة":"معلم"):"—";
+        if(teacherSideBar&&teacherSideIdentity&&teacherSidePin){teacherSideIdentity.textContent="";teacherSidePin.textContent="";teacherSideBar.classList.remove("visible")}
+        if(fileTopbarSub){const parts=[];if(cleanPin)parts.push(`PIN: ${cleanPin}`);if(schoolNum)parts.push(`#${schoolNum}`);fileTopbarSub.textContent=parts.join(" | ")}
       };
-      const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
-      let ulOkFlag=false,stream=null,scanning=false,starting=false,timer=null;
+      window.wadiaaOpenGeneratorWithPin=function(){const pin=getActivePin();const target=pin?`${_c.gf}#pin=${encodeURIComponent(pin)}`:_c.gf;try{location.href=target}catch(_){}};
 
-      const getPin=()=>(localStorage.getItem(_u.sp)||localStorage.getItem(_u.fp)||"").trim();
-      const getSch=()=>(localStorage.getItem(_u.fs)||"").trim();
-      const isDir=r=>{const x=String(r||"").trim().toLowerCase();return x==="director"||x==="principal"||x==="admin"};
-      const fmtRole=r=>r==="female"?"معلمة":"معلم";
-      const fmtLbl=(f,l,r,s)=>{const n=[String(f||"").trim(),String(l||"").trim()].filter(Boolean).join(" "),b=n?`${n} ${fmtRole(r)}`:"",t=String(s||"").trim();return b?(t?`${b} — ${t}`:b):(t||"")};
-      const showFb=(m,err)=>{if(!el.fb)return;el.fb.textContent=m;el.fb.className="scan-feedback "+(err?"error":"info")};
-
-      function syncLockUI(frozen){
-        const lk=Boolean(frozen)&&!ulOkFlag;
-        if(el.schIn){el.schIn.readOnly=lk;el.schIn.disabled=lk}
-        if(el.schBtn){el.schBtn.style.display=lk?"none":"inline-block";el.schBtn.disabled=lk}
-        if(el.schNote){el.schNote.style.display=frozen?"block":"none";el.schNote.textContent=ulOkFlag?"تم فتح التعديل مؤقتاً — أدخل الرقم الجديد ثم اضغط حفظ.":"تم تجميد رقم المدرسة ولا يمكن تعديله بعد إنشاء الحساب."}
-        if(el.ulBtn)el.ulBtn.style.display=frozen?"inline-block":"none";
-        if(!frozen&&el.ulPan)el.ulPan.classList.remove("open");
-      }
-
-      function bindNum(inp){
-        if(!inp)return;
-        inp.addEventListener("input",()=>{const c=String(inp.value||"").replace(/[^0-9]/g,"");if(inp.value!==c)inp.value=c});
-        inp.addEventListener("paste",e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData("text")||"",c=t.replace(/[^0-9]/g,""),s=inp.selectionStart??inp.value.length,d=inp.selectionEnd??inp.value.length;inp.value=inp.value.slice(0,s)+c+inp.value.slice(d);inp.dispatchEvent(new Event("input",{bubbles:true}))});
-      }
-      bindNum(el.schIn);bindNum(q("signup-school-num"));
-
-      function syncRoleTitle(role){const w=fmtRole(role);const t=q("auth-modal-title");if(t)t.textContent=`حساب ${w} — وديعة`;document.title=`وديعة | WADIAA — عارض الملفات الذكي (${w})`}
-      function setRole(role){const f=role==="female";if(el.rIn)el.rIn.value=f?"female":"male";if(el.rM)el.rM.classList.toggle("active",!f);if(el.rF)el.rF.classList.toggle("active",f);syncRoleTitle(f?"female":"male")}
-
-      window.wadiaaSetAuthModalOpen=o=>el.modal&&el.modal.classList.toggle("open",o);
-      window.wadiaaSetAuthFormsVisible=v=>el.fWrap&&el.fWrap.classList.toggle("hidden-view",!v);
-      window.wadiaaOpenGeneratorWithPin=()=>{const p=getPin(),t=p?`${_u.gf}#pin=${encodeURIComponent(p)}`:_u.gf;try{location.href=t}catch(_){}};
-      window.wadiaaSyncProfile=p=>{
-        const fn=String((p&&p.firstName)||"").trim(),ln=String((p&&p.lastName)||"").trim(),sc=String((p&&p.section)||"").trim();
-        const pn=String((p&&p.pin)||"").trim().replace(/[^a-zA-Z0-9_-]/g,""),sn=String((p&&p.schoolNum)||getSch()||"").replace(/[^0-9]/g,"");
-        const rl=(p&&p.role)==="female"?"female":"male";
-        syncRoleTitle(rl);
-        const lbl=fmtLbl(fn,ln,rl,sc);
-        if(pn){localStorage.setItem(_u.sp,pn);localStorage.setItem(_u.fp,pn)}
-        if(sn){localStorage.setItem(_u.fs,sn);if(el.schIn)el.schIn.value=sn;syncLockUI(true)}else{if(el.schIn)el.schIn.value="";syncLockUI(false)}
-        if(lbl||pn||sn)localStorage.setItem(_u.pr,JSON.stringify({firstName:fn,lastName:ln,section:sc,role:rl,pin:pn,schoolNum:sn}));else localStorage.removeItem(_u.pr);
-        if(el.usr)el.usr.textContent=lbl||"";
-        if(q("profile-first-name"))q("profile-first-name").textContent=fn||"—";
-        if(q("profile-last-name"))q("profile-last-name").textContent=ln||"—";
-        if(q("profile-section"))q("profile-section").textContent=sc||"غير محدد";
-        if(q("profile-role"))q("profile-role").textContent=(p&&(fn||ln||pn))?fmtRole(rl):"—";
-        if(el.bar&&el.idn&&el.pin){el.idn.textContent="";el.pin.textContent="";el.bar.classList.remove("visible")}
-        if(el.sub){const a=[];if(pn)a.push(`PIN: ${pn}`);if(sn)a.push(`#${sn}`);el.sub.textContent=a.join(" | ")}
-      };
-
-      function decXor(enc,key){const bin=atob(enc),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i)^key.charCodeAt(i%key.length);return new TextDecoder("utf-8",{fatal:true}).decode(buf)}
-      function decPayload(raw){
-        if(typeof raw!=="string")return null;
-        const tr=raw.trim(),ap=getPin(),as=getSch();
-        if(tr.startsWith(_u.pp)){
-          const rest=tr.slice(_u.pp.length),idx=rest.indexOf(":");if(idx<=0)return null;
-          const qp=rest.slice(0,idx).trim(),ep=rest.slice(idx+1).trim();
-          if(!ap||ap!==qp||!as){showFb("تعذر فك التشفير — تحقق من PIN ورقم المدرسة.",true);return null}
-          const ks=[`${_u.bk}:${qp}:${as}`,`${_u.bk}:${qp}:${as}:${_u.sk}`];
-          for(const ck of ks){try{const d=decXor(ep,ck),o=JSON.parse(d);if(o&&o.v===4&&o.url){if(String(o.pin||"")!==qp)continue;if(String(o.schoolNum||"")!==as){showFb("تعذر فك التشفير — رقم المدرسة غير مطابق.",true);return null}return{url:o.url,ref:o.ref||"",pin:qp,schoolNum:as}}}catch(_){}}
-          showFb("تعذر فك التشفير",true);return null;
-        }
-        if(tr.startsWith(_u.px)){
-          const ep=tr.slice(_u.px.length).trim();
-          try{const d=decXor(ep,_u.sk);try{const o=JSON.parse(d);if(o&&typeof o==="object"){if(ap&&o.pin&&String(o.pin)!==ap){showFb("تعذر فك التشفير — PIN غير مطابق.",true);return null}if(as&&o.schoolNum&&String(o.schoolNum)!==as){showFb("تعذر فك التشفير — رقم المدرسة غير مطابق.",true);return null}return{url:o.url||"",ref:o.ref||"",pin:o.pin||ap||"",schoolNum:o.schoolNum||as||""}}}catch(_){}if(ap)return null;return{url:d,ref:"",pin:"",schoolNum:""}}catch(_){return null}
+      function xorBase64DecodeUtf8(encodedPart,key){const binaryStr=atob(encodedPart);const unxoredBytes=new Uint8Array(binaryStr.length);for(let i=0;i<binaryStr.length;i++)unxoredBytes[i]=binaryStr.charCodeAt(i)^key.charCodeAt(i%key.length);return new TextDecoder("utf-8",{fatal:true}).decode(unxoredBytes)}
+      function decryptPayload(rawText){
+        if(typeof rawText!=="string")return null;const trimmed=rawText.trim(),activePin=getActivePin(),activeSchoolNum=getActiveSchoolNum();
+        if(trimmed.startsWith(_c.pp)){
+          const rest=trimmed.slice(_c.pp.length),colonIdx=rest.indexOf(":");if(colonIdx<=0)return null;
+          const qrPin=rest.slice(0,colonIdx).trim(),encodedPart=rest.slice(colonIdx+1).trim();
+          if(!activePin||activePin!==qrPin||!activeSchoolNum){showScanFeedback("تعذر فك التشفير — تحقق من PIN ورقم المدرسة.",true);return null}
+          const candidateKeys=[`${_c.bk}:${qrPin}:${activeSchoolNum}`,`${_c.bk}:${qrPin}:${activeSchoolNum}:${_c.sk}`];
+          for(const compositeKey of candidateKeys){try{const decoded=xorBase64DecodeUtf8(encodedPart,compositeKey);const parsed=JSON.parse(decoded);if(parsed&&parsed.v===4&&parsed.url){if(String(parsed.pin||"")!==qrPin)continue;if(String(parsed.schoolNum||"")!==activeSchoolNum){showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.",true);return null}return{url:parsed.url,ref:parsed.ref||"",pin:qrPin,schoolNum:activeSchoolNum}}}catch(_){}}
+          showScanFeedback("تعذر فك التشفير",true);return null;
+        }else if(trimmed.startsWith(_c.px)){
+          const encodedPart=trimmed.slice(_c.px.length).trim();
+          try{const decoded=xorBase64DecodeUtf8(encodedPart,_c.sk);try{const parsed=JSON.parse(decoded);if(parsed&&typeof parsed==="object"){if(activePin&&parsed.pin&&String(parsed.pin)!==activePin){showScanFeedback("تعذر فك التشفير — PIN غير مطابق.",true);return null}if(activeSchoolNum&&parsed.schoolNum&&String(parsed.schoolNum)!==activeSchoolNum){showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.",true);return null}return{url:parsed.url||"",ref:parsed.ref||"",pin:parsed.pin||activePin||"",schoolNum:parsed.schoolNum||activeSchoolNum||""}}}catch(_){}if(activePin)return null;return{url:decoded,ref:"",pin:"",schoolNum:""}}catch(_){return null}
         }
         return null;
       }
+      function extractValidHttpUrl(decryptedText){if(typeof decryptedText!=="string")return null;const rawCandidate=decryptedText.includes(" | ")?decryptedText.split(" | ")[0].trim():decryptedText.trim();if(!/^https?:\/\//i.test(rawCandidate))return null;try{const urlObj=new URL(rawCandidate);const driveFileMatch=urlObj.href.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);if(driveFileMatch&&driveFileMatch[1])return`https://drive.google.com/file/d/${driveFileMatch[1]}/preview`;const idParam=urlObj.searchParams.get("id");if(urlObj.hostname.includes("drive.google.com")&&idParam)return`https://drive.google.com/file/d/${idParam}/preview`;const docsMatch=urlObj.href.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);if(docsMatch&&docsMatch[1]&&docsMatch[2])return`https://docs.google.com/${docsMatch[1]}/d/${docsMatch[2]}/preview`;return urlObj.href}catch(_){return null}}
 
-      function safeUrl(txt){
-        if(typeof txt!=="string")return null;
-        const c=txt.includes(" | ")?txt.split(" | ")[0].trim():txt.trim();
-        if(!/^https?:\/\//i.test(c))return null;
-        try{
-          const u=new URL(c),df=u.href.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-          if(df&&df[1])return`https://drive.google.com/file/d/${df[1]}/preview`;
-          const ip=u.searchParams.get("id");
-          if(u.hostname.includes("drive.google.com")&&ip)return`https://drive.google.com/file/d/${ip}/preview`;
-          const dm=u.href.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
-          if(dm&&dm[1]&&dm[2])return`https://docs.google.com/${dm[1]}/d/${dm[2]}/preview`;
-          return u.href;
-        }catch(_){return null}
-      }
+      const modal=q("auth-modal"),openBtn=q("open-auth-modal-btn"),closeBtn=q("close-auth-modal-btn"),loginTab=q("tab-auth-login"),signupTab=q("tab-auth-signup"),loginForm=q("auth-login-form"),signupForm=q("auth-signup-form"),formsWrapper=q("auth-forms-wrapper"),roleMaleBtn=q("btn-role-male"),roleFemaleBtn=q("btn-role-female"),roleInput=q("signup-role"),saveSchoolBtn=q("btn-save-school-num");
+      window.wadiaaSetAuthModalOpen=isOpen=>modal&&modal.classList.toggle("open",isOpen);
+      window.wadiaaSetAuthFormsVisible=isVisible=>formsWrapper&&formsWrapper.classList.toggle("hidden-view",!isVisible);
+      function syncRoleLabels(role){const isFemale=role==="female";const word=isFemale?"معلمة":"معلم";const modalTitleEl=q("auth-modal-title");if(modalTitleEl)modalTitleEl.textContent=`حساب ${word} — وديعة`;document.title=`وديعة | WADIAA — عارض الملفات الذكي (${word})`}
+      function setRole(role){const isFemale=role==="female";if(roleInput)roleInput.value=isFemale?"female":"male";if(roleMaleBtn)roleMaleBtn.classList.toggle("active",!isFemale);if(roleFemaleBtn)roleFemaleBtn.classList.toggle("active",isFemale);syncRoleLabels(isFemale?"female":"male")}
+      roleMaleBtn.addEventListener("click",()=>setRole("male"));roleFemaleBtn.addEventListener("click",()=>setRole("female"));openBtn.addEventListener("click",()=>window.wadiaaSetAuthModalOpen(true));closeBtn.addEventListener("click",()=>window.wadiaaSetAuthModalOpen(false));modal.addEventListener("click",e=>{if(e.target===modal)window.wadiaaSetAuthModalOpen(false)});
 
-      const ready=()=>Boolean(window.__wadiaaSignedIn)&&!Boolean(window.__wadiaaRoleBlocked);
-      const setPrompt=t=>{el.prmT.textContent=t;el.prm.classList.remove("hidden")};
-      function stopCam(){scanning=false;if(timer!==null){clearTimeout(timer);timer=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}el.vid.srcObject=null;el.vid.classList.remove("visible");el.vp.classList.remove("live")}
-      function needAuth(){stopCam();showFb(window.__wadiaaRoleBlocked?"هذا الحساب مخصّص للإدارة ولا يمكنه استخدام ماسح المعلم.":"يرجى تسجيل الدخول أو إنشاء حساب أولاً لاستخدام الكاميرا أو المعرض.",true);window.wadiaaSetAuthModalOpen(true)}
+      if(toggleSchoolUnlockBtn&&schoolUnlockPanel){toggleSchoolUnlockBtn.addEventListener("click",()=>{schoolUnlockPanel.classList.toggle("open");if(schoolUnlockPasswordInput){schoolUnlockPasswordInput.value="";schoolUnlockPasswordInput.focus()}})}
+      if(confirmSchoolUnlockBtn&&schoolUnlockPasswordInput){confirmSchoolUnlockBtn.addEventListener("click",()=>{const entered=String(schoolUnlockPasswordInput.value||"");if(entered!==_c.up){showScanFeedback("كلمة السر غير صحيحة لتغيير رقم المدرسة.",true);return}schoolUnlockGranted=true;schoolUnlockPanel.classList.remove("open");schoolUnlockPasswordInput.value="";setSchoolNumFrozenUI(true);if(sessionSchoolInput){sessionSchoolInput.focus();sessionSchoolInput.select()}showScanFeedback("تم التحقق من كلمة السر. يمكنك الآن إدخال رقم المدرسة الجديد وحفظه.",false)})}
+      if(saveSchoolBtn&&sessionSchoolInput){saveSchoolBtn.addEventListener("click",async()=>{const existing=getActiveSchoolNum();if(existing&&!schoolUnlockGranted){setSchoolNumFrozenUI(true);showScanFeedback("رقم المدرسة مجمد بالفعل ولا يمكن تغييره إلا بكلمة السر.",true);return}const cleaned=String(sessionSchoolInput.value||"").replace(/[^0-9]/g,"");if(!cleaned){showScanFeedback("يرجى إدخال رقم المدرسة أولاً.",true);return}schoolUnlockGranted=false;sessionSchoolInput.value=cleaned;localStorage.setItem(_c.fs,cleaned);try{const prof=JSON.parse(localStorage.getItem(_c.pr)||"{}");window.wadiaaSyncProfile({...prof,schoolNum:cleaned})}catch(_){}if(typeof window.wadiaaPersistSchoolNumOnce==="function")await window.wadiaaPersistSchoolNumOnce(cleaned,true);showScanFeedback(`تم حفظ وتجميد رقم المدرسة (${cleaned}) ومزامنته في Firebase بنجاح.`,false)})}
 
-      function renderMini(raw){if(typeof QRCode!=="function")return;const ctx=el.mini.getContext("2d");ctx.clearRect(0,0,el.mini.width,el.mini.height);const h=document.createElement("div");new QRCode(h,{text:raw,width:el.mini.width,height:el.mini.height,colorDark:"#0c3559",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});const c=h.querySelector("canvas");if(c)ctx.drawImage(c,0,0,el.mini.width,el.mini.height)}
-      function openFile(url,raw,ref){
-        stopCam();renderMini(raw);el.scr.style.display="none";el.fp.classList.add("active");el.st.classList.add("visible");
-        if(el.sub){const p=getPin(),s=getSch(),a=[];if(ref)a.push(ref);if(p)a.push(`PIN: ${p}`);if(s)a.push(`#${s}`);el.sub.textContent=a.join(" | ")}
-        el.ff.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
-        el.ff.onload=()=>el.st.classList.remove("visible");el.ff.src=url;
-      }
-      function onScan(raw){
-        if(window.__wadiaaRoleBlocked){showFb("هذا الحساب مخصّص للإدارة ولا يُسمح له بالمسح في تطبيق المعلم.",true);return false}
-        const d=decPayload(raw);if(!d)return false;
-        const u=safeUrl(typeof d==="string"?d:d.url);if(!u)return false;
-        openFile(u,raw,typeof d==="string"?"":(d.ref||""));return true;
-      }
+      function switchAuthTab(mode){const isSignup=mode==="signup";loginTab.classList.toggle("active",!isSignup);signupTab.classList.toggle("active",isSignup);loginForm.classList.toggle("hidden-view",isSignup);signupForm.classList.toggle("hidden-view",!isSignup)}
+      loginTab.addEventListener("click",()=>switchAuthTab("login"));signupTab.addEventListener("click",()=>switchAuthTab("signup"));
+      document.addEventListener("click",e=>{const btn=e.target.closest?e.target.closest(".toggle-pass-btn"):null;if(!btn)return;const inputEl=q(btn.getAttribute("data-target"));if(inputEl){const hidden=inputEl.type==="password";inputEl.type=hidden?"text":"password";btn.textContent=hidden?"إخفاء":"إظهار"}});
 
-      async function startCam(){
-        if(starting||scanning)return;starting=true;setPrompt("جاري تشغيل الكاميرا...");
-        try{
-          const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"}},audio:false}).catch(()=>navigator.mediaDevices.getUserMedia({video:true,audio:false}));
-          stream=s;el.vid.srcObject=s;await el.vid.play();el.vid.classList.add("visible");el.vp.classList.add("live");el.prm.classList.add("hidden");scanning=true;
-          const step=()=>{
-            if(!scanning)return;
-            if(el.vid.readyState===el.vid.HAVE_ENOUGH_DATA&&el.vid.videoWidth>0){
-              const sc=Math.min(1,640/Math.max(el.vid.videoWidth,el.vid.videoHeight));
-              cv.width=Math.max(1,Math.floor(el.vid.videoWidth*sc));cv.height=Math.max(1,Math.floor(el.vid.videoHeight*sc));
-              cx.drawImage(el.vid,0,0,cv.width,cv.height);
-              const img=cx.getImageData(0,0,cv.width,cv.height);
-              const code=jsQR(img.data,cv.width,cv.height,{inversionAttempts:"dontInvert"});
-              if(code&&code.data&&onScan(code.data))return;
-            }
-            timer=setTimeout(step,250);
-          };
-          timer=setTimeout(step,250);
-        }catch(_){stopCam();setPrompt(_u.cl)}finally{starting=false}
-      }
+      const scannerScreen=q("scanner-screen"),filePage=q("file-page"),fileFrame=q("file-frame"),backToScanBtn=q("back-to-scan-btn"),qrMiniCanvas=q("qr-mini-canvas"),btnTabCamera=q("btn-tab-camera"),btnTabGallery=q("btn-tab-gallery"),panelCamera=q("panel-camera"),panelGallery=q("panel-gallery"),cameraViewport=q("camera-viewport"),videoPreview=q("video-preview"),cameraPrompt=q("camera-prompt"),cameraPromptText=q("camera-prompt-text"),galleryFileInput=q("gallery-file-input"),fileStatusMsg=q("file-status-msg"),offscreenCanvas=document.createElement("canvas"),offscreenCtx=offscreenCanvas.getContext("2d",{willReadFrequently:true});
+      let activeStream=null,isScanning=false,isStarting=false,scanTimerId=null;
 
-      function scanImg(file){
-        showFb("جاري قراءة الرمز وفك التشفير...",false);
-        const fr=new FileReader();
-        fr.onload=()=>{const im=new Image();im.onload=()=>{const nw=im.naturalWidth||im.width,nh=im.naturalHeight||im.height,sc=Math.min(1,1024/Math.max(nw,nh));cv.width=Math.max(1,Math.floor(nw*sc));cv.height=Math.max(1,Math.floor(nh*sc));cx.drawImage(im,0,0,cv.width,cv.height);const img=cx.getImageData(0,0,cv.width,cv.height);const code=jsQR(img.data,cv.width,cv.height,{inversionAttempts:"attemptBoth"});if(code&&code.data){if(!onScan(code.data))showFb("تعذر فك التشفير — تحقق من تطابق الرمز مع حسابك.",true)}else showFb("لم يتم العثور على رمز QR في الصورة.",true)};im.src=fr.result};
-        fr.readAsDataURL(file);
-      }
+      function setCameraPrompt(text){cameraPromptText.textContent=text;cameraPrompt.classList.remove("hidden")}
+      function stopCameraTracks(){isScanning=false;if(scanTimerId!==null){clearTimeout(scanTimerId);scanTimerId=null}if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}videoPreview.srcObject=null;videoPreview.classList.remove("visible");cameraViewport.classList.remove("live")}
+      function renderMiniQr(qrData){if(typeof QRCode!=="function")return;const ctx=qrMiniCanvas.getContext("2d");ctx.clearRect(0,0,qrMiniCanvas.width,qrMiniCanvas.height);const holder=document.createElement("div");new QRCode(holder,{text:qrData,width:qrMiniCanvas.width,height:qrMiniCanvas.height,colorDark:"#0c3559",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});const c=holder.querySelector("canvas");if(c)ctx.drawImage(c,0,0,qrMiniCanvas.width,qrMiniCanvas.height)}
+      function openFrozenFilePage(validUrl,rawQrValue,refNum){stopCameraTracks();renderMiniQr(rawQrValue);scannerScreen.style.display="none";filePage.classList.add("active");fileStatusMsg.classList.add("visible");if(fileTopbarSub){const pin=getActivePin(),sch=getActiveSchoolNum(),parts=[];if(refNum)parts.push(refNum);if(pin)parts.push(`PIN: ${pin}`);if(sch)parts.push(`#${sch}`);fileTopbarSub.textContent=parts.join(" | ")}fileFrame.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");fileFrame.onload=()=>fileStatusMsg.classList.remove("visible");fileFrame.src=validUrl}
+      function handleScannedData(rawQrValue){if(window.__wadiaaRoleBlocked){showScanFeedback("هذا الحساب مخصّص للإدارة ولا يُسمح له بالمسح في تطبيق المعلم.",true);return false}const decrypted=decryptPayload(rawQrValue);if(!decrypted)return false;const rawUrl=typeof decrypted==="string"?decrypted:decrypted.url;const refNum=typeof decrypted==="string"?"":(decrypted.ref||"");const validUrl=extractValidHttpUrl(rawUrl);if(!validUrl)return false;openFrozenFilePage(validUrl,rawQrValue,refNum);return true}
 
-      el.rM.addEventListener("click",()=>setRole("male"));el.rF.addEventListener("click",()=>setRole("female"));
-      el.openA.addEventListener("click",()=>window.wadiaaSetAuthModalOpen(true));
-      el.closeA.addEventListener("click",()=>window.wadiaaSetAuthModalOpen(false));
-      el.modal.addEventListener("click",e=>{if(e.target===el.modal)window.wadiaaSetAuthModalOpen(false)});
-      el.ulBtn?.addEventListener("click",()=>{el.ulPan.classList.toggle("open");if(el.ulPass){el.ulPass.value="";el.ulPass.focus()}});
-      el.ulOk?.addEventListener("click",()=>{
-        const ent=String(el.ulPass?.value||"");
-        if(ent!==_u.up){showFb("كلمة السر غير صحيحة لتغيير رقم المدرسة.",true);return}
-        ulOkFlag=true;el.ulPan.classList.remove("open");el.ulPass.value="";syncLockUI(true);
-        if(el.schIn){el.schIn.focus();el.schIn.select()}
-        showFb("تم التحقق من كلمة السر. يمكنك الآن إدخال رقم المدرسة الجديد وحفظه.",false);
-      });
-      el.schBtn?.addEventListener("click",async()=>{
-        const ex=getSch();if(ex&&!ulOkFlag){syncLockUI(true);showFb("رقم المدرسة مجمد بالفعل ولا يمكن تغييره إلا بكلمة السر.",true);return}
-        const cl=String(el.schIn?.value||"").replace(/[^0-9]/g,"");if(!cl){showFb("يرجى إدخال رقم المدرسة أولاً.",true);return}
-        ulOkFlag=false;el.schIn.value=cl;localStorage.setItem(_u.fs,cl);
-        try{const pr=JSON.parse(localStorage.getItem(_u.pr)||"{}");window.wadiaaSyncProfile({...pr,schoolNum:cl})}catch(_){}
-        if(typeof window.wadiaaPersistSchoolNumOnce==="function")await window.wadiaaPersistSchoolNumOnce(cl,true);
-        showFb(`تم حفظ وتجميد رقم المدرسة (${cl}) ومزامنته في Firebase بنجاح.`,false);
-      });
+      function checkIncomingExternalQr(){try{const params=new URLSearchParams(window.location.search);let incoming=params.get("qr")||params.get("data")||"";if(!incoming&&window.location.hash&&window.location.hash.includes("qr=")){const hashParams=new URLSearchParams(window.location.hash.slice(1));incoming=hashParams.get("qr")||""}if(incoming){const decodedQr=decodeURIComponent(incoming);if(isAccountReady()){handleScannedData(decodedQr);window.history.replaceState({},document.title,window.location.pathname)}else{window.__pendingExternalQr=decodedQr;promptAuthRequired()}}}catch(_){}}
 
-      const sw=m=>{const s=m==="signup";el.lTab.classList.toggle("active",!s);el.sTab.classList.toggle("active",s);el.lForm.classList.toggle("hidden-view",s);el.sForm.classList.toggle("hidden-view",!s)};
-      el.lTab.addEventListener("click",()=>sw("login"));el.sTab.addEventListener("click",()=>sw("signup"));
-      document.addEventListener("click",e=>{const b=e.target.closest?.(".toggle-pass-btn");if(!b)return;const inp=q(b.getAttribute("data-target"));if(inp){const h=inp.type==="password";inp.type=h?"text":"password";b.textContent=h?"إخفاء":"إظهار"}});
+      async function launchCamera(){if(isStarting||isScanning)return;isStarting=true;setCameraPrompt("جاري تشغيل الكاميرا...");try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"}},audio:false}).catch(()=>navigator.mediaDevices.getUserMedia({video:true,audio:false}));activeStream=stream;videoPreview.srcObject=stream;await videoPreview.play();videoPreview.classList.add("visible");cameraViewport.classList.add("live");cameraPrompt.classList.add("hidden");isScanning=true;const scanStep=()=>{if(!isScanning)return;if(videoPreview.readyState===videoPreview.HAVE_ENOUGH_DATA&&videoPreview.videoWidth>0){const maxDim=640,scale=Math.min(1,maxDim/Math.max(videoPreview.videoWidth,videoPreview.videoHeight));offscreenCanvas.width=Math.max(1,Math.floor(videoPreview.videoWidth*scale));offscreenCanvas.height=Math.max(1,Math.floor(videoPreview.videoHeight*scale));offscreenCtx.drawImage(videoPreview,0,0,offscreenCanvas.width,offscreenCanvas.height);const imgData=offscreenCtx.getImageData(0,0,offscreenCanvas.width,offscreenCanvas.height);const code=jsQR(imgData.data,offscreenCanvas.width,offscreenCanvas.height,{inversionAttempts:"dontInvert"});if(code&&code.data&&handleScannedData(code.data))return}scanTimerId=setTimeout(scanStep,250)};scanTimerId=setTimeout(scanStep,250)}catch(_){stopCameraTracks();setCameraPrompt(DEF_CAM)}finally{isStarting=false}}
 
-      el.tCam.addEventListener("click",()=>{el.tCam.classList.add("active");el.tGal.classList.remove("active");el.pCam.classList.add("active");el.pGal.classList.remove("active");setPrompt(_u.cl)});
-      el.tGal.addEventListener("click",()=>{stopCam();el.tGal.classList.add("active");el.tCam.classList.remove("active");el.pGal.classList.add("active");el.pCam.classList.remove("active");el.galIn.value="";if(!ready())needAuth()});
-      el.vp.addEventListener("click",()=>{if(!ready()){needAuth();return}startCam()});
-      el.drop?.addEventListener("click",e=>{if(!ready()){e.preventDefault();e.stopPropagation();needAuth()}});
-      el.galIn.addEventListener("change",e=>{if(!ready()){e.preventDefault();el.galIn.value="";needAuth();return}const f=e.target.files?.[0];if(f)scanImg(f)});
-      el.back.addEventListener("click",()=>{el.st.classList.remove("visible");el.fp.classList.remove("active");el.ff.src="about:blank";el.scr.style.display="flex";setPrompt(_u.cl)});
+      function scanGalleryFile(file){showScanFeedback("جاري قراءة الرمز وفك التشفير...",false);const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const maxDim=1024,natW=img.naturalWidth||img.width,natH=img.naturalHeight||img.height,scale=Math.min(1,maxDim/Math.max(natW,natH));offscreenCanvas.width=Math.max(1,Math.floor(natW*scale));offscreenCanvas.height=Math.max(1,Math.floor(natH*scale));offscreenCtx.drawImage(img,0,0,offscreenCanvas.width,offscreenCanvas.height);const imgData=offscreenCtx.getImageData(0,0,offscreenCanvas.width,offscreenCanvas.height);const code=jsQR(imgData.data,offscreenCanvas.width,offscreenCanvas.height,{inversionAttempts:"attemptBoth"});if(code&&code.data){if(!handleScannedData(code.data))showScanFeedback("تعذر فك التشفير — تحقق من تطابق الرمز مع حسابك.",true)}else showScanFeedback("لم يتم العثور على رمز QR في الصورة.",true)};img.src=reader.result};reader.readAsDataURL(file)}
 
-      try{
-        const ss=JSON.parse(localStorage.getItem(_u.sn)||"null"),sp=JSON.parse(localStorage.getItem(_u.pr)||"null");
-        if(sp&&isDir(sp.role)){[ _u.pr,_u.sn,_u.sp,_u.fp ].forEach(k=>localStorage.removeItem(k))}
-        else if(ss&&ss.email){
-          window.__wadiaaSignedIn=true;window.__wadiaaEmailVerified=Boolean(ss.emailVerified);
-          el.openA?.classList.add("signed-in");if(q("account-chip-label"))q("account-chip-label").textContent="متصل";el.drop?.classList.remove("locked");
-          q("auth-user-email").textContent=ss.email;q("auth-session-box").classList.remove("hidden-view");el.fWrap.classList.add("hidden-view");
-          if(sp?.role)syncRoleTitle(sp.role==="female"?"female":"male");
-          if(sp||getPin()||getSch())window.wadiaaSyncProfile({...(sp||{}),pin:getPin()||(sp&&sp.pin)||"",schoolNum:getSch()||(sp&&sp.schoolNum)||""});
-        }
-      }catch(_){}
+      btnTabCamera.addEventListener("click",()=>{btnTabCamera.classList.add("active");btnTabGallery.classList.remove("active");panelCamera.classList.add("active");panelGallery.classList.remove("active");setCameraPrompt(DEF_CAM)});
+      btnTabGallery.addEventListener("click",()=>{stopCameraTracks();btnTabGallery.classList.add("active");btnTabCamera.classList.remove("active");panelGallery.classList.add("active");panelCamera.classList.remove("active");galleryFileInput.value="";if(!isAccountReady())promptAuthRequired()});
+      cameraViewport.addEventListener("click",()=>{if(!isAccountReady()){promptAuthRequired();return}launchCamera()});
+      const galleryDropzone=document.querySelector(".gallery-dropzone");
+      function isAccountReady(){return Boolean(window.__wadiaaSignedIn)&&!Boolean(window.__wadiaaRoleBlocked)}
+      function promptAuthRequired(){stopCameraTracks();if(window.__wadiaaRoleBlocked)showScanFeedback("هذا الحساب مخصّص للإدارة ولا يمكنه استخدام ماسح المعلم.",true);else showScanFeedback("يرجى تسجيل الدخول أو إنشاء حساب أولاً لاستخدام الكاميرا أو المعرض.",true);window.wadiaaSetAuthModalOpen(true)}
+      if(galleryDropzone)galleryDropzone.addEventListener("click",e=>{if(!isAccountReady()){e.preventDefault();e.stopPropagation();promptAuthRequired()}});
+      galleryFileInput.addEventListener("change",e=>{if(!isAccountReady()){e.preventDefault();galleryFileInput.value="";promptAuthRequired();return}const f=e.target.files&&e.target.files[0];if(f)scanGalleryFile(f)});
+      backToScanBtn.addEventListener("click",()=>{fileStatusMsg.classList.remove("visible");filePage.classList.remove("active");fileFrame.src="about:blank";scannerScreen.style.display="flex";setCameraPrompt(DEF_CAM)});
 
-      window.wadiaaProcessPendingQr=()=>{if(window.__pendingExternalQr&&ready()){const p=window.__pendingExternalQr;window.__pendingExternalQr=null;onScan(p);try{window.history.replaceState({},document.title,window.location.pathname)}catch(_){}}};
-      try{
-        const ps=new URLSearchParams(location.search);let inc=ps.get("qr")||ps.get("data")||"";
-        if(!inc&&location.hash.includes("qr="))inc=new URLSearchParams(location.hash.slice(1)).get("qr")||"";
-        if(inc){const dec=decodeURIComponent(inc);if(ready()){onScan(dec);history.replaceState({},document.title,location.pathname)}else{window.__pendingExternalQr=dec;needAuth()}}
-      }catch(_){}
+      try{const savedSession=JSON.parse(localStorage.getItem(_c.sn)||"null"),savedProfile=JSON.parse(localStorage.getItem(_c.pr)||"null");if(savedProfile&&isDirectorAccountRole(savedProfile.role)){localStorage.removeItem(_c.pr);localStorage.removeItem(_c.sn);localStorage.removeItem(_c.sp);localStorage.removeItem(_c.fp)}else if(savedSession&&savedSession.email){window.__wadiaaSignedIn=true;window.__wadiaaEmailVerified=Boolean(savedSession.emailVerified);const chipBtn=q("open-auth-modal-btn"),chipLbl=q("account-chip-label"),dropEl=document.querySelector(".gallery-dropzone");if(chipBtn)chipBtn.classList.add("signed-in");if(chipLbl)chipLbl.textContent="متصل";if(dropEl)dropEl.classList.remove("locked");q("auth-user-email").textContent=savedSession.email;q("auth-session-box").classList.remove("hidden-view");q("auth-forms-wrapper").classList.add("hidden-view");if(savedProfile&&savedProfile.role)syncRoleLabels(savedProfile.role==="female"?"female":"male");if(savedProfile||getActivePin()||getActiveSchoolNum())window.wadiaaSyncProfile({...(savedProfile||{}),pin:getActivePin()||(savedProfile&&savedProfile.pin)||"",schoolNum:getActiveSchoolNum()||(savedProfile&&savedProfile.schoolNum)||""})}}catch(_){}
+      window.wadiaaProcessPendingQr=()=>{if(window.__pendingExternalQr&&isAccountReady()){const pending=window.__pendingExternalQr;window.__pendingExternalQr=null;handleScannedData(pending);try{window.history.replaceState({},document.title,window.location.pathname)}catch(_){}}};
+      checkIncomingExternalQr();
     })();
   </script>
 
@@ -354,91 +248,62 @@
     import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-    const cfg={apiKey:"AIzaSyAlVAJaYSSJq-ezXVV2Cel6s2KAAjmecf4",authDomain:"wadiaa-cloud.firebaseapp.com",projectId:"wadiaa-cloud",storageBucket:"wadiaa-cloud.firebasestorage.app",messagingSenderId:"824172552990",appId:"1:824172552990:web:4f410db4c5135b8aa89f0f",measurementId:"G-S61JVLKNH1"};
-    const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+    const firebaseConfig={apiKey:"AIzaSyAlVAJaYSSJq-ezXVV2Cel6s2KAAjmecf4",authDomain:"wadiaa-cloud.firebaseapp.com",projectId:"wadiaa-cloud",storageBucket:"wadiaa-cloud.firebasestorage.app",messagingSenderId:"824172552990",appId:"1:824172552990:web:4f410db4c5135b8aa89f0f",measurementId:"G-S61JVLKNH1"};
+    const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
     try{await setPersistence(auth,browserLocalPersistence)}catch(_){}
 
     const q=id=>document.getElementById(id);
-    const openBtn=q("open-auth-modal-btn"),box=q("auth-session-box"),emSp=q("auth-user-email"),pnSp=q("auth-user-pin"),sf=q("auth-signup-form"),lf=q("auth-login-form"),fg=q("btn-forgot-password"),lo=q("btn-auth-logout"),msg=q("auth-msg"),vBox=q("verify-alert-box"),rBtn=q("btn-resend-verify"),cBtn=q("btn-check-verify"),lbl=q("account-chip-label"),drop=document.querySelector(".gallery-dropzone");
-    let uCur=null,manOut=false,cd=null;
+    const openAuthBtn=q("open-auth-modal-btn"),sessionBox=q("auth-session-box"),userEmailSpan=q("auth-user-email"),userPinSpan=q("auth-user-pin"),signupForm=q("auth-signup-form"),loginForm=q("auth-login-form"),forgotBtn=q("btn-forgot-password"),logoutBtn=q("btn-auth-logout"),authMsg=q("auth-msg"),verifyAlertBox=q("verify-alert-box"),btnResendVerify=q("btn-resend-verify"),btnCheckVerify=q("btn-check-verify");
+    let currentAuthUser=null,manualLogoutInProgress=false;
 
-    const showM=(t,e)=>{msg.textContent=t;msg.className=e?"error":"success"};
-    const cPin=v=>String(v||"").trim().replace(/[^a-zA-Z0-9_-]/g,"");
-    const cSch=v=>String(v||"").replace(/[^0-9]/g,"");
-    const cTxt=v=>String(v||"").trim().replace(/\s+/g," ");
-    const cRole=v=>v==="female"?"female":"male";
-    const isDir=v=>{const x=String(v||"").trim().toLowerCase();return x==="director"||x==="principal"||x==="admin"};
-    const genPin=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+(a[0]%900000))};
-    const clrLoc=()=>["wadiaa_frozen_pin_v2","wadiaa_fixed_pin_v1","wadiaa_fixed_school_num_v1","wadiaa_profile_v1","wadiaa_saved_session_v1"].forEach(k=>localStorage.removeItem(k));
-    const saveSes=u=>{if(!u)return;try{localStorage.setItem("wadiaa_saved_session_v1",JSON.stringify({uid:u.uid,email:(u.email||"").trim().toLowerCase(),emailVerified:Boolean(u.emailVerified),updatedAt:Date.now()}))}catch(_){}};
-    const setUI=(s,t)=>{window.__wadiaaSignedIn=Boolean(s);if(lbl)lbl.textContent=t;openBtn.classList.toggle("signed-in",Boolean(s));drop?.classList.toggle("locked",!s)};
+    function showAuthMsg(text,isError){authMsg.textContent=text;authMsg.className=isError?"error":"success"}
+    function cleanPin(val){return String(val||"").trim().replace(/[^a-zA-Z0-9_-]/g,"")}
+    function cleanSchoolNum(val){return String(val||"").replace(/[^0-9]/g,"")}
+    function cleanText(val){return String(val||"").trim().replace(/\s+/g," ")}
+    function cleanTeacherRole(val){return val==="female"?"female":"male"}
+    function isDirectorRole(val){const r=String(val||"").trim().toLowerCase();return r==="director"||r==="principal"||r==="admin"}
+    function generateSixDigitPin(){const arr=new Uint32Array(1);window.crypto.getRandomValues(arr);return String(100000+(arr[0]%900000))}
+
+    function saveLocalSession(user){if(!user)return;try{localStorage.setItem("wadiaa_saved_session_v1",JSON.stringify({uid:user.uid,email:(user.email||"").trim().toLowerCase(),emailVerified:Boolean(user.emailVerified),updatedAt:Date.now()}))}catch(_){}}
+    function clearTeacherLocalSession(){["wadiaa_frozen_pin_v2","wadiaa_fixed_pin_v1","wadiaa_fixed_school_num_v1","wadiaa_profile_v1","wadiaa_saved_session_v1"].forEach(k=>localStorage.removeItem(k))}
 
     window.wadiaaVerifySchoolExists=async()=>true;
-    window.wadiaaPersistSchoolNumOnce=async(sn,ov)=>{if(!uCur||!sn)return;const ek=(uCur.email||"").trim().toLowerCase(),cl=cSch(sn);try{const snap=await getDoc(doc(db,"users",uCur.uid));if(!ov&&snap.exists()&&cSch((snap.data()||{}).schoolNum))return;const p={schoolNum:cl,schoolNumLocked:true,appRole:"teacher",updatedAt:Date.now()};await setDoc(doc(db,"users",uCur.uid),p,{merge:true});if(ek)await setDoc(doc(db,"users",ek),p,{merge:true});try{const k="wadiaa_user_profile_"+uCur.uid,c=JSON.parse(localStorage.getItem(k)||"{}");localStorage.setItem(k,JSON.stringify({...c,schoolNum:cl}))}catch(_){}}catch(_){}};
+    window.wadiaaPersistSchoolNumOnce=async(schoolNum,forceOverwrite)=>{if(!currentAuthUser||!schoolNum)return;const emailKey=(currentAuthUser.email||"").trim().toLowerCase(),cleaned=cleanSchoolNum(schoolNum);try{const snap=await getDoc(doc(db,"users",currentAuthUser.uid));if(!forceOverwrite&&snap.exists()&&cleanSchoolNum((snap.data()||{}).schoolNum))return;const payload={schoolNum:cleaned,schoolNumLocked:true,appRole:"teacher",updatedAt:Date.now()};await setDoc(doc(db,"users",currentAuthUser.uid),payload,{merge:true});if(emailKey)await setDoc(doc(db,"users",emailKey),payload,{merge:true});try{const k="wadiaa_user_profile_"+currentAuthUser.uid,c=JSON.parse(localStorage.getItem(k)||"{}");localStorage.setItem(k,JSON.stringify({...c,schoolNum:cleaned}))}catch(_){}}catch(_){}};
 
-    async function blockDir(u,r){window.__wadiaaRoleBlocked=true;window.__wadiaaSignedIn=false;clrLoc();window.wadiaaSyncProfile(null);manOut=true;try{await signOut(auth)}catch(_){}manOut=false;box.classList.add("hidden-view");vBox.style.display="none";window.wadiaaSetAuthFormsVisible(true);setUI(false,"الحساب");window.wadiaaSetAuthModalOpen(true);showM(r||"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.",true);if(q("scan-feedback")){q("scan-feedback").textContent="تم حظر دخول حساب المدير في تطبيق المعلم.";q("scan-feedback").className="scan-feedback error"}}
-    async function otherApp(ek){if(!ek)return false;try{const s=await getDoc(doc(db,"users",ek));if(!s.exists())return false;const d=s.data()||{},ar=String(d.appRole||"").trim().toLowerCase(),rl=String(d.role||"").trim().toLowerCase();return ar==="director"||rl==="director"||rl==="principal"||rl==="admin"}catch(_){return false}}
+    async function persistProfileToCloud(user,emailKey,profile){const payload={uid:user.uid,email:emailKey,pin:profile.pin,schoolNum:profile.schoolNum||"",schoolNumLocked:Boolean(profile.schoolNum),firstName:profile.firstName||"",lastName:profile.lastName||"",section:profile.section||"",role:cleanTeacherRole(profile.role),appRole:"teacher",updatedAt:Date.now()};await setDoc(doc(db,"users",user.uid),payload,{merge:true});if(emailKey)await setDoc(doc(db,"users",emailKey),payload,{merge:true})}
+    async function rejectDirectorAccount(user,reasonMsg){window.__wadiaaRoleBlocked=true;window.__wadiaaSignedIn=false;clearTeacherLocalSession();window.wadiaaSyncProfile(null);manualLogoutInProgress=true;try{await signOut(auth)}catch(_){}manualLogoutInProgress=false;sessionBox.classList.add("hidden-view");verifyAlertBox.style.display="none";window.wadiaaSetAuthFormsVisible(true);setAccountStatusUI(false,"الحساب");window.wadiaaSetAuthModalOpen(true);showAuthMsg(reasonMsg||"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.",true);if(q("scan-feedback")){q("scan-feedback").textContent="تم حظر دخول حساب المدير في تطبيق المعلم.";q("scan-feedback").className="scan-feedback error"}}
 
-    async function syncProf(u,mk,pref){
-      const ek=(u.email||"").trim().toLowerCase(),lk="wadiaa_user_profile_"+u.uid;
-      let pin="",cs="",fn=cTxt(pref?.firstName),ln=cTxt(pref?.lastName),sc=cTxt(pref?.section),rl="male";
-      if(await otherApp(ek)){await blockDir(u,"هذا البريد مسجّل في تطبيق المدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}
-      try{const s=await getDoc(doc(db,"users",u.uid));if(s.exists()){const d=s.data()||{};if(isDir(d.role)||String(d.appRole||"").trim().toLowerCase()==="director"){await blockDir(u,"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}pin=cPin(d.pin);cs=cSch(d.schoolNum);fn=fn||cTxt(d.firstName);ln=ln||cTxt(d.lastName);sc=sc||cTxt(d.section);rl=cRole(d.role)}}catch(_){}
-      if(pref&&isDir(pref.role)){await blockDir(u,"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}
-      let c={};try{c=JSON.parse(localStorage.getItem(lk)||"{}")}catch(_){}
-      if(isDir(c.role)){await blockDir(u,"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}
-      const sn=cs||cSch(pref?.schoolNum)||cSch(c.schoolNum)||cSch(localStorage.getItem("wadiaa_fixed_school_num_v1"));
-      fn=fn||cTxt(c.firstName);ln=ln||cTxt(c.lastName);sc=sc||cTxt(c.section);rl=cRole(pref?.role||c.role||rl);
-      if(!pin&&mk)pin=cPin(c.pin)||genPin();
-      const fp={pin,schoolNum:sn,firstName:fn,lastName:ln,section:sc,role:rl};
-      if(pin||sn){localStorage.setItem(lk,JSON.stringify(fp));const pl={uid:u.uid,email:ek,pin,schoolNum:sn||"",schoolNumLocked:Boolean(sn),firstName:fn,lastName:ln,section:sc,role:rl,appRole:"teacher",updatedAt:Date.now()};try{await setDoc(doc(db,"users",u.uid),pl,{merge:true});if(ek)await setDoc(doc(db,"users",ek),pl,{merge:true})}catch(_){}if(pnSp)pnSp.textContent=pin||"—";window.wadiaaSyncProfile(fp)}
+    async function isEmailRegisteredForOtherApp(emailKey,expectedAppRole){if(!emailKey)return false;try{const snap=await getDoc(doc(db,"users",emailKey));if(!snap.exists())return false;const d=snap.data()||{},cloudAppRole=String(d.appRole||"").trim().toLowerCase(),cloudRole=String(d.role||"").trim().toLowerCase();if(expectedAppRole==="teacher")return cloudAppRole==="director"||cloudRole==="director"||cloudRole==="principal"||cloudRole==="admin";return cloudAppRole==="teacher"||(!cloudAppRole&&(cloudRole==="male"||cloudRole==="female"||cloudRole==="teacher"))}catch(_){return false}}
+
+    async function loadOrCreateUserProfile(user,allowCreateIfMissing,preferredProfile){
+      const emailKey=(user.email||"").trim().toLowerCase(),uidLocalKey="wadiaa_user_profile_"+user.uid;
+      let foundPin="",cloudSchoolNum="",firstName=cleanText(preferredProfile&&preferredProfile.firstName),lastName=cleanText(preferredProfile&&preferredProfile.lastName),section=cleanText(preferredProfile&&preferredProfile.section),role="male";
+      if(await isEmailRegisteredForOtherApp(emailKey,"teacher")){await rejectDirectorAccount(user,"هذا البريد مسجّل في تطبيق المدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}
+      try{const snap=await getDoc(doc(db,"users",user.uid));if(snap.exists()){const d=snap.data()||{};if(isDirectorRole(d.role)||String(d.appRole||"").trim().toLowerCase()==="director"){await rejectDirectorAccount(user,"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}foundPin=cleanPin(d.pin);cloudSchoolNum=cleanSchoolNum(d.schoolNum);firstName=firstName||cleanText(d.firstName);lastName=lastName||cleanText(d.lastName);section=section||cleanText(d.section);role=cleanTeacherRole(d.role)}}catch(_){}
+      if(preferredProfile&&isDirectorRole(preferredProfile.role)){await rejectDirectorAccount(user,"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}
+      let cached={};try{cached=JSON.parse(localStorage.getItem(uidLocalKey)||"{}")}catch(_){}
+      if(isDirectorRole(cached.role)){await rejectDirectorAccount(user,"هذا الحساب مسجّل كمدير ولا يُسمح له بالدخول إلى تطبيق المعلم.");return}
+      const schoolNum=cloudSchoolNum||cleanSchoolNum(preferredProfile&&preferredProfile.schoolNum)||cleanSchoolNum(cached.schoolNum)||cleanSchoolNum(localStorage.getItem("wadiaa_fixed_school_num_v1"));
+      firstName=firstName||cleanText(cached.firstName);lastName=lastName||cleanText(cached.lastName);section=section||cleanText(cached.section);role=cleanTeacherRole((preferredProfile&&preferredProfile.role)||cached.role||role||"male");
+      if(!foundPin&&allowCreateIfMissing)foundPin=cleanPin(cached.pin)||generateSixDigitPin();
+      const finalProfile={pin:foundPin,schoolNum,firstName,lastName,section,role};
+      if(foundPin||schoolNum){localStorage.setItem(uidLocalKey,JSON.stringify(finalProfile));try{await persistProfileToCloud(user,emailKey,finalProfile)}catch(_){}if(userPinSpan)userPinSpan.textContent=foundPin||"—";window.wadiaaSyncProfile(finalProfile)}
     }
 
-    sf.addEventListener("submit",async e=>{
-      e.preventDefault();window.__wadiaaRoleBlocked=false;
-      const role=cRole(q("signup-role").value),firstName=cTxt(q("signup-first-name").value),lastName=cTxt(q("signup-last-name").value),section=cTxt(q("signup-section").value),schoolNum=cSch(q("signup-school-num").value),email=q("signup-email").value.trim().toLowerCase(),pw=q("signup-password").value,pw2=q("signup-password-confirm").value;
-      if(!schoolNum)return showM("يرجى إدخال رقم المدرسة (سيتم تجميده بعد الإنشاء).",true);
-      if(pw!==pw2)return showM("كلمتا المرور غير متطابقتين.",true);
-      try{
-        if(await otherApp(email))return showM("هذا البريد مسجّل في تطبيق المدير ولا يمكن إنشاء حساب معلم به.",true);
-        const cr=await createUserWithEmailAndPassword(auth,email,pw);saveSes(cr.user);setUI(true,"متصل");
-        try{await sendEmailVerification(cr.user)}catch(_){}
-        await syncProf(cr.user,true,{firstName,lastName,section,schoolNum,role});
-        if(window.__wadiaaRoleBlocked)return;
-        vBox.style.display="block";showM("تم إنشاء الحساب وحفظه وتجميد رقم المدرسة! تم إرسال رابط التأكيد إلى بريدك الإلكتروني.",false);
-        window.wadiaaProcessPendingQr?.();
-      }catch(err){showM("تعذر إنشاء الحساب: "+(err.code||err.message),true)}
-    });
+    signupForm.addEventListener("submit",async e=>{e.preventDefault();window.__wadiaaRoleBlocked=false;const role=cleanTeacherRole(q("signup-role").value),firstName=cleanText(q("signup-first-name").value),lastName=cleanText(q("signup-last-name").value),section=cleanText(q("signup-section").value),schoolNum=cleanSchoolNum(q("signup-school-num").value),email=q("signup-email").value.trim().toLowerCase(),password=q("signup-password").value,passwordConfirm=q("signup-password-confirm").value;if(!schoolNum)return showAuthMsg("يرجى إدخال رقم المدرسة (سيتم تجميده بعد الإنشاء).",true);if(password!==passwordConfirm)return showAuthMsg("كلمتا المرور غير متطابقتين.",true);try{if(await isEmailRegisteredForOtherApp(email,"teacher"))return showAuthMsg("هذا البريد مسجّل في تطبيق المدير ولا يمكن إنشاء حساب معلم به.",true);const cred=await createUserWithEmailAndPassword(auth,email,password);saveLocalSession(cred.user);setAccountStatusUI(true,"متصل");try{await sendEmailVerification(cred.user)}catch(_){}await loadOrCreateUserProfile(cred.user,true,{firstName,lastName,section,schoolNum,role});if(window.__wadiaaRoleBlocked)return;verifyAlertBox.style.display="block";showAuthMsg("تم إنشاء الحساب وحفظه وتجميد رقم المدرسة! تم إرسال رابط التأكيد إلى بريدك الإلكتروني.",false);if(typeof window.wadiaaProcessPendingQr==="function")window.wadiaaProcessPendingQr()}catch(err){showAuthMsg("تعذر إنشاء الحساب: "+(err.code||err.message),true)}});
+    loginForm.addEventListener("submit",async e=>{e.preventDefault();window.__wadiaaRoleBlocked=false;const email=q("login-email").value.trim().toLowerCase();try{if(await isEmailRegisteredForOtherApp(email,"teacher"))return showAuthMsg("هذا البريد مسجّل في تطبيق المدير ولا يُسمح له بالدخول من تطبيق المعلم.",true);const cred=await signInWithEmailAndPassword(auth,email,q("login-password").value);saveLocalSession(cred.user);setAccountStatusUI(true,"متصل");await loadOrCreateUserProfile(cred.user,true,null);if(window.__wadiaaRoleBlocked)return;if(!cred.user.emailVerified){verifyAlertBox.style.display="block";showAuthMsg("تم تسجيل الدخول. يُفضّل تأكيد بريدك الإلكتروني أيضاً.",false);return}window.wadiaaSetAuthModalOpen(false);if(typeof window.wadiaaProcessPendingQr==="function")window.wadiaaProcessPendingQr()}catch(_){showAuthMsg("بيانات الدخول غير صحيحة.",true)}});
+    forgotBtn.addEventListener("click",async()=>{const email=q("login-email").value.trim().toLowerCase();if(!email)return showAuthMsg("أدخل بريدك الإلكتروني أولاً.",true);if(await isEmailRegisteredForOtherApp(email,"teacher"))return showAuthMsg("هذا البريد مسجّل في تطبيق المدير ولا يمكن إرسال رابط استعادة كلمة المرور له من تطبيق المعلم.",true);await sendPasswordResetEmail(auth,email);showAuthMsg("تم إرسال رابط الاستعادة.",false)});
+    logoutBtn.addEventListener("click",async()=>{manualLogoutInProgress=true;clearTeacherLocalSession();window.wadiaaSyncProfile(null);try{await signOut(auth)}catch(_){}manualLogoutInProgress=false;setAccountStatusUI(false,"الحساب");sessionBox.classList.add("hidden-view");window.wadiaaSetAuthFormsVisible(true);showAuthMsg("تم تسجيل الخروج.",false)});
 
-    lf.addEventListener("submit",async e=>{
-      e.preventDefault();window.__wadiaaRoleBlocked=false;
-      const email=q("login-email").value.trim().toLowerCase();
-      try{
-        if(await otherApp(email))return showM("هذا البريد مسجّل في تطبيق المدير ولا يُسمح له بالدخول من تطبيق المعلم.",true);
-        const cr=await signInWithEmailAndPassword(auth,email,q("login-password").value);saveSes(cr.user);setUI(true,"متصل");
-        await syncProf(cr.user,true,null);if(window.__wadiaaRoleBlocked)return;
-        if(!cr.user.emailVerified){vBox.style.display="block";showM("تم تسجيل الدخول. يُفضّل تأكيد بريدك الإلكتروني أيضاً.",false);return}
-        window.wadiaaSetAuthModalOpen(false);window.wadiaaProcessPendingQr?.();
-      }catch(_){showM("بيانات الدخول غير صحيحة.",true)}
-    });
+    let resendCooldown=null;
+    function lockResendBtn(sec=60){if(resendCooldown)clearInterval(resendCooldown);let left=sec;btnResendVerify.disabled=true;btnResendVerify.textContent=`إعادة الإرسال (${left}s)`;resendCooldown=setInterval(()=>{left--;if(left<=0){clearInterval(resendCooldown);resendCooldown=null;btnResendVerify.disabled=false;btnResendVerify.textContent="إعادة إرسال الرابط"}else btnResendVerify.textContent=`إعادة الإرسال (${left}s)`},1000)}
+    btnResendVerify.addEventListener("click",async()=>{if(!currentAuthUser||btnResendVerify.disabled)return;try{await sendEmailVerification(currentAuthUser);lockResendBtn(60);showAuthMsg("تمت إعادة إرسال رابط التأكيد إلى بريدك.",false)}catch(err){if(err&&err.code==="auth/too-many-requests")lockResendBtn(60);showAuthMsg("تعذر الإرسال: "+(err.code||err.message),true)}});
+    btnCheckVerify.addEventListener("click",async()=>{if(!currentAuthUser)return;await currentAuthUser.reload();saveLocalSession(currentAuthUser);if(currentAuthUser.emailVerified){verifyAlertBox.style.display="none";try{await setDoc(doc(db,"users",currentAuthUser.uid),{emailVerified:true,appRole:"teacher",updatedAt:Date.now()},{merge:true})}catch(_){}await loadOrCreateUserProfile(currentAuthUser,true,null);if(window.__wadiaaRoleBlocked)return;showAuthMsg("تم تأكيد البريد الإلكتروني وتفعيل PIN التشفير للمسح!",false);window.wadiaaSetAuthModalOpen(false);if(typeof window.wadiaaProcessPendingQr==="function")window.wadiaaProcessPendingQr()}else showAuthMsg("لم يتم تأكيد البريد بعد. يرجى الضغط على الرابط في رسالتك.",true)});
 
-    fg.addEventListener("click",async()=>{const e=q("login-email").value.trim().toLowerCase();if(!e)return showM("أدخل بريدك الإلكتروني أولاً.",true);if(await otherApp(e))return showM("هذا البريد مسجّل في تطبيق المدير ولا يمكن إرسال رابط استعادة كلمة المرور له من تطبيق المعلم.",true);await sendPasswordResetEmail(auth,e);showM("تم إرسال رابط الاستعادة.",false)});
-    lo.addEventListener("click",async()=>{manOut=true;clrLoc();window.wadiaaSyncProfile(null);try{await signOut(auth)}catch(_){}manOut=false;setUI(false,"الحساب");box.classList.add("hidden-view");window.wadiaaSetAuthFormsVisible(true);showM("تم تسجيل الخروج.",false)});
+    const accountChipLabel=q("account-chip-label"),galleryDropzoneEl=document.querySelector(".gallery-dropzone");
+    function setAccountStatusUI(isSignedIn,labelText){window.__wadiaaSignedIn=Boolean(isSignedIn);if(accountChipLabel)accountChipLabel.textContent=labelText;openAuthBtn.classList.toggle("signed-in",Boolean(isSignedIn));if(galleryDropzoneEl)galleryDropzoneEl.classList.toggle("locked",!isSignedIn)}
 
-    const lockR=(s=60)=>{if(cd)clearInterval(cd);let l=s;rBtn.disabled=true;rBtn.textContent=`إعادة الإرسال (${l}s)`;cd=setInterval(()=>{l--;if(l<=0){clearInterval(cd);cd=null;rBtn.disabled=false;rBtn.textContent="إعادة إرسال الرابط"}else rBtn.textContent=`إعادة الإرسال (${l}s)`},1000)};
-    rBtn.addEventListener("click",async()=>{if(!uCur||rBtn.disabled)return;try{await sendEmailVerification(uCur);lockR(60);showM("تمت إعادة إرسال رابط التأكيد إلى بريدك.",false)}catch(err){if(err?.code==="auth/too-many-requests")lockR(60);showM("تعذر الإرسال: "+(err.code||err.message),true)}});
-    cBtn.addEventListener("click",async()=>{if(!uCur)return;await uCur.reload();saveSes(uCur);if(uCur.emailVerified){vBox.style.display="none";try{await setDoc(doc(db,"users",uCur.uid),{emailVerified:true,appRole:"teacher",updatedAt:Date.now()},{merge:true})}catch(_){}await syncProf(uCur,true,null);if(window.__wadiaaRoleBlocked)return;showM("تم تأكيد البريد الإلكتروني وتفعيل PIN التشفير للمسح!",false);window.wadiaaSetAuthModalOpen(false);window.wadiaaProcessPendingQr?.()}else showM("لم يتم تأكيد البريد بعد. يرجى الضغط على الرابط في رسالتك.",true)});
-
-    onAuthStateChanged(auth,async u=>{
-      uCur=u||null;
-      if(u){
-        saveSes(u);emSp.textContent=u.email||u.uid;box.classList.remove("hidden-view");window.wadiaaSetAuthFormsVisible(false);setUI(true,"متصل");
-        try{await u.reload()}catch(_){}saveSes(u);await syncProf(u,true,null);if(window.__wadiaaRoleBlocked)return;
-        window.__wadiaaEmailVerified=Boolean(u.emailVerified);
-        if(!u.emailVerified)vBox.style.display="block";else{vBox.style.display="none";window.wadiaaSetAuthModalOpen(false);window.wadiaaProcessPendingQr?.()}
-      }else if(manOut){emSp.textContent="";if(pnSp)pnSp.textContent="";box.classList.add("hidden-view");vBox.style.display="none";window.wadiaaSetAuthFormsVisible(true);setUI(false,"الحساب");window.wadiaaSyncProfile(null)}
-      else{try{const s=JSON.parse(localStorage.getItem("wadiaa_saved_session_v1")||"null");if(!s?.email)setUI(false,"الحساب")}catch(_){setUI(false,"الحساب")}}
-    });
+    onAuthStateChanged(auth,async user=>{currentAuthUser=user||null;if(user){saveLocalSession(user);userEmailSpan.textContent=user.email||user.uid;sessionBox.classList.remove("hidden-view");window.wadiaaSetAuthFormsVisible(false);setAccountStatusUI(true,"متصل");try{await user.reload()}catch(_){}saveLocalSession(user);await loadOrCreateUserProfile(user,true,null);if(window.__wadiaaRoleBlocked)return;window.__wadiaaEmailVerified=Boolean(user.emailVerified);if(!user.emailVerified)verifyAlertBox.style.display="block";else{verifyAlertBox.style.display="none";window.wadiaaSetAuthModalOpen(false);if(typeof window.wadiaaProcessPendingQr==="function")window.wadiaaProcessPendingQr()}}else{if(manualLogoutInProgress){userEmailSpan.textContent="";if(userPinSpan)userPinSpan.textContent="";sessionBox.classList.add("hidden-view");verifyAlertBox.style.display="none";window.wadiaaSetAuthFormsVisible(true);setAccountStatusUI(false,"الحساب");window.wadiaaSyncProfile(null)}else{try{const savedSession=JSON.parse(localStorage.getItem("wadiaa_saved_session_v1")||"null");if(!savedSession||!savedSession.email)setAccountStatusUI(false,"الحساب")}catch(_){setAccountStatusUI(false,"الحساب")}}}});
   </script>
 </body>
 </html>
