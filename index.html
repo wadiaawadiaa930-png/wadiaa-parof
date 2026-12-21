@@ -135,7 +135,7 @@
       margin-bottom: 14px;
     }
 
-    .teacher-side-bar.visible { display: flex; }
+    .teacher-side-bar.visible { display: none; }
 
     .teacher-side-identity {
       min-width: 0;
@@ -333,7 +333,11 @@
 
     .auth-submit-btn { width: 100%; padding: 11px; border: none; border-radius: 10px; background: var(--navy); color: #ffffff; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
     .auth-link-btn { margin-top: 8px; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: #f8fafc; color: var(--navy); font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
-    .auth-session-box { padding: 12px; border-radius: 12px; background: #e8f5f2; border: 1px solid var(--teal); margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy); }
+    .auth-session-box { padding: 14px; border-radius: 14px; background: #e8f5f2; border: 1.5px solid var(--teal); margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy); }
+    .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .profile-item { background: #ffffff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+    .profile-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .profile-value { font-size: 13.5px; font-weight: 800; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
     #auth-msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
@@ -430,7 +434,24 @@
       </div>
 
       <div id="auth-session-box" class="auth-session-box hidden-view">
-        <div><strong id="auth-user-display"></strong></div>
+        <div class="profile-grid">
+          <div class="profile-item">
+            <span class="profile-label">الاسم</span>
+            <strong id="profile-first-name" class="profile-value">—</strong>
+          </div>
+          <div class="profile-item">
+            <span class="profile-label">اللقب</span>
+            <strong id="profile-last-name" class="profile-value">—</strong>
+          </div>
+          <div class="profile-item">
+            <span class="profile-label">القسم</span>
+            <strong id="profile-section" class="profile-value">—</strong>
+          </div>
+          <div class="profile-item">
+            <span class="profile-label">الصفة</span>
+            <strong id="profile-role" class="profile-value">—</strong>
+          </div>
+        </div>
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
 
         <!-- صندوق التنبيه الخاص بالبريد غير المفعل (يظهر عند عدم التحقق) -->
@@ -445,7 +466,6 @@
         <div style="margin-top:6px;">
           <span>PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></span>
         </div>
-        <button id="btn-open-generator" class="auth-link-btn" type="button">فتح المولد بنفس PIN</button>
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
       </div>
 
@@ -613,19 +633,21 @@
       }
 
       if (authUserDisplay) authUserDisplay.textContent = formatted || "";
+      const elFirst = document.getElementById("profile-first-name");
+      const elLast = document.getElementById("profile-last-name");
+      const elSec = document.getElementById("profile-section");
+      const elRole = document.getElementById("profile-role");
+      if (elFirst) elFirst.textContent = firstName || "—";
+      if (elLast) elLast.textContent = lastName || "—";
+      if (elSec) elSec.textContent = section || "غير محدد";
+      if (elRole) elRole.textContent = (profile && (firstName || lastName || cleanPin)) ? (role === "female" ? "معلمة" : "معلم") : "—";
       if (teacherSideBar && teacherSideIdentity && teacherSidePin) {
-        if (formatted || cleanPin) {
-          teacherSideIdentity.textContent = formatted || "حساب متصل";
-          teacherSidePin.textContent = cleanPin ? `PIN: ${cleanPin}` : "";
-          teacherSideBar.classList.add("visible");
-        } else {
-          teacherSideIdentity.textContent = "";
-          teacherSidePin.textContent = "";
-          teacherSideBar.classList.remove("visible");
-        }
+        teacherSideIdentity.textContent = "";
+        teacherSidePin.textContent = "";
+        teacherSideBar.classList.remove("visible");
       }
       if (fileTopbarSub) {
-        fileTopbarSub.textContent = formatted ? (cleanPin ? `${formatted} — PIN: ${cleanPin}` : formatted) : (cleanPin ? `PIN: ${cleanPin}` : "");
+        fileTopbarSub.textContent = cleanPin ? `PIN: ${cleanPin}` : "";
       }
     };
 
@@ -691,7 +713,6 @@
     const loginForm = document.getElementById("auth-login-form");
     const signupForm = document.getElementById("auth-signup-form");
     const formsWrapper = document.getElementById("auth-forms-wrapper");
-    const openGenBtn = document.getElementById("btn-open-generator");
     const roleMaleBtn = document.getElementById("btn-role-male");
     const roleFemaleBtn = document.getElementById("btn-role-female");
     const roleInput = document.getElementById("signup-role");
@@ -711,7 +732,6 @@
     openBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(true));
     closeBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
     modal.addEventListener("click", (e) => { if (e.target === modal) window.wadiaaSetAuthModalOpen(false); });
-    if (openGenBtn) openGenBtn.addEventListener("click", () => window.wadiaaOpenGeneratorWithPin());
 
     function switchAuthTab(mode) {
       const isSignup = mode === "signup";
