@@ -104,6 +104,9 @@
     }
 
     .account-chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       padding: 8px 11px;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -115,19 +118,40 @@
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
+      max-width: 155px;
     }
 
     .account-chip-btn.signed-in {
       background: #e8f5f2;
       border-color: var(--teal);
-      color: var(--teal);
+      color: var(--navy);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background-color: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+      flex-shrink: 0;
+    }
+
+    .account-chip-btn.signed-in .status-dot {
+      background-color: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+    }
+
+    #account-chip-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .teacher-side-bar {
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       padding: 10px 12px;
       border-radius: 14px;
       background: #e8f5f2;
@@ -139,12 +163,31 @@
 
     .teacher-side-identity {
       min-width: 0;
+      flex: 1;
       font-size: 13px;
       font-weight: 800;
       color: var(--navy);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .teacher-badges-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .teacher-side-pill {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--teal);
+      background: #ffffff;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(11, 138, 116, 0.35);
+      flex-shrink: 0;
     }
 
     .teacher-side-pin {
@@ -310,13 +353,35 @@
     .password-input-wrap input { padding-left: 64px; }
     .toggle-pass-btn { position: absolute; left: 8px; border: 1px solid var(--border); background: #f4f7fa; color: var(--navy); border-radius: 7px; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
     .name-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
     .role-toggle-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .role-btn { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border); background: #f8fafc; color: var(--navy); font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    .role-btn { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border); background: #f8fafc; color: var(--navy); font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; transition: all 0.16s ease; }
     .role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
+
     .auth-submit-btn { width: 100%; padding: 11px; border: none; border-radius: 10px; background: var(--navy); color: #ffffff; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
     .auth-link-btn { margin-top: 8px; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: #f8fafc; color: var(--navy); font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
     .auth-session-box { padding: 12px; border-radius: 12px; background: #e8f5f2; border: 1px solid var(--teal); margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--navy); }
-    .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .auth-session-meta-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .auth-meta-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #ffffff;
+      border: 1px solid rgba(11, 138, 116, 0.35);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    .auth-meta-box strong { color: var(--teal); }
+    .auth-logout-btn { margin-top: 10px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
     #auth-msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
@@ -330,7 +395,6 @@
     .file-topbar-title { margin: 0; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .file-topbar-sub { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .file-topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .frozen-pill { padding: 5px 10px; border-radius: 999px; background: rgba(11, 138, 116, 0.22); border: 1px solid rgba(255, 255, 255, 0.35); color: #ffffff; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
     .top-btn { padding: 8px 13px; border-radius: var(--radius-sm); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; border: none; background-color: #ffffff; color: var(--navy); }
     .file-stage { position: relative; flex: 1; width: 100%; min-height: 0; background-color: #ffffff; overflow: auto; }
     #file-frame { width: 100%; height: 100%; border: 0; display: block; background-color: #ffffff; }
@@ -366,12 +430,18 @@
           <h1 class="brand-title">WADIAA | وديعة</h1>
           <p class="brand-subtitle">ماسح</p>
         </div>
-        <button id="open-auth-modal-btn" class="account-chip-btn" type="button">الحساب</button>
+        <button id="open-auth-modal-btn" class="account-chip-btn" type="button">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="account-chip-label">الحساب</span>
+        </button>
       </header>
 
       <div id="teacher-side-bar" class="teacher-side-bar">
         <div id="teacher-side-identity" class="teacher-side-identity"></div>
-        <span id="teacher-side-pin" class="teacher-side-pin"></span>
+        <div class="teacher-badges-row">
+          <span id="teacher-side-role" class="teacher-side-pill" style="display:none;"></span>
+          <span id="teacher-side-pin" class="teacher-side-pin"></span>
+        </div>
       </div>
 
       <nav class="tab-bar" aria-label="أوضاع المسح">
@@ -413,23 +483,32 @@
       </div>
 
       <div id="auth-session-box" class="auth-session-box hidden-view">
-        <div><strong id="auth-user-display"></strong></div>
-        <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
-        <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span>PIN الحساب: <strong id="auth-user-pin" dir="ltr"></strong></span>
-          <button id="btn-edit-pin-toggle" type="button" class="auth-close-btn">تعديل PIN</button>
-        </div>
-        <div id="pin-edit-panel" class="hidden-view" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(11,138,116,0.4);">
-          <div class="auth-field" style="margin-bottom:8px;">
-            <label for="edit-pin-passcode">كلمة السر</label>
-            <input id="edit-pin-passcode" type="password" dir="ltr" placeholder="أدخل كلمة السر..." />
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <strong id="auth-user-display"></strong>
+          <div class="auth-meta-box" style="margin:0;">
+            <span>PIN:</span>
+            <strong id="auth-user-pin" dir="ltr"></strong>
           </div>
-          <div class="auth-field" style="margin-bottom:8px;">
-            <label for="edit-pin-new-value">الـ PIN الجديد</label>
-            <input id="edit-pin-new-value" type="text" inputmode="numeric" dir="ltr" maxlength="16" placeholder="مثال: 123456" />
-          </div>
-          <button id="btn-save-new-pin" type="button" class="auth-submit-btn">حفظ PIN الجديد</button>
         </div>
+        <div style="margin-top:6px;">الحساب: <span id="auth-user-email"></span></div>
+
+        <!-- إطار الصفة (معلم / معلمة) في صف مستقل أسفل الحساب -->
+        <div id="auth-role-wrap" style="margin-top:8px; display:flex;">
+          <div class="auth-meta-box" id="auth-role-box" style="display:none; width:100%; justify-content:space-between;">
+            <span>الصفة:</span>
+            <strong id="auth-user-role"></strong>
+          </div>
+        </div>
+
+        <!-- صندوق التنبيه الخاص بالبريد غير المفعل -->
+        <div id="verify-alert-box" style="display:none; margin-top:8px; padding:8px; background:#fff3cd; border:1px solid #ffeeba; border-radius:8px; color:#856404; font-size:12px;">
+          <strong>تنبيه:</strong> يرجى التوجه إلى بريدك الإلكتروني والضغط على رابط التفعيل لتفعيل حسابك.<br />
+          <div style="margin-top:6px; display:flex; gap:6px;">
+            <button id="btn-resend-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">إعادة إرسال الرابط</button>
+            <button id="btn-check-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">تم التأكيد؟ تحقّق</button>
+          </div>
+        </div>
+
         <button id="btn-open-generator" class="auth-link-btn" type="button">فتح المولد بنفس PIN</button>
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
       </div>
@@ -465,6 +544,7 @@
             </div>
             <input id="signup-role" type="hidden" value="male" />
           </div>
+
           <div class="auth-field">
             <div class="name-row">
               <div>
@@ -533,8 +613,6 @@
   </section>
 
   <script>
-    // السماح بروابط PDF مع إبقاء حاجز سهم Google Drive مجمّداً
-
     // منع فتح نوافذ جديدة تلقائياً من زر السهم مع السماح بروابط PDF
     (function guardDriveArrow() {
       const guard = document.querySelector(".drive-corner-guard");
@@ -546,7 +624,6 @@
         }, { passive: false });
       });
     })();
-
 
     // بروتوكول وديعة الموحد بين الماسح والمولد
     const WADIAA_PROTOCOL = Object.freeze({
@@ -563,25 +640,26 @@
     const PIN_PREFIX = WADIAA_PROTOCOL.PIN_PREFIX;
     const PIN_STORAGE_KEY = WADIAA_PROTOCOL.SHARED_PIN_KEY;
     const PROFILE_STORAGE_KEY = WADIAA_PROTOCOL.PROFILE_KEY;
-    const ADMIN_PASSCODE = "Wadiaa..002231";
     const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
 
     const teacherSideBar = document.getElementById("teacher-side-bar");
     const teacherSideIdentity = document.getElementById("teacher-side-identity");
+    const teacherSideRole = document.getElementById("teacher-side-role");
     const teacherSidePin = document.getElementById("teacher-side-pin");
     const authUserDisplay = document.getElementById("auth-user-display");
+    const authRoleBox = document.getElementById("auth-role-box");
+    const authUserRole = document.getElementById("auth-user-role");
+    const accountChipLabel = document.getElementById("account-chip-label");
     const fileTopbarSub = document.getElementById("file-topbar-sub");
 
     function getActivePin() {
       return (localStorage.getItem(PIN_STORAGE_KEY) || "").trim();
     }
 
-    function formatTeacherLabel(firstName, lastName, role, section) {
+    function formatTeacherNameOnly(firstName, lastName, section) {
       const fullName = [String(firstName || "").trim(), String(lastName || "").trim()].filter(Boolean).join(" ");
-      const roleWord = role === "female" ? "معلمة" : "معلم";
-      const base = fullName ? `${fullName} ${roleWord}` : "";
       const sec = String(section || "").trim();
-      return base ? (sec ? `${base} — ${sec}` : base) : (sec || "");
+      return fullName ? (sec ? `${fullName} — ${sec}` : fullName) : (sec || "");
     }
 
     window.wadiaaSyncProfile = function (profile) {
@@ -589,30 +667,57 @@
       const lastName = String((profile && profile.lastName) || "").trim();
       const section = String((profile && profile.section) || "").trim();
       const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      const hasProfile = Boolean(firstName || lastName || section || cleanPin);
       const role = (profile && profile.role) === "female" ? "female" : "male";
-      const formatted = formatTeacherLabel(firstName, lastName, role, section);
+      const roleWord = hasProfile ? (role === "female" ? "معلمة" : "معلم") : "";
+      const nameOnly = formatTeacherNameOnly(firstName, lastName, section);
+      const shortName = [firstName, lastName].filter(Boolean).join(" ");
 
       if (cleanPin) localStorage.setItem(PIN_STORAGE_KEY, cleanPin);
-      if (formatted || cleanPin) {
+      if (hasProfile) {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ firstName, lastName, section, role, pin: cleanPin }));
       } else {
         localStorage.removeItem(PROFILE_STORAGE_KEY);
       }
 
-      if (authUserDisplay) authUserDisplay.textContent = formatted || "";
-      if (teacherSideBar && teacherSideIdentity && teacherSidePin) {
-        if (formatted || cleanPin) {
-          teacherSideIdentity.textContent = formatted || "حساب متصل";
+      if (authUserDisplay) authUserDisplay.textContent = nameOnly || "";
+      if (authRoleBox && authUserRole) {
+        if (roleWord) {
+          authUserRole.textContent = roleWord;
+          authRoleBox.style.display = "flex";
+        } else {
+          authUserRole.textContent = "";
+          authRoleBox.style.display = "none";
+        }
+      }
+
+      if (accountChipLabel && document.getElementById("open-auth-modal-btn").classList.contains("signed-in")) {
+        accountChipLabel.textContent = shortName || "الحساب";
+      }
+
+      if (teacherSideBar && teacherSideIdentity && teacherSideRole && teacherSidePin) {
+        if (hasProfile) {
+          teacherSideIdentity.textContent = nameOnly || "";
+          if (roleWord) {
+            teacherSideRole.textContent = roleWord;
+            teacherSideRole.style.display = "inline-block";
+          } else {
+            teacherSideRole.textContent = "";
+            teacherSideRole.style.display = "none";
+          }
           teacherSidePin.textContent = cleanPin ? `PIN: ${cleanPin}` : "";
           teacherSideBar.classList.add("visible");
         } else {
           teacherSideIdentity.textContent = "";
+          teacherSideRole.textContent = "";
+          teacherSideRole.style.display = "none";
           teacherSidePin.textContent = "";
           teacherSideBar.classList.remove("visible");
         }
       }
       if (fileTopbarSub) {
-        fileTopbarSub.textContent = formatted ? (cleanPin ? `${formatted} — PIN: ${cleanPin}` : formatted) : (cleanPin ? `PIN: ${cleanPin}` : "");
+        const parts = [nameOnly, roleWord, cleanPin ? `PIN: ${cleanPin}` : ""].filter(Boolean);
+        fileTopbarSub.textContent = parts.join(" — ");
       }
     };
 
@@ -844,7 +949,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -862,6 +967,7 @@
     const db = getFirestore(app);
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
+    const chipLabel = document.getElementById("account-chip-label");
     const sessionBox = document.getElementById("auth-session-box");
     const userEmailSpan = document.getElementById("auth-user-email");
     const userPinSpan = document.getElementById("auth-user-pin");
@@ -870,6 +976,12 @@
     const forgotBtn = document.getElementById("btn-forgot-password");
     const logoutBtn = document.getElementById("btn-auth-logout");
     const authMsg = document.getElementById("auth-msg");
+
+    const verifyAlertBox = document.getElementById("verify-alert-box");
+    const btnResendVerify = document.getElementById("btn-resend-verify");
+    const btnCheckVerify = document.getElementById("btn-check-verify");
+
+    let currentAuthUser = null;
 
     function showAuthMsg(text, isError) { authMsg.textContent = text; authMsg.className = isError ? "error" : "success"; }
     function cleanPin(val) { return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, ""); }
@@ -926,8 +1038,14 @@
       if (password !== passwordConfirm) return showAuthMsg("كلمتا المرور غير متطابقتين.", true);
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
+
+        // إرسال رابط التفعيل فور إنشاء الحساب لأول مرة
+        await sendEmailVerification(cred.user);
+
         await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, role });
-        window.wadiaaSetAuthModalOpen(false);
+        verifyAlertBox.style.display = "block";
+        showAuthMsg("تم إنشاء الحساب بنجاح! تفقد بريدك الإلكتروني الآن لتفعيل الحساب.", false);
+        alert("تم إنشاء حسابك! يرجى التوجه إلى بريدك الإلكتروني والضغط على رابط التفعيل.");
       } catch (err) { showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true); }
     });
 
@@ -947,30 +1065,29 @@
       showAuthMsg("تم إرسال رابط الاستعادة.", false);
     });
 
-    const editPinToggleBtn = document.getElementById("btn-edit-pin-toggle");
-    const pinEditPanel = document.getElementById("pin-edit-panel");
-    const saveNewPinBtn = document.getElementById("btn-save-new-pin");
-    let currentAuthUser = null;
+    logoutBtn.addEventListener("click", async () => { await signOut(auth); showAuthMsg("تم تسجيل الخروج.", false); });
 
-    editPinToggleBtn.addEventListener("click", () => pinEditPanel.classList.toggle("hidden-view"));
-    saveNewPinBtn.addEventListener("click", async () => {
+    // دوال إدارة التحقق من البريد
+    btnResendVerify.addEventListener("click", async () => {
       if (!currentAuthUser) return;
-      const pass = (document.getElementById("edit-pin-passcode").value || "").trim();
-      const nextPin = cleanPin(document.getElementById("edit-pin-new-value").value);
-      if (pass !== ADMIN_PASSCODE) return showAuthMsg("كلمة السر غير صحيحة.", true);
-      if (!nextPin) return showAuthMsg("أدخل PIN الجديد.", true);
-      let cached = {};
-      try { cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + currentAuthUser.uid) || "{}"); } catch (_) {}
-      const updated = { ...cached, pin: nextPin };
-      localStorage.setItem("wadiaa_user_profile_" + currentAuthUser.uid, JSON.stringify(updated));
-      try { await persistProfileToCloud(currentAuthUser, (currentAuthUser.email || "").toLowerCase(), updated); } catch (_) {}
-      if (userPinSpan) userPinSpan.textContent = nextPin;
-      window.wadiaaSyncProfile(updated);
-      pinEditPanel.classList.add("hidden-view");
-      showAuthMsg("تم تحديث PIN بنجاح.", false);
+      try {
+        await sendEmailVerification(currentAuthUser);
+        alert("تمت إعادة إرسال رابط التحقق بنجاح إلى بريدك.");
+      } catch (err) {
+        alert("تعذر الإرسال: " + err.message);
+      }
     });
 
-    logoutBtn.addEventListener("click", async () => { await signOut(auth); showAuthMsg("تم تسجيل الخروج.", false); });
+    btnCheckVerify.addEventListener("click", async () => {
+      if (!currentAuthUser) return;
+      await currentAuthUser.reload();
+      if (currentAuthUser.emailVerified) {
+        verifyAlertBox.style.display = "none";
+        alert("تم تأكيد بريدك الإلكتروني بنجاح!");
+      } else {
+        alert("لم يتم تأكيد البريد بعد. يرجى الضغط على الرابط في رسالتك.");
+      }
+    });
 
     onAuthStateChanged(auth, async (user) => {
       currentAuthUser = user || null;
@@ -978,16 +1095,24 @@
         userEmailSpan.textContent = user.email || user.uid;
         sessionBox.classList.remove("hidden-view");
         window.wadiaaSetAuthFormsVisible(false);
-        window.wadiaaSetAuthModalOpen(false);
-        openAuthBtn.textContent = "متصل";
         openAuthBtn.classList.add("signed-in");
         await loadOrCreateUserProfile(user, true, null);
+
+        // التحقق من تفعيل البريد
+        await user.reload();
+        if (!user.emailVerified) {
+          verifyAlertBox.style.display = "block";
+        } else {
+          verifyAlertBox.style.display = "none";
+          window.wadiaaSetAuthModalOpen(false);
+        }
       } else {
         userEmailSpan.textContent = "";
         if (userPinSpan) userPinSpan.textContent = "";
         sessionBox.classList.add("hidden-view");
+        verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
-        openAuthBtn.textContent = "الحساب";
+        if (chipLabel) chipLabel.textContent = "الحساب";
         openAuthBtn.classList.remove("signed-in");
         window.wadiaaSyncProfile(null);
       }
