@@ -882,11 +882,11 @@
         const encodedPart = rest.slice(colonIdx + 1).trim();
 
         if (!activePin || activePin !== qrPin) {
-          showScanFeedback("رمز PIN في الحساب لا يطابق رمز QR.", true);
+          showScanFeedback("تعذر فك التشفير", true);
           return null;
         }
         if (!activeSchoolNum) {
-          showScanFeedback("يرجى إدخال رقم المدرسة في إعدادات الحساب لفك التشفير.", true);
+          showScanFeedback("تعذر فك التشفير", true);
           return null;
         }
 
@@ -897,7 +897,7 @@
           if (parsed && parsed.v === 4 && parsed.url) {
             if (String(parsed.pin || "") !== qrPin) return null;
             if (String(parsed.schoolNum || "") !== activeSchoolNum) {
-              showScanFeedback("رقم المدرسة لا يطابق بيانات التشفير.", true);
+              showScanFeedback("تعذر فك التشفير", true);
               return null;
             }
             return {
@@ -920,7 +920,7 @@
             return { url: legacyDecoded, ref: "", pin: qrPin, schoolNum: "" };
           }
         } catch (_) {
-          showScanFeedback("تعذر فك تشفير الرمز. تحقق من رقم PIN ورقم المدرسة.", true);
+          showScanFeedback("تعذر فك التشفير", true);
           return null;
         }
       } else if (trimmed.startsWith(PREFIX)) {
@@ -1179,7 +1179,7 @@
           const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
           if (code && code.data) {
             if (!handleScannedData(code.data)) {
-              showScanFeedback("تعذر فتح الملف. تحقق من PIN ورقم المدرسة في الحساب.", true);
+              showScanFeedback("تعذر فك التشفير", true);
             }
           } else {
             showScanFeedback("لم يتم العثور على رمز QR في الصورة.", true);
@@ -1396,7 +1396,6 @@
         return;
       }
 
-      // أولوية رقم المدرسة المحفوظ سحابياً لضمان بقائه مجمداً لا يتغير
       const schoolNum = cloudSchoolNum || cleanSchoolNum(preferredProfile && preferredProfile.schoolNum) || cleanSchoolNum(cached.schoolNum) || cleanSchoolNum(localStorage.getItem("wadiaa_fixed_school_num_v1"));
       firstName = firstName || cleanText(cached.firstName);
       lastName = lastName || cleanText(cached.lastName);
@@ -1453,9 +1452,30 @@
       } catch (_) { showAuthMsg("بيانات الدخول غير صحيحة.", true); }
     });
 
+    async function isEmailRegisteredForOtherApp(emailKey, expectedAppRole) {
+      if (!emailKey) return false;
+      try {
+        const snap = await getDoc(doc(db, "users", emailKey));
+        if (!snap.exists()) return false;
+        const d = snap.data() || {};
+        const cloudAppRole = String(d.appRole || "").trim().toLowerCase();
+        const cloudRole = String(d.role || "").trim().toLowerCase();
+        if (expectedAppRole === "teacher") {
+          return cloudAppRole === "director" || cloudRole === "director" || cloudRole === "principal" || cloudRole === "admin";
+        }
+        return cloudAppRole === "teacher" || (!cloudAppRole && (cloudRole === "male" || cloudRole === "female" || cloudRole === "teacher"));
+      } catch (_) {
+        return false;
+      }
+    }
+
     forgotBtn.addEventListener("click", async () => {
-      const email = document.getElementById("login-email").value.trim();
+      const email = document.getElementById("login-email").value.trim().toLowerCase();
       if (!email) return showAuthMsg("أدخل بريدك الإلكتروني أولاً.", true);
+      const isOtherApp = await isEmailRegisteredForOtherApp(email, "teacher");
+      if (isOtherApp) {
+        return showAuthMsg("هذا البريد مسجّل في تطبيق المدير ولا يمكن إرسال رابط استعادة كلمة المرور له من تطبيق المعلم.", true);
+      }
       await sendPasswordResetEmail(auth, email);
       showAuthMsg("تم إرسال رابط الاستعادة.", false);
     });
