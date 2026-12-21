@@ -519,7 +519,7 @@
   <div id="auth-modal" class="auth-modal-backdrop" role="dialog" aria-modal="true">
     <div class="auth-modal-card">
       <div class="auth-modal-head">
-        <h2 class="auth-modal-title">حساب المعلم — وديعة</h2>
+        <h2 id="auth-modal-title" class="auth-modal-title">حساب المعلم — وديعة</h2>
         <button id="close-auth-modal-btn" class="auth-close-btn" type="button">إغلاق</button>
       </div>
 
@@ -813,6 +813,7 @@
       const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
       const schoolNum = String((profile && profile.schoolNum) || getActiveSchoolNum() || "").replace(/[^0-9]/g, "");
       const role = (profile && profile.role) === "female" ? "female" : "male";
+      syncRoleLabels(role);
       const formatted = formatTeacherLabel(firstName, lastName, role, section);
 
       if (cleanPin) {
@@ -861,17 +862,6 @@
       try { location.href = target; } catch (_) {}
     };
 
-    function xorBase64EncodeUtf8(text, key) {
-      const utf8Bytes = new TextEncoder().encode(text);
-      const xoredBytes = new Uint8Array(utf8Bytes.length);
-      for (let i = 0; i < utf8Bytes.length; i++) {
-        xoredBytes[i] = utf8Bytes[i] ^ key.charCodeAt(i % key.length);
-      }
-      let bin = "";
-      for (let i = 0; i < xoredBytes.length; i++) bin += String.fromCharCode(xoredBytes[i]);
-      return btoa(bin);
-    }
-
     function xorBase64DecodeUtf8(encodedPart, key) {
       const binaryStr = atob(encodedPart);
       const unxoredBytes = new Uint8Array(binaryStr.length);
@@ -879,20 +869,6 @@
         unxoredBytes[i] = binaryStr.charCodeAt(i) ^ key.charCodeAt(i % key.length);
       }
       return new TextDecoder("utf-8", { fatal: true }).decode(unxoredBytes);
-    }
-
-    function buildHiddenEncryptedQr(rawText, pin, schoolNum) {
-      const trimmed = String(rawText || "").trim();
-      if (!trimmed) return "";
-      if (trimmed.startsWith(PIN_PREFIX) || trimmed.startsWith(PREFIX)) return trimmed;
-      const effectivePin = String(pin || getActivePin() || "000000").trim();
-      const effectiveSchool = String(schoolNum || getActiveSchoolNum() || "").replace(/[^0-9]/g, "");
-      if (effectiveSchool) {
-        const payload = JSON.stringify({ v: 4, url: trimmed, ref: "", pin: effectivePin, schoolNum: effectiveSchool });
-        const key = `${BASE_KEY}:${effectivePin}:${effectiveSchool}`;
-        return `${PIN_PREFIX}${effectivePin}:${xorBase64EncodeUtf8(payload, key)}`;
-      }
-      return `${PREFIX}${xorBase64EncodeUtf8(trimmed, SECRET_KEY)}`;
     }
 
     function decryptPayload(rawText) {
@@ -908,36 +884,37 @@
         const qrPin = rest.slice(0, colonIdx).trim();
         const encodedPart = rest.slice(colonIdx + 1).trim();
 
-        const candidateKeys = [];
-        if (activeSchoolNum) {
-          candidateKeys.push(`${BASE_KEY}:${qrPin}:${activeSchoolNum}`);
-          candidateKeys.push(`${BASE_KEY}:${qrPin}:${activeSchoolNum}:${SECRET_KEY}`);
+        if (!activePin || activePin !== qrPin || !activeSchoolNum) {
+          showScanFeedback("تعذر فك التشفير — تحقق من PIN ورقم المدرسة.", true);
+          return null;
         }
-        candidateKeys.push(`${BASE_KEY}:${qrPin}`);
-        candidateKeys.push(SECRET_KEY);
+
+        const candidateKeys = [
+          `${BASE_KEY}:${qrPin}:${activeSchoolNum}`,
+          `${BASE_KEY}:${activePin}:${activeSchoolNum}:${SECRET_KEY}`
+        ];
 
         for (const compositeKey of candidateKeys) {
           try {
             const decoded = xorBase64DecodeUtf8(encodedPart, compositeKey);
             const parsed = JSON.parse(decoded);
-            if (parsed && parsed.url) {
-              if (activePin && parsed.pin && String(parsed.pin) !== activePin) continue;
-              if (activeSchoolNum && parsed.schoolNum && String(parsed.schoolNum) !== activeSchoolNum) continue;
+            if (parsed && parsed.v === 4 && parsed.url) {
+              if (String(parsed.pin || "") !== qrPin) continue;
+              if (String(parsed.schoolNum || "") !== activeSchoolNum) {
+                showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
+                return null;
+              }
               return {
                 url: parsed.url,
                 ref: parsed.ref || "",
-                pin: parsed.pin || qrPin,
-                schoolNum: parsed.schoolNum || activeSchoolNum || ""
+                pin: qrPin,
+                schoolNum: activeSchoolNum
               };
             }
           } catch (_) {}
         }
 
-        if (!activePin || !activeSchoolNum) {
-          showScanFeedback("تعذر فك التشفير — تحقق من PIN ورقم المدرسة.", true);
-        } else {
-          showScanFeedback("تعذر فك التشفير", true);
-        }
+        showScanFeedback("تعذر فك التشفير", true);
         return null;
       } else if (trimmed.startsWith(PREFIX)) {
         const encodedPart = trimmed.slice(PREFIX.length).trim();
@@ -962,12 +939,11 @@
               };
             }
           } catch (_) {}
-          return { url: decoded, ref: "", pin: activePin || "", schoolNum: activeSchoolNum || "" };
+          if (activePin) return null;
+          return { url: decoded, ref: "", pin: "", schoolNum: "" };
         } catch (_) {
           return null;
         }
-      } else if (/^https?:\/\//i.test(trimmed)) {
-        return { url: trimmed, ref: "", pin: activePin || "", schoolNum: activeSchoolNum || "" };
       }
       return null;
     }
@@ -1006,11 +982,20 @@
     window.wadiaaSetAuthModalOpen = (isOpen) => modal && modal.classList.toggle("open", isOpen);
     window.wadiaaSetAuthFormsVisible = (isVisible) => formsWrapper && formsWrapper.classList.toggle("hidden-view", !isVisible);
 
+    function syncRoleLabels(role) {
+      const isFemale = role === "female";
+      const word = isFemale ? "معلمة" : "معلم";
+      const modalTitleEl = document.getElementById("auth-modal-title");
+      if (modalTitleEl) modalTitleEl.textContent = `حساب ${word} — وديعة`;
+      document.title = `وديعة | WADIAA — عارض الملفات الذكي (${word})`;
+    }
+
     function setRole(role) {
       const isFemale = role === "female";
       if (roleInput) roleInput.value = isFemale ? "female" : "male";
       if (roleMaleBtn) roleMaleBtn.classList.toggle("active", !isFemale);
       if (roleFemaleBtn) roleFemaleBtn.classList.toggle("active", isFemale);
+      syncRoleLabels(isFemale ? "female" : "male");
     }
 
     roleMaleBtn.addEventListener("click", () => setRole("male"));
@@ -1115,13 +1100,12 @@
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
-    let activeStream = null, isScanning = false, isStarting = false, scanTimerId = null, isProcessingScan = false;
+    let activeStream = null, isScanning = false, isStarting = false, scanTimerId = null;
 
     function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
 
     function stopCameraTracks() {
       isScanning = false;
-      isProcessingScan = false;
       if (scanTimerId !== null) { clearTimeout(scanTimerId); scanTimerId = null; }
       if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
       videoPreview.srcObject = null;
@@ -1141,8 +1125,7 @@
 
     function openFrozenFilePage(validUrl, rawQrValue, refNum) {
       stopCameraTracks();
-      const hiddenEncrypted = buildHiddenEncryptedQr(rawQrValue, getActivePin(), getActiveSchoolNum()) || rawQrValue;
-      renderMiniQr(hiddenEncrypted);
+      renderMiniQr(rawQrValue);
       scannerScreen.style.display = "none";
       filePage.classList.add("active");
       fileStatusMsg.classList.add("visible");
@@ -1161,7 +1144,6 @@
     }
 
     function handleScannedData(rawQrValue) {
-      if (isProcessingScan) return false;
       if (window.__wadiaaRoleBlocked) {
         showScanFeedback("هذا الحساب مخصّص للإدارة ولا يُسمح له بالمسح في تطبيق المعلم.", true);
         return false;
@@ -1172,17 +1154,40 @@
       const refNum = typeof decrypted === "string" ? "" : (decrypted.ref || "");
       const validUrl = extractValidHttpUrl(rawUrl);
       if (!validUrl) return false;
-      isProcessingScan = true;
       openFrozenFilePage(validUrl, rawQrValue, refNum);
       return true;
     }
 
+    // استقبال النص المشفر المرسل من كاميرا الهاتف أو رابط خارجي في الخلفية بدون إظهاره
+    function checkIncomingExternalQr() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        let incoming = params.get("qr") || params.get("data") || "";
+        if (!incoming && window.location.hash && window.location.hash.includes("qr=")) {
+          const hashParams = new URLSearchParams(window.location.hash.slice(1));
+          incoming = hashParams.get("qr") || "";
+        }
+        if (incoming) {
+          const decodedQr = decodeURIComponent(incoming);
+          if (isAccountReady()) {
+            handleScannedData(decodedQr);
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } else {
+            window.__pendingExternalQr = decodedQr;
+            promptAuthRequired();
+          }
+        }
+      } catch (_) {}
+    }
+
+    // مسح خفيف على المعالج يمنع تجمد الكاميرا (يفحص كل 250ms وبحجم مصغّر)
     async function launchCamera() {
       if (isStarting || isScanning) return;
       isStarting = true;
       setCameraPrompt("جاري تشغيل الكاميرا...");
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false })
+          .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
         activeStream = stream;
         videoPreview.srcObject = stream;
         await videoPreview.play();
@@ -1190,40 +1195,47 @@
         cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
-        const loop = () => {
-          if (!isScanning || isProcessingScan) return;
+
+        const scanStep = () => {
+          if (!isScanning) return;
           if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
-            const scale = Math.min(1, 640 / Math.max(videoPreview.videoWidth, videoPreview.videoHeight));
+            const maxDim = 640;
+            const scale = Math.min(1, maxDim / Math.max(videoPreview.videoWidth, videoPreview.videoHeight));
             offscreenCanvas.width = Math.max(1, Math.floor(videoPreview.videoWidth * scale));
             offscreenCanvas.height = Math.max(1, Math.floor(videoPreview.videoHeight * scale));
             offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-            const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "dontInvert" });
+            const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
+            const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "dontInvert" });
             if (code && code.data && handleScannedData(code.data)) return;
           }
-          scanTimerId = setTimeout(loop, 220);
+          scanTimerId = setTimeout(scanStep, 250);
         };
-        scanTimerId = setTimeout(loop, 220);
+        scanTimerId = setTimeout(scanStep, 250);
       } catch (_) {
         stopCameraTracks();
         setCameraPrompt(DEFAULT_CAMERA_LABEL);
       } finally { isStarting = false; }
     }
 
+    // قراءة الصورة من المعرض وتصغيرها تلقائياً لمنع تجمد الهاتف ثم فك التشفير في الخلفية
     function scanGalleryFile(file) {
+      showScanFeedback("جاري قراءة الرمز وفك التشفير...", false);
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const w = img.naturalWidth || img.width;
-          const h = img.naturalHeight || img.height;
-          const scale = Math.min(1, 1024 / Math.max(w, h));
-          offscreenCanvas.width = Math.max(1, Math.floor(w * scale));
-          offscreenCanvas.height = Math.max(1, Math.floor(h * scale));
+          const maxDim = 1024;
+          const natW = img.naturalWidth || img.width;
+          const natH = img.naturalHeight || img.height;
+          const scale = Math.min(1, maxDim / Math.max(natW, natH));
+          offscreenCanvas.width = Math.max(1, Math.floor(natW * scale));
+          offscreenCanvas.height = Math.max(1, Math.floor(natH * scale));
           offscreenCtx.drawImage(img, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-          const code = jsQR(offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height).data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
+          const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
+          const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
           if (code && code.data) {
             if (!handleScannedData(code.data)) {
-              showScanFeedback("تعذر فك التشفير", true);
+              showScanFeedback("تعذر فك التشفير — تحقق من تطابق الرمز مع حسابك.", true);
             }
           } else {
             showScanFeedback("لم يتم العثور على رمز QR في الصورة.", true);
@@ -1289,14 +1301,7 @@
       const f = e.target.files && e.target.files[0];
       if (f) scanGalleryFile(f);
     });
-    backToScanBtn.addEventListener("click", () => {
-      isProcessingScan = false;
-      fileStatusMsg.classList.remove("visible");
-      filePage.classList.remove("active");
-      fileFrame.src = "about:blank";
-      scannerScreen.style.display = "flex";
-      setCameraPrompt(DEFAULT_CAMERA_LABEL);
-    });
+    backToScanBtn.addEventListener("click", () => { fileStatusMsg.classList.remove("visible"); filePage.classList.remove("active"); fileFrame.src = "about:blank"; scannerScreen.style.display = "flex"; setCameraPrompt(DEFAULT_CAMERA_LABEL); });
 
     try {
       const savedSession = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || "null");
@@ -1318,6 +1323,7 @@
         document.getElementById("auth-user-email").textContent = savedSession.email;
         document.getElementById("auth-session-box").classList.remove("hidden-view");
         document.getElementById("auth-forms-wrapper").classList.add("hidden-view");
+        if (savedProfile && savedProfile.role) syncRoleLabels(savedProfile.role === "female" ? "female" : "male");
         if (savedProfile || getActivePin() || getActiveSchoolNum()) {
           window.wadiaaSyncProfile({
             ...(savedProfile || {}),
@@ -1327,6 +1333,17 @@
         }
       }
     } catch (_) {}
+
+    window.wadiaaProcessPendingQr = () => {
+      if (window.__pendingExternalQr && isAccountReady()) {
+        const pending = window.__pendingExternalQr;
+        window.__pendingExternalQr = null;
+        handleScannedData(pending);
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
+      }
+    };
+
+    checkIncomingExternalQr();
   </script>
 
   <script type="module">
@@ -1553,6 +1570,7 @@
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
         showAuthMsg("تم إنشاء الحساب وحفظه وتجميد رقم المدرسة! تم إرسال رابط التأكيد إلى بريدك الإلكتروني.", false);
+        if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
       } catch (err) { showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true); }
     });
 
@@ -1575,6 +1593,7 @@
           return;
         }
         window.wadiaaSetAuthModalOpen(false);
+        if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
       } catch (_) { showAuthMsg("بيانات الدخول غير صحيحة.", true); }
     });
 
@@ -1645,6 +1664,7 @@
         if (window.__wadiaaRoleBlocked) return;
         showAuthMsg("تم تأكيد البريد الإلكتروني وتفعيل PIN التشفير للمسح!", false);
         window.wadiaaSetAuthModalOpen(false);
+        if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
       } else {
         showAuthMsg("لم يتم تأكيد البريد بعد. يرجى الضغط على الرابط في رسالتك.", true);
       }
@@ -1680,6 +1700,7 @@
         } else {
           verifyAlertBox.style.display = "none";
           window.wadiaaSetAuthModalOpen(false);
+          if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
         }
       } else {
         if (manualLogoutInProgress) {
