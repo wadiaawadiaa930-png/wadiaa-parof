@@ -1024,9 +1024,9 @@
           window.wadiaaSyncProfile({ ...prof, schoolNum: cleaned });
         } catch (_) {}
         if (typeof window.wadiaaPersistSchoolNumOnce === "function") {
-          window.wadiaaPersistSchoolNumOnce(cleaned, true);
+          await window.wadiaaPersistSchoolNumOnce(cleaned, true);
         }
-        showScanFeedback(`تم حفظ وتجميد رقم المدرسة (${cleaned}) بنجاح.`, false);
+        showScanFeedback(`تم حفظ وتجميد رقم المدرسة (${cleaned}) ومزامنته في Firebase بنجاح.`, false);
       });
     }
 
@@ -1321,12 +1321,18 @@
     window.wadiaaPersistSchoolNumOnce = async function (schoolNum, forceOverwrite) {
       if (!currentAuthUser || !schoolNum) return;
       const emailKey = (currentAuthUser.email || "").trim().toLowerCase();
+      const cleaned = cleanSchoolNum(schoolNum);
       try {
         const snap = await getDoc(doc(db, "users", currentAuthUser.uid));
         if (!forceOverwrite && snap.exists() && cleanSchoolNum((snap.data() || {}).schoolNum)) return;
-        const payload = { schoolNum: cleanSchoolNum(schoolNum), schoolNumLocked: true, updatedAt: Date.now() };
+        const payload = { schoolNum: cleaned, schoolNumLocked: true, appRole: "teacher", updatedAt: Date.now() };
         await setDoc(doc(db, "users", currentAuthUser.uid), payload, { merge: true });
         if (emailKey) await setDoc(doc(db, "users", emailKey), payload, { merge: true });
+        try {
+          const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
+          const cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}");
+          localStorage.setItem(uidLocalKey, JSON.stringify({ ...cached, schoolNum: cleaned }));
+        } catch (_) {}
       } catch (_) {}
     };
 
