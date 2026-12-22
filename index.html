@@ -512,7 +512,7 @@
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
 
         <div id="verify-alert-box" style="display:none; margin-top:8px; padding:8px; background:#fff3cd; border:1px solid #ffeeba; border-radius:8px; color:#856404; font-size:12px;">
-          <strong>تنبيه:</strong> لم يتم تأكيد بريدك الإلكتروني بعد. لن يتم حفظ أو مزامنة ملفك في Firestore حتى يتم التأكيد.<br />
+          لم يتم تأكيد بريدك الإلكتروني بعد.<br />
           <div style="margin-top:6px; display:flex; gap:6px;">
             <button id="btn-resend-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">إعادة إرسال الرابط</button>
             <button id="btn-check-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">تم التأكيد؟ تحقّق ومزامنة</button>
@@ -1647,7 +1647,6 @@
       role = cleanTeacherRole(pendingDraft.role || cached.role || role || "male");
 
       if (!user.emailVerified) {
-        // لم يتم تأكيد البريد بعد: لا نُنشئ PIN في Firestore ولا نُزامن الملف إلى Firestore
         window.wadiaaSyncProfile({ pin: "", schoolNum, firstName, lastName, section, role });
         return;
       }
@@ -1668,7 +1667,7 @@
           await persistVerifiedProfileToCloud(user, emailKey, finalProfile);
           clearPendingDraft(user.uid);
         } catch (err) {
-          showAuthMsg("تنبيه: تم التحقق محلياً، لكن تعذّر حفظ البيانات في Firestore.", true);
+          showAuthMsg("تعذّر حفظ البيانات.", true);
         }
       }
     }
@@ -1698,7 +1697,7 @@
         await syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role });
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
-        showAuthMsg("تم إنشاء حساب المصادقة وإرسال رابط التفعيل. لن يتم حفظ معلوماتك في Firestore أو توليد PIN إلا بعد تأكيد البريد الإلكتروني.", false);
+        showAuthMsg("تم إنشاء حساب المصادقة وإرسال رابط التفعيل.", false);
       } catch (err) {
         showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
       } finally {
@@ -1720,7 +1719,7 @@
         if (window.__wadiaaRoleBlocked) return;
         if (!verified) {
           verifyAlertBox.style.display = "block";
-          showAuthMsg("تم تسجيل الدخول، لكن البريد الإلكتروني غير مؤكد بعد. لن يتم حفظ أو مزامنة الملف في Firestore حتى التأكيد.", true);
+          showAuthMsg("تم تسجيل الدخول، لكن البريد الإلكتروني غير مؤكد بعد.", true);
           return;
         }
         window.wadiaaSetAuthModalOpen(false);
@@ -1811,12 +1810,12 @@
         verifyAlertBox.style.display = "none";
         setAccountStatusUI(true, true, "متصل");
         await syncUserProfileAfterVerification(currentAuthUser, null);
-        showAuthMsg("تم تأكيد البريد الإلكتروني وتوليد PIN تلقائياً وحفظ ملفك في Firestore.", false);
+        showAuthMsg("تم تأكيد البريد الإلكتروني وتوليد PIN تلقائياً.", false);
         window.wadiaaSetAuthModalOpen(false);
         if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
       } else {
         setAccountStatusUI(true, false, "بانتظار التفعيل");
-        showAuthMsg("لم يتم تأكيد البريد بعد. لن يتم حفظ معلوماتك في Firestore حتى التأكيد.", true);
+        showAuthMsg("لم يتم تأكيد البريد بعد.", true);
       }
     });
 
