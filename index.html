@@ -546,10 +546,10 @@
           </div>
         </div>
 
-        <div class="auth-field" style="margin-top:10px; margin-bottom:8px;">
-          <label for="session-pin-code">PIN الحساب (تلقائي وفريد من Firebase)</label>
+        <div id="session-pin-row" class="auth-field" style="display:none; margin-top:10px; margin-bottom:8px;">
+          <label for="session-pin-code">PIN</label>
           <div style="display:flex; gap:6px; align-items:center;">
-            <input id="session-pin-code" type="text" dir="ltr" readonly disabled placeholder="يُولَّد تلقائياً بعد التوثيق..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
+            <input id="session-pin-code" type="text" dir="ltr" readonly disabled style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
             <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">إعادة توليد</button>
           </div>
         </div>
@@ -725,6 +725,7 @@
     const fileTopbarSub = document.getElementById("file-topbar-sub");
     const scanFeedback = document.getElementById("scan-feedback");
     const sessionSchoolInput = document.getElementById("session-school-num");
+    const sessionPinRow = document.getElementById("session-pin-row");
     const sessionPinInput = document.getElementById("session-pin-code");
     const saveSchoolBtnEl = document.getElementById("btn-save-school-num");
     const regenSessionPinBtnEl = document.getElementById("btn-regen-session-pin");
@@ -818,10 +819,12 @@
       if (cleanPin) {
         localStorage.setItem(PIN_STORAGE_KEY, cleanPin);
         localStorage.setItem(FIXED_PIN_KEY, cleanPin);
+        if (sessionPinRow) sessionPinRow.style.display = "block";
         if (sessionPinInput) sessionPinInput.value = cleanPin;
       } else {
         localStorage.removeItem(PIN_STORAGE_KEY);
         localStorage.removeItem(FIXED_PIN_KEY);
+        if (sessionPinRow) sessionPinRow.style.display = "none";
         if (sessionPinInput) sessionPinInput.value = "";
       }
 
@@ -1100,7 +1103,7 @@
         if (typeof window.wadiaaPersistSchoolNum === "function") {
           const synced = await window.wadiaaPersistSchoolNum(nextSchool);
           if (!synced) {
-            showScanFeedback("تم الحفظ محلياً، لكن تعذّر المزامنة مع Firebase.", true);
+            showScanFeedback("تم الحفظ محلياً، لكن تعذّر المزامنة.", true);
             return;
           }
         }
@@ -1127,9 +1130,9 @@
           const newPin = await window.wadiaaRegenerateFirebasePin();
           securityUnlockGranted = false;
           if (newPin) {
-            showScanFeedback(`تم توليد PIN جديد وفريد من Firebase: ${newPin}`, false);
+            showScanFeedback(`تم توليد PIN جديد وفريد: ${newPin}`, false);
           } else {
-            showScanFeedback("تعذر توليد PIN جديد من Firebase.", true);
+            showScanFeedback("تعذر توليد PIN جديد.", true);
           }
         } finally {
           regenSessionPinBtnEl.disabled = false;
@@ -1421,6 +1424,7 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
     const DIRECTORY_COLLECTION = "account_directory";
+    const PIN_ALLOC_TIMEOUT_MS = 3000;
 
     try { await setPersistence(auth, browserLocalPersistence); } catch (_) {}
 
@@ -1531,33 +1535,38 @@
 
     async function allocateUniquePinInFirebase(uid, previousPin) {
       const prev = cleanPin(previousPin);
-      for (let attempt = 0; attempt < 25; attempt++) {
+      const deadline = Date.now() + PIN_ALLOC_TIMEOUT_MS;
+      for (let attempt = 0; attempt < 15 && Date.now() < deadline; attempt++) {
         const candidate = generateSixDigitPin();
         try {
-          const allocated = await runTransaction(db, async (tx) => {
-            const pinRef = doc(db, "pins", candidate);
-            const pinSnap = await tx.get(pinRef);
-            if (pinSnap.exists()) {
-              const ownerUid = String((pinSnap.data() || {}).uid || "");
-              if (ownerUid && ownerUid !== uid) {
-                return null;
+          const remainingMs = Math.max(250, deadline - Date.now());
+          const allocated = await Promise.race([
+            runTransaction(db, async (tx) => {
+              const pinRef = doc(db, "pins", candidate);
+              const pinSnap = await tx.get(pinRef);
+              if (pinSnap.exists()) {
+                const ownerUid = String((pinSnap.data() || {}).uid || "");
+                if (ownerUid && ownerUid !== uid) {
+                  return null;
+                }
               }
-            }
-            tx.set(pinRef, {
-              uid,
-              pin: candidate,
-              allocatedAt: Date.now()
-            }, { merge: false });
+              tx.set(pinRef, {
+                uid,
+                pin: candidate,
+                allocatedAt: Date.now()
+              }, { merge: false });
 
-            if (prev && prev !== candidate) {
-              const oldRef = doc(db, "pins", prev);
-              const oldSnap = await tx.get(oldRef);
-              if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) {
-                tx.delete(oldRef);
+              if (prev && prev !== candidate) {
+                const oldRef = doc(db, "pins", prev);
+                const oldSnap = await tx.get(oldRef);
+                if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) {
+                  tx.delete(oldRef);
+                }
               }
-            }
-            return candidate;
-          });
+              return candidate;
+            }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("PIN_TIMEOUT")), remainingMs))
+          ]);
           if (allocated) return allocated;
         } catch (err) {
           console.warn("PIN transaction attempt failed:", err?.code, err?.message);
@@ -1655,7 +1664,7 @@
       if (!newPin) return "";
       await setDoc(doc(db, "users", uid), {
         pin: newPin,
-        pinSource: "firebase_auto",
+        pinSource: "auto",
         emailVerified: true,
         updatedAt: Date.now()
       }, { merge: true });
@@ -1674,7 +1683,7 @@
         uid: user.uid,
         email: emailKey,
         pin: profile.pin || "",
-        pinSource: "firebase_auto",
+        pinSource: "auto",
         schoolNum: profile.schoolNum || "",
         schoolNumShared: true,
         firstName: profile.firstName || "",
@@ -1912,7 +1921,7 @@
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
-        showAuthMsg("تم حذف الحساب وجميع إعداداته ورمز PIN نهائياً من Firebase.", false);
+        showAuthMsg("تم حذف الحساب وجميع إعداداته ورمز PIN نهائياً.", false);
       } catch (err) {
         showAuthMsg("تعذر حذف الحساب: " + (err.code || err.message), true);
       } finally {
