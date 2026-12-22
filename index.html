@@ -600,6 +600,7 @@
           <label for="session-pin-code">PIN (مجمّد — تسلسلي مع إعادة استخدام المحذوف)</label>
           <div style="display:flex; gap:6px; align-items:center;">
             <input id="session-pin-code" type="text" dir="ltr" readonly disabled placeholder="—" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
+            <button id="btn-copy-session-pin" type="button" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#ffffff; color:var(--navy); font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">نسخ</button>
             <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">تغيير PIN</button>
           </div>
           <span id="session-pin-status-badge" class="pin-state-badge pending" style="display:none;">بانتظار تأكيد البريد</span>
@@ -786,6 +787,7 @@
     const sessionSchoolInput = document.getElementById("session-school-num");
     const sessionPinRow = document.getElementById("session-pin-row");
     const sessionPinInput = document.getElementById("session-pin-code");
+    const copySessionPinBtn = document.getElementById("btn-copy-session-pin");
     const sessionPinBadge = document.getElementById("session-pin-status-badge");
     const saveSchoolBtnEl = document.getElementById("btn-save-school-num");
     const regenSessionPinBtnEl = document.getElementById("btn-regen-session-pin");
@@ -892,6 +894,20 @@
 
     function getActiveSchoolNum() {
       return (localStorage.getItem(FIXED_SCHOOL_KEY) || "").replace(/[^0-9]/g, "").trim();
+    }
+
+    if (copySessionPinBtn && sessionPinInput) {
+      copySessionPinBtn.addEventListener("click", async () => {
+        const val = String(sessionPinInput.value || "").trim();
+        if (!val) return;
+        try {
+          await navigator.clipboard.writeText(val);
+          showScanFeedback("تم نسخ رقم PIN.", false);
+        } catch (_) {
+          sessionPinInput.select();
+          showScanFeedback("حدد رقم PIN للنسخ.", false);
+        }
+      });
     }
 
     window.wadiaaSyncProfile = function (profile) {
