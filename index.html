@@ -322,19 +322,6 @@
       cursor: not-allowed;
       border-style: dashed;
     }
-    .pin-status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 9px 12px;
-      border-radius: 10px;
-      background: #e8f5f2;
-      border: 1px solid #0b8a74;
-      color: #065f46;
-      font-size: 12.5px;
-      font-weight: 800;
-      width: 100%;
-    }
     .password-input-wrap { position: relative; display: flex; align-items: center; }
     .password-input-wrap input { padding-left: 64px; }
     .toggle-pass-btn { position: absolute; left: 8px; border: 1px solid var(--border); background: #f4f7fa; color: var(--navy); border-radius: 7px; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
@@ -367,7 +354,6 @@
     .profile-item { background: #ffffff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
     .profile-label { font-size: 11px; font-weight: 700; color: var(--muted); }
     .profile-value { font-size: 13.5px; font-weight: 800; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .save-both-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: var(--teal); color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     .auth-delete-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #7c2d12; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
@@ -607,12 +593,6 @@
           <div class="auth-field">
             <label for="signup-school-num">رقم المدرسة</label>
             <input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required />
-          </div>
-          <div class="auth-field">
-            <label>PIN الحساب</label>
-            <div class="pin-status-badge">
-              <span>يُولَّد تلقائياً وحصرياً في Firebase (مع ضمان عدم التكرار)</span>
-            </div>
           </div>
           <div class="auth-field">
             <label for="signup-email">البريد الإلكتروني</label>
@@ -994,7 +974,7 @@
           securityUnlockPasswordInput.value = "";
           setSecurityFieldsLockedUI(true);
           if (sessionSchoolInput) sessionSchoolInput.focus();
-          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل رقم المدرسة أو إعادة توليد PIN.", false);
+          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل رقم المدرسة أو إعادة توليد PIN من Firebase.", false);
         } finally {
           confirmSecurityUnlockBtn.disabled = false;
         }
@@ -1374,10 +1354,6 @@
       return String(Math.floor(100000 + Math.random() * 900000));
     }
 
-    /**
-     * توليد وحجز PIN فريد ذرياً في Firebase عبر Transaction على وثيقة pins/{pin}
-     * يضمن عدم وجود تعارض أو تكرار بين حسابين حتى في حال التزامن.
-     */
     async function allocateUniquePinInFirebase(uid, previousPin) {
       const prev = cleanPin(previousPin);
       for (let attempt = 0; attempt < 25; attempt++) {
@@ -1526,6 +1502,12 @@
         updatedAt: Date.now()
       };
       await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+      if (profile.passwordConfirm) {
+        await setDoc(doc(db, "users", user.uid, "01", "password"), {
+          "01": profile.passwordConfirm,
+          updatedAt: Date.now()
+        }, { merge: true });
+      }
       return true;
     }
 
@@ -1602,7 +1584,10 @@
 
       if (firestoreReachable && (allowCreateIfMissing || preferredProfile)) {
         try {
-          await persistProfileToCloud(user, emailKey, finalProfile);
+          await persistProfileToCloud(user, emailKey, {
+            ...finalProfile,
+            passwordConfirm: preferredProfile && preferredProfile.passwordConfirm ? preferredProfile.passwordConfirm : ""
+          });
         } catch (err) {
           showAuthMsg("تنبيه: تم الحفظ محلياً، لكن تعذّر حفظ البيانات في Firestore.", true);
         }
@@ -1631,7 +1616,7 @@
         setAccountStatusUI(true, "متصل");
         try { await sendEmailVerification(cred.user); } catch (_) {}
         const autoPin = await allocateUniquePinInFirebase(cred.user.uid, "");
-        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, pin: autoPin, role });
+        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, pin: autoPin, role, passwordConfirm });
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
         showAuthMsg(`تم إنشاء الحساب وتوليد PIN تلقائي في Firebase (${autoPin}). تم إرسال رابط التأكيد لبريدك.`, false);
@@ -1708,6 +1693,7 @@
           if (userSnap.exists()) savedPin = cleanPin((userSnap.data() || {}).pin) || savedPin;
         } catch (_) {}
         await releasePinInFirebase(uid, savedPin);
+        await deleteDoc(doc(db, "users", uid, "01", "password")).catch(() => {});
         await deleteDoc(doc(db, "users", uid)).catch(() => {});
         await deleteUser(currentAuthUser);
         manualLogoutInProgress = true;
