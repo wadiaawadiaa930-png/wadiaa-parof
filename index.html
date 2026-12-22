@@ -577,7 +577,7 @@
         </div>
 
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
-        <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً</button>
+        <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً مع PIN</button>
       </div>
 
       <div id="auth-forms-wrapper">
@@ -706,7 +706,9 @@
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
       PROFILE_KEY: "wadiaa_profile_v1",
       SESSION_KEY: "wadiaa_saved_session_v1",
-      APP_ROLE: "teacher"
+      APP_ROLE: "teacher",
+      SHARED_SCHOOL_ACROSS_TEACHERS: true,
+      REQUIRE_SCHOOL_AND_PIN_DECRYPT: true
     });
 
     const BASE_KEY = WADIAA_PROTOCOL.BASE_KEY;
@@ -895,7 +897,7 @@
               return { error: "تعذر فك التشفير — رقم المدرسة غير مطابق." };
             }
             const payloadPin = String(parsed.pin || "").trim();
-            if (payloadPin && payloadPin !== pin) {
+            if (!payloadPin || payloadPin !== pin) {
               return { error: "تعذر فك التشفير — رقم PIN غير مطابق." };
             }
             return { data: { url: parsed.url, ref: parsed.ref || "", pin: pin, schoolNum: schoolNum } };
@@ -921,7 +923,6 @@
         return null;
       }
 
-      // دعم الصيغة الموحّدة التلقائية WADIAA_UNIFIED:<school>:<pin>:<directorEnc>|<teacherEnc>
       if (trimmed.startsWith(UNIFIED_PREFIX)) {
         const rest = trimmed.slice(UNIFIED_PREFIX.length);
         const firstColon = rest.indexOf(":");
@@ -936,11 +937,11 @@
         const pipeIdx = layersPart.indexOf("|");
         const teacherEnc = pipeIdx >= 0 ? layersPart.slice(pipeIdx + 1).trim() : layersPart.trim();
 
-        if (qrSchool !== activeSchoolNum) {
+        if (!qrSchool || qrSchool !== activeSchoolNum) {
           showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
           return null;
         }
-        if (qrPin !== activePin) {
+        if (!qrPin || qrPin !== activePin) {
           showScanFeedback("تعذر فك التشفير — رقم PIN غير مطابق لحساب المعلم.", true);
           return null;
         }
@@ -950,7 +951,6 @@
         return null;
       }
 
-      // دعم الصيغة المباشرة WADIAA_PIN:<pin>:<teacherEnc> مع اشتراط تطابق رقم المدرسة و PIN
       if (trimmed.startsWith(PIN_PREFIX)) {
         const rest = trimmed.slice(PIN_PREFIX.length);
         const colonIdx = rest.indexOf(":");
@@ -958,7 +958,7 @@
         const qrPin = rest.slice(0, colonIdx).trim();
         const encodedPart = rest.slice(colonIdx + 1).trim();
 
-        if (qrPin !== activePin) {
+        if (!qrPin || qrPin !== activePin) {
           showScanFeedback("تعذر فك التشفير — رقم PIN غير مطابق لحساب المعلم.", true);
           return null;
         }
@@ -969,7 +969,6 @@
         return null;
       }
 
-      // رموز WADIAA_ENC الخاصة بالمدير فقط لا تُفتح في تطبيق المعلم
       if (trimmed.startsWith(PREFIX)) {
         showScanFeedback("هذا الرمز مخصّص لتطبيق المدير فقط (رقم المدرسة فقط).", true);
         return null;
@@ -1404,8 +1403,8 @@
       doc,
       getDoc,
       setDoc,
-      deleteDoc,
-      runTransaction
+      runTransaction,
+      writeBatch
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1421,6 +1420,7 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    const DIRECTORY_COLLECTION = "account_directory";
 
     try { await setPersistence(auth, browserLocalPersistence); } catch (_) {}
 
@@ -1483,6 +1483,7 @@
     }
 
     function showAuthMsg(text, isError) { authMsg.textContent = text; authMsg.className = isError ? "error" : "success"; }
+    function normalizeEmailKey(email) { return String(email || "").trim().toLowerCase(); }
     function cleanPin(val) { return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, ""); }
     function cleanSchoolNum(val) { return String(val || "").replace(/[^0-9]/g, ""); }
     function cleanText(val) { return String(val || "").trim().replace(/\s+/g, " "); }
@@ -1498,6 +1499,33 @@
         return String(100000 + (arr[0] % 900000));
       }
       return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    async function checkSharedAccountDirectory(email) {
+      const emailKey = normalizeEmailKey(email);
+      if (!emailKey) return { status: "invalid", message: "يرجى إدخال بريد إلكتروني صحيح." };
+      try {
+        const snap = await getDoc(doc(db, DIRECTORY_COLLECTION, emailKey));
+        if (!snap.exists()) return { status: "missing" };
+        const role = String(snap.data()?.appRole || "").trim().toLowerCase();
+        if (role && role !== "teacher") {
+          return { status: "wrong_app", role, message: "هذا البريد مسجّل كمدير ولا يمكن استخدامه في تطبيق المعلم." };
+        }
+        return { status: "ok", role: role || "teacher", uid: snap.data()?.uid || "" };
+      } catch (_) {
+        return { status: "unknown" };
+      }
+    }
+
+    async function claimTeacherDirectory(user) {
+      const emailKey = normalizeEmailKey(user && user.email);
+      if (!user || !user.uid || !emailKey) return;
+      await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), {
+        uid: user.uid,
+        appRole: "teacher",
+        emailVerified: true,
+        createdAt: Date.now()
+      }, { merge: true });
     }
 
     async function allocateUniquePinInFirebase(uid, previousPin) {
@@ -1518,7 +1546,7 @@
               uid,
               pin: candidate,
               allocatedAt: Date.now()
-            }, { merge: true });
+            }, { merge: false });
 
             if (prev && prev !== candidate) {
               const oldRef = doc(db, "pins", prev);
@@ -1534,7 +1562,7 @@
           console.warn("PIN transaction attempt failed:", err);
         }
       }
-      return generateSixDigitPin();
+      return "";
     }
 
     async function releasePinInFirebase(uid, pinCode) {
@@ -1568,7 +1596,7 @@
       try {
         localStorage.setItem("wadiaa_saved_session_v1", JSON.stringify({
           uid: user.uid,
-          email: (user.email || "").trim().toLowerCase(),
+          email: normalizeEmailKey(user.email),
           emailVerified: Boolean(user.emailVerified),
           updatedAt: Date.now()
         }));
@@ -1599,7 +1627,7 @@
       const cleanedSchool = cleanSchoolNum(schoolNum);
       try {
         await setDoc(doc(db, "users", currentAuthUser.uid), {
-          email: (currentAuthUser.email || "").trim().toLowerCase(),
+          email: normalizeEmailKey(currentAuthUser.email),
           schoolNum: cleanedSchool,
           schoolNumShared: true,
           emailVerified: true,
@@ -1658,6 +1686,7 @@
         updatedAt: Date.now()
       };
       await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+      await claimTeacherDirectory(user);
       return true;
     }
 
@@ -1682,7 +1711,7 @@
     }
 
     async function syncUserProfileAfterVerification(user, preferredProfile) {
-      const emailKey = (user.email || "").trim().toLowerCase();
+      const emailKey = normalizeEmailKey(user.email);
       const uidLocalKey = "wadiaa_user_profile_" + user.uid;
       const pendingDraft = preferredProfile || readPendingDraft(user.uid) || {};
 
@@ -1760,7 +1789,7 @@
       const lastName = cleanText(document.getElementById("signup-last-name").value);
       const section = cleanText(document.getElementById("signup-section").value);
       const schoolNum = cleanSchoolNum(document.getElementById("signup-school-num").value);
-      const email = document.getElementById("signup-email").value.trim().toLowerCase();
+      const email = normalizeEmailKey(document.getElementById("signup-email").value);
       const password = document.getElementById("signup-password").value;
       const passwordConfirm = document.getElementById("signup-password-confirm").value;
 
@@ -1769,6 +1798,10 @@
 
       if (signupSubmitBtn) signupSubmitBtn.disabled = true;
       try {
+        const dirCheck = await checkSharedAccountDirectory(email);
+        if (dirCheck.status === "wrong_app" || dirCheck.status === "ok") {
+          return showAuthMsg(dirCheck.message || "هذا البريد مسجّل مسبقاً.", true);
+        }
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         saveLocalSession(cred.user);
         savePendingDraft(cred.user.uid, { firstName, lastName, section, schoolNum, role });
@@ -1788,9 +1821,13 @@
       e.preventDefault();
       clearAuthMsg();
       window.__wadiaaRoleBlocked = false;
-      const email = document.getElementById("login-email").value.trim().toLowerCase();
+      const email = normalizeEmailKey(document.getElementById("login-email").value);
       if (loginSubmitBtn) loginSubmitBtn.disabled = true;
       try {
+        const dirCheck = await checkSharedAccountDirectory(email);
+        if (dirCheck.status === "wrong_app") {
+          return showAuthMsg(dirCheck.message, true);
+        }
         const cred = await signInWithEmailAndPassword(auth, email, document.getElementById("login-password").value);
         saveLocalSession(cred.user);
         const verified = Boolean(cred.user.emailVerified);
@@ -1812,7 +1849,7 @@
     });
 
     forgotBtn.addEventListener("click", async () => {
-      const email = document.getElementById("login-email").value.trim().toLowerCase();
+      const email = normalizeEmailKey(document.getElementById("login-email").value);
       if (!email) return showAuthMsg("أدخل بريدك الإلكتروني أولاً.", true);
       try {
         await sendPasswordResetEmail(auth, email);
@@ -1837,7 +1874,7 @@
 
     deleteBtn.addEventListener("click", async () => {
       if (!currentAuthUser || !currentAuthUser.email) return;
-      if (!confirm("هل أنت متأكد من رغبتك في حذف حسابك وجميع معلوماتك نهائياً؟")) return;
+      if (!confirm("هل أنت متأكد من رغبتك في حذف حسابك وجميع إعداداته ورمز PIN نهائياً؟")) return;
       const currentPassword = prompt("لحماية حسابك، يرجى إدخال كلمة المرور الحالية لتأكيد الحذف النهائي:");
       if (!currentPassword) return;
 
@@ -1846,13 +1883,19 @@
         const credential = EmailAuthProvider.credential(currentAuthUser.email, currentPassword);
         await reauthenticateWithCredential(currentAuthUser, credential);
         const uid = currentAuthUser.uid;
+        const emailKey = normalizeEmailKey(currentAuthUser.email);
         let savedPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
         try {
           const userSnap = await getDoc(doc(db, "users", uid));
           if (userSnap.exists()) savedPin = cleanPin((userSnap.data() || {}).pin) || savedPin;
         } catch (_) {}
         await releasePinInFirebase(uid, savedPin);
-        await deleteDoc(doc(db, "users", uid)).catch(() => {});
+
+        const batch = writeBatch(db);
+        batch.delete(doc(db, "users", uid));
+        if (emailKey) batch.delete(doc(db, DIRECTORY_COLLECTION, emailKey));
+        await batch.commit();
+
         await deleteUser(currentAuthUser);
         manualLogoutInProgress = true;
         clearPendingDraft(uid);
@@ -1863,7 +1906,7 @@
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
-        clearAuthMsg();
+        showAuthMsg("تم حذف الحساب وجميع إعداداته ورمز PIN نهائياً من Firebase.", false);
       } catch (err) {
         showAuthMsg("تعذر حذف الحساب: " + (err.code || err.message), true);
       } finally {
