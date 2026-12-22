@@ -578,10 +578,14 @@
         </div>
 
         <div id="session-pin-row" class="auth-field" style="display:none; margin-top:10px; margin-bottom:8px;">
-          <label for="session-pin-code">PIN (تسلسلي مع إعادة استخدام المحذوف)</label>
+          <label for="session-pin-code">PIN (مجمّد — تسلسلي مع إعادة استخدام المحذوف)</label>
           <div style="display:flex; gap:6px; align-items:center;">
             <input id="session-pin-code" type="text" dir="ltr" readonly disabled style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
-            <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">إعادة توليد</button>
+            <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">تغيير PIN</button>
+          </div>
+          <div id="manual-pin-change-panel" style="display:none; margin-top:8px; gap:6px;">
+            <input id="manual-pin-input" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="أدخل رقم PIN الجديد (أرقام فقط)" style="flex:1; padding:7px 9px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-size:12.5px;" />
+            <button id="btn-confirm-manual-pin" type="button" style="padding:7px 11px; border-radius:8px; border:none; background:var(--teal); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ PIN</button>
           </div>
         </div>
 
@@ -658,6 +662,10 @@
           <div class="auth-field">
             <label for="signup-section">القسم</label>
             <input id="signup-section" type="text" />
+          </div>
+          <div class="auth-field">
+            <label for="signup-pin-preview">رقم PIN (يُتولّد تلقائياً ومجمّد قبل إنشاء الحساب)</label>
+            <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="جاري التوليد..." style="font-family:'Inter',monospace; font-weight:700;" />
           </div>
           <div class="auth-field">
             <label for="signup-school-num">رقم المدرسة (يُسمح بتكراره بين المعلمين)</label>
@@ -1142,32 +1150,68 @@
       });
     }
 
+    const manualPinPanel = document.getElementById("manual-pin-change-panel");
+    const manualPinInput = document.getElementById("manual-pin-input");
+    const confirmManualPinBtn = document.getElementById("btn-confirm-manual-pin");
+    bindDigitsOnlyInput(manualPinInput);
+
     if (regenSessionPinBtnEl) {
       regenSessionPinBtnEl.addEventListener("click", async () => {
         if (!window.__wadiaaEmailVerified) {
-          showScanFeedback("يجب تأكيد البريد الإلكتروني أولاً قبل توليد أو تحديث PIN.", true);
+          showScanFeedback("يجب تأكيد البريد الإلكتروني أولاً قبل تغيير PIN.", true);
           return;
         }
         const hasExistingSchool = Boolean(getActiveSchoolNum());
         if (hasExistingSchool && !securityUnlockGranted) {
           setSecurityFieldsLockedUI(true);
-          showScanFeedback("يرجى تأكيد كلمة سر الحساب أولاً لإعادة توليد PIN.", true);
+          showScanFeedback("يرجى تأكيد كلمة سر الحساب أولاً لتغيير PIN.", true);
           return;
         }
-        if (typeof window.wadiaaRegenerateFirebasePin !== "function") return;
-        regenSessionPinBtnEl.disabled = true;
-        regenSessionPinBtnEl.textContent = "...";
+        if (manualPinPanel) {
+          const isOpen = manualPinPanel.style.display === "flex";
+          manualPinPanel.style.display = isOpen ? "none" : "flex";
+          if (!isOpen && manualPinInput) {
+            manualPinInput.value = "";
+            manualPinInput.focus();
+          }
+        }
+      });
+    }
+
+    if (confirmManualPinBtn && manualPinInput) {
+      confirmManualPinBtn.addEventListener("click", async () => {
+        if (!window.__wadiaaEmailVerified) {
+          showScanFeedback("يجب تأكيد البريد الإلكتروني أولاً قبل تغيير PIN.", true);
+          return;
+        }
+        const hasExistingSchool = Boolean(getActiveSchoolNum());
+        if (hasExistingSchool && !securityUnlockGranted) {
+          setSecurityFieldsLockedUI(true);
+          showScanFeedback("يرجى تأكيد كلمة سر الحساب أولاً لتغيير PIN.", true);
+          return;
+        }
+        const requestedPin = String(manualPinInput.value || "").replace(/[^0-9]/g, "");
+        if (!requestedPin || Number(requestedPin) < 1) {
+          showScanFeedback("أدخل رقم PIN صحيحاً (أكبر من أو يساوي 1).", true);
+          return;
+        }
+        if (typeof window.wadiaaSetCustomFirebasePin !== "function") return;
+        confirmManualPinBtn.disabled = true;
+        confirmManualPinBtn.textContent = "...";
         try {
-          const newPin = await window.wadiaaRegenerateFirebasePin();
-          securityUnlockGranted = false;
-          if (newPin) {
-            showScanFeedback(`تم تخصيص PIN جديد فريد: ${newPin}`, false);
+          const res = await window.wadiaaSetCustomFirebasePin(requestedPin);
+          if (res && res.ok) {
+            securityUnlockGranted = false;
+            if (manualPinPanel) manualPinPanel.style.display = "none";
+            manualPinInput.value = "";
+            setSecurityFieldsLockedUI(Boolean(getActiveSchoolNum()));
+            showScanFeedback(`تم تغيير PIN إلى: ${res.pin}`, false);
           } else {
-            showScanFeedback("تعذر توليد PIN جديد.", true);
+            showScanFeedback((res && res.message) || "تعذر تغيير PIN (قد يكون مستخدماً).", true);
           }
         } finally {
-          regenSessionPinBtnEl.disabled = false;
-          regenSessionPinBtnEl.textContent = "إعادة توليد";
+          confirmManualPinBtn.disabled = false;
+          confirmManualPinBtn.textContent = "حفظ PIN";
         }
       });
     }
@@ -1487,6 +1531,32 @@
 
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
+    const signupPinPreviewEl = document.getElementById("signup-pin-preview");
+    let previewedSignupPin = "";
+
+    async function previewNextSequentialPinForSignup() {
+      if (!signupPinPreviewEl) return;
+      try {
+        const metaSnap = await getDoc(PIN_COUNTER_DOC);
+        const metaData = metaSnap.exists() ? (metaSnap.data() || {}) : {};
+        const freePool = normalizeFreePool(metaData.freePool);
+        let nextSeq = Number(metaData.nextSeq || 1);
+        if (!Number.isSafeInteger(nextSeq) || nextSeq < 1) nextSeq = 1;
+        const candidate = freePool.length > 0 ? String(freePool[0]) : String(nextSeq);
+        previewedSignupPin = candidate;
+        signupPinPreviewEl.value = candidate;
+      } catch (_) {
+        const fallback = previewedSignupPin || "1";
+        previewedSignupPin = fallback;
+        signupPinPreviewEl.value = fallback;
+      }
+    }
+
+    previewNextSequentialPinForSignup();
+    signupTab?.addEventListener("click", () => {
+      previewNextSequentialPinForSignup();
+    });
+
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
     const accountChipLabel = document.getElementById("account-chip-label");
     const galleryDropzoneEl = document.querySelector(".gallery-dropzone");
@@ -1761,6 +1831,80 @@
       }
     };
 
+    window.wadiaaSetCustomFirebasePin = async function (requestedPin) {
+      if (!currentAuthUser || !currentAuthUser.emailVerified) {
+        return { ok: false, message: "يجب تأكيد البريد الإلكتروني أولاً." };
+      }
+      const uid = currentAuthUser.uid;
+      const targetPin = cleanPin(requestedPin);
+      if (!targetPin || !Number.isSafeInteger(Number(targetPin)) || Number(targetPin) < 1) {
+        return { ok: false, message: "رقم PIN غير صالح." };
+      }
+      const currentPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
+      try {
+        const result = await runTransaction(db, async (tx) => {
+          const targetRef = doc(db, "pins", targetPin);
+          const targetSnap = await tx.get(targetRef);
+          if (targetSnap.exists() && String((targetSnap.data() || {}).uid || "") !== uid) {
+            return { ok: false, message: "رقم PIN هذا مستخدم من طرف معلم آخر." };
+          }
+          const metaSnap = await tx.get(PIN_COUNTER_DOC);
+          const metaData = metaSnap.exists() ? (metaSnap.data() || {}) : {};
+          let nextSeq = Number(metaData.nextSeq || 1);
+          if (!Number.isSafeInteger(nextSeq) || nextSeq < 1) nextSeq = 1;
+          let freePool = normalizeFreePool(metaData.freePool).filter((n) => n !== Number(targetPin));
+
+          if (currentPin && currentPin !== targetPin && Number.isSafeInteger(Number(currentPin)) && Number(currentPin) >= 1) {
+            const oldRef = doc(db, "pins", currentPin);
+            const oldSnap = await tx.get(oldRef);
+            if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) {
+              tx.delete(oldRef);
+              freePool = normalizeFreePool([...freePool, Number(currentPin)]);
+            }
+          }
+
+          if (Number(targetPin) >= nextSeq) {
+            nextSeq = Number(targetPin) + 1;
+          }
+
+          tx.set(targetRef, {
+            uid,
+            pin: targetPin,
+            mode: "manual_unique",
+            allocatedAt: Date.now()
+          }, { merge: false });
+
+          tx.set(PIN_COUNTER_DOC, {
+            nextSeq,
+            freePool,
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          return { ok: true, pin: targetPin };
+        });
+
+        if (!result || !result.ok) return result || { ok: false, message: "تعذر حجز PIN." };
+
+        await setDoc(doc(db, "users", uid), {
+          pin: targetPin,
+          pinSource: "manual_unique",
+          emailVerified: true,
+          updatedAt: Date.now()
+        }, { merge: true });
+
+        const uidLocalKey = "wadiaa_user_profile_" + uid;
+        let cached = {};
+        try { cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}"); } catch (_) {}
+        const updated = { ...cached, pin: targetPin };
+        localStorage.setItem(uidLocalKey, JSON.stringify(updated));
+        window.wadiaaSyncProfile(updated);
+        return { ok: true, pin: targetPin };
+      } catch (err) {
+        console.warn("Manual PIN change failed:", err?.code, err?.message);
+        return { ok: false, message: "تعذر حفظ PIN في Firebase." };
+      }
+    };
+
     window.wadiaaRegenerateFirebasePin = async function () {
       if (!currentAuthUser || !currentAuthUser.emailVerified) return "";
       const uid = currentAuthUser.uid;
@@ -1920,7 +2064,7 @@
         }
         cred = await createUserWithEmailAndPassword(auth, email, password);
         saveLocalSession(cred.user);
-        savePendingDraft(cred.user.uid, { firstName, lastName, section, schoolNum, role });
+        savePendingDraft(cred.user.uid, { firstName, lastName, section, schoolNum, role, pin: previewedSignupPin });
         setAccountStatusUI(true, false, "بانتظار التفعيل");
         try { await sendEmailVerification(cred.user); } catch (_) {}
         await syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role });
