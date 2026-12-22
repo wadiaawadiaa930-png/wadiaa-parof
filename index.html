@@ -1512,7 +1512,8 @@
           return { status: "wrong_app", role, message: "هذا البريد مسجّل كمدير ولا يمكن استخدامه في تطبيق المعلم." };
         }
         return { status: "ok", role: role || "teacher", uid: snap.data()?.uid || "" };
-      } catch (_) {
+      } catch (err) {
+        console.error("checkSharedAccountDirectory error:", err?.code, err?.message);
         return { status: "unknown" };
       }
     }
@@ -1559,7 +1560,7 @@
           });
           if (allocated) return allocated;
         } catch (err) {
-          console.warn("PIN transaction attempt failed:", err);
+          console.warn("PIN transaction attempt failed:", err?.code, err?.message);
         }
       }
       return "";
@@ -1641,7 +1642,7 @@
         } catch (_) {}
         return true;
       } catch (err) {
-        console.warn("SchoolNum save failed:", err);
+        console.warn("SchoolNum save failed:", err?.code, err?.message);
         return false;
       }
     };
@@ -1742,7 +1743,7 @@
           role = cleanTeacherRole(d.role || role);
         }
       } catch (err) {
-        console.warn("Cloud read failed:", err);
+        console.warn("Cloud read failed:", err?.code, err?.message);
       }
 
       let cached = {};
@@ -1797,12 +1798,13 @@
       if (password !== passwordConfirm) return showAuthMsg("كلمتا المرور غير متطابقتين.", true);
 
       if (signupSubmitBtn) signupSubmitBtn.disabled = true;
+      let cred = null;
       try {
         const dirCheck = await checkSharedAccountDirectory(email);
         if (dirCheck.status === "wrong_app" || dirCheck.status === "ok") {
           return showAuthMsg(dirCheck.message || "هذا البريد مسجّل مسبقاً.", true);
         }
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        cred = await createUserWithEmailAndPassword(auth, email, password);
         saveLocalSession(cred.user);
         savePendingDraft(cred.user.uid, { firstName, lastName, section, schoolNum, role });
         setAccountStatusUI(true, false, "بانتظار التفعيل");
@@ -1810,7 +1812,11 @@
         await syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role });
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
+        showAuthMsg("تم إنشاء الحساب وإرسال رابط التفعيل.", false);
       } catch (err) {
+        if (cred?.user) {
+          try { await deleteUser(cred.user); } catch (_) {}
+        }
         showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
       } finally {
         if (signupSubmitBtn) signupSubmitBtn.disabled = false;
