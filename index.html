@@ -723,6 +723,7 @@
       UNIFIED_PREFIX: "WADIAA_UNIFIED:",
       DEFAULT_SOURCE_EMAIL: "wadiaawadiaa930@gmail.com",
       SOURCE_EMAIL_KEY: "wadiaa_authorized_source_email_v1",
+      SOURCE_VERIFIED_KEY: "wadiaa_authorized_source_verified_v1",
       PIN_PREFIX_DIGITS: "01",
       PIN_RANDOM_DIGITS: 4,
       SHARED_PIN_KEY: "wadiaa_frozen_pin_v2",
@@ -780,9 +781,18 @@
       return cached || WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL;
     }
 
-    window.wadiaaSetAuthorizedSourceEmail = function (email) {
+    function isAuthorizedSourceVerified() {
+      return localStorage.getItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY) === "1";
+    }
+
+    window.wadiaaSetAuthorizedSourceConfig = function (email, verified) {
       const cleaned = String(email || "").trim().toLowerCase();
       if (cleaned) localStorage.setItem(WADIAA_PROTOCOL.SOURCE_EMAIL_KEY, cleaned);
+      localStorage.setItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY, verified ? "1" : "0");
+    };
+
+    window.wadiaaSetAuthorizedSourceEmail = function (email) {
+      window.wadiaaSetAuthorizedSourceConfig(email, true);
     };
 
     window.wadiaaShowVerifiedOnce = function (uid) {
@@ -939,6 +949,7 @@
 
     function tryDecryptTeacherLayer(encodedPart, schoolNum, pin) {
       const authorizedEmail = getAuthorizedSourceEmail();
+      const sourceVerified = isAuthorizedSourceVerified();
       const candidateKeys = [
         `${BASE_KEY}:SCHOOL:${schoolNum}:${pin}`,
         `${BASE_KEY}:${pin}:${schoolNum}`,
@@ -958,8 +969,8 @@
               return { error: "تعذر فك التشفير — رقم PIN غير مطابق." };
             }
             const sourceEmail = String(parsed.sourceEmail || "").trim().toLowerCase();
-            if (!sourceEmail || sourceEmail !== authorizedEmail || parsed.verified !== true) {
-              return { error: `تم رفض الملف: لم يصدر من الحساب المعتمد (${authorizedEmail}).` };
+            if (!sourceVerified || !sourceEmail || sourceEmail !== authorizedEmail || parsed.verified !== true) {
+              return { error: `تم رفض الملف: لم يصدر من الحساب المعتمد (${authorizedEmail}) في Firebase.` };
             }
             return { data: { url: parsed.url, ref: parsed.ref || "", pin: pin, schoolNum: schoolNum, sourceEmail } };
           }
@@ -980,6 +991,10 @@
       }
       if (!activePin) {
         showScanFeedback("يجب تأكيد البريد الإلكتروني وتفعيل رقم PIN الخاص بحساب المعلم لفك تشفير الرمز.", true);
+        return null;
+      }
+      if (!isAuthorizedSourceVerified()) {
+        showScanFeedback("تعذر التحقق من مصدر المولد المعتمد في Firebase.", true);
         return null;
       }
 
@@ -1366,12 +1381,22 @@
     async function loadAuthorizedSourceFromFirestore() {
       try {
         const snap = await getDoc(SOURCE_CONFIG_DOC);
-        if (snap.exists()) {
-          const email = String((snap.data() || {}).authorizedEmail || "").trim().toLowerCase();
-          if (email) window.wadiaaSetAuthorizedSourceEmail(email);
+        if (!snap.exists()) {
+          window.wadiaaSetAuthorizedSourceConfig("wadiaawadiaa930@gmail.com", false);
+          return { ok: false, email: "wadiaawadiaa930@gmail.com" };
         }
-      } catch (_) {}
+        const data = snap.data() || {};
+        const email = String(data.authorizedEmail || "wadiaawadiaa930@gmail.com").trim().toLowerCase();
+        const verified = Boolean(data.verified && email);
+        window.wadiaaSetAuthorizedSourceConfig(email, verified);
+        return { ok: verified, email };
+      } catch (_) {
+        window.wadiaaSetAuthorizedSourceConfig("wadiaawadiaa930@gmail.com", false);
+        return { ok: false, email: "wadiaawadiaa930@gmail.com" };
+      }
     }
+
+    loadAuthorizedSourceFromFirestore();
 
     const signupPinPreviewEl = document.getElementById("signup-pin-preview");
     let previewedSignupPin = generateBoundedPin01();
