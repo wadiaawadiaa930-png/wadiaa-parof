@@ -304,8 +304,8 @@
       align-items: center;
       justify-content: center;
       width: 100%;
-      min-height: 230px;
-      padding: 28px 18px;
+      min-height: 210px;
+      padding: 24px 18px;
       border-radius: 18px;
       border: 2px dashed var(--teal);
       background-color: #f7fbfa;
@@ -316,7 +316,32 @@
 
     .gallery-title { margin: 12px 0 4px; font-size: 15px; font-weight: 800; color: var(--navy); }
     .gallery-hint { margin: 0; font-size: 13px; font-weight: 600; color: var(--teal); }
-    #gallery-file-input { display: none; }
+    #gallery-file-input, #gallery-camera-input { display: none; }
+
+    .gallery-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .gallery-action-btn {
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .gallery-action-btn.primary {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
 
     .auth-modal-backdrop {
       display: none;
@@ -500,10 +525,16 @@
             <circle cx="8.5" cy="9.5" r="1.5" />
             <path d="M21 15l-5-5L5 20" />
           </svg>
-          <p class="gallery-title">اختر صورة من المعرض</p>
+          <p class="gallery-title">اختر صورة من المعرض أو التقط بالكاميرا</p>
           <p class="gallery-hint">PNG, JPG, WEBP</p>
         </label>
         <input id="gallery-file-input" type="file" accept="image/*" />
+        <input id="gallery-camera-input" type="file" accept="image/*" capture="environment" />
+
+        <div class="gallery-actions-row">
+          <button id="btn-gallery-pick" class="gallery-action-btn" type="button">اختيار من المعرض</button>
+          <button id="btn-gallery-capture" class="gallery-action-btn primary" type="button">تصوير بالكاميرا</button>
+        </div>
       </section>
 
       <div id="scan-feedback" class="scan-feedback" role="status" aria-live="polite"></div>
@@ -539,7 +570,7 @@
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
 
         <div id="verify-alert-box" style="display:none; margin-top:8px; padding:8px; background:#fff3cd; border:1px solid #ffeeba; border-radius:8px; color:#856404; font-size:12px;">
-          لم يتم تأكيد بريدك الإلكتروني بعد.<br />
+          لم يتم تأكيد بريدك الإلكتروني بعد (PIN مجمّد حتى التأكيد).<br />
           <div style="margin-top:6px; display:flex; gap:6px;">
             <button id="btn-resend-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">إعادة إرسال الرابط</button>
             <button id="btn-check-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">تم التأكيد؟ تحقّق ومزامنة</button>
@@ -547,7 +578,7 @@
         </div>
 
         <div id="session-pin-row" class="auth-field" style="display:none; margin-top:10px; margin-bottom:8px;">
-          <label for="session-pin-code">PIN</label>
+          <label for="session-pin-code">PIN (تسلسلي مع إعادة استخدام المحذوف)</label>
           <div style="display:flex; gap:6px; align-items:center;">
             <input id="session-pin-code" type="text" dir="ltr" readonly disabled style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
             <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">إعادة توليد</button>
@@ -1130,7 +1161,7 @@
           const newPin = await window.wadiaaRegenerateFirebasePin();
           securityUnlockGranted = false;
           if (newPin) {
-            showScanFeedback(`تم توليد PIN جديد وفريد: ${newPin}`, false);
+            showScanFeedback(`تم تخصيص PIN جديد فريد: ${newPin}`, false);
           } else {
             showScanFeedback("تعذر توليد PIN جديد.", true);
           }
@@ -1177,6 +1208,9 @@
     const cameraPrompt = document.getElementById("camera-prompt");
     const cameraPromptText = document.getElementById("camera-prompt-text");
     const galleryFileInput = document.getElementById("gallery-file-input");
+    const galleryCameraInput = document.getElementById("gallery-camera-input");
+    const btnGalleryPick = document.getElementById("btn-gallery-pick");
+    const btnGalleryCapture = document.getElementById("btn-gallery-capture");
     const fileStatusMsg = document.getElementById("file-status-msg");
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
@@ -1352,6 +1386,7 @@
       panelGallery.classList.add("active");
       panelCamera.classList.remove("active");
       galleryFileInput.value = "";
+      galleryCameraInput.value = "";
       if (!isAccountReady()) promptAuthRequired();
     });
     cameraViewport.addEventListener("click", () => {
@@ -1366,11 +1401,34 @@
       });
     }
 
+    if (btnGalleryPick) {
+      btnGalleryPick.addEventListener("click", () => {
+        if (!isAccountReady()) { promptAuthRequired(); return; }
+        galleryFileInput.value = "";
+        galleryFileInput.click();
+      });
+    }
+
+    if (btnGalleryCapture) {
+      btnGalleryCapture.addEventListener("click", () => {
+        if (!isAccountReady()) { promptAuthRequired(); return; }
+        galleryCameraInput.value = "";
+        galleryCameraInput.click();
+      });
+    }
+
     galleryFileInput.addEventListener("change", (e) => {
       if (!isAccountReady()) { e.preventDefault(); galleryFileInput.value = ""; promptAuthRequired(); return; }
       const f = e.target.files && e.target.files[0];
       if (f) scanGalleryFile(f);
     });
+
+    galleryCameraInput.addEventListener("change", (e) => {
+      if (!isAccountReady()) { e.preventDefault(); galleryCameraInput.value = ""; promptAuthRequired(); return; }
+      const f = e.target.files && e.target.files[0];
+      if (f) scanGalleryFile(f);
+    });
+
     backToScanBtn.addEventListener("click", () => { fileStatusMsg.classList.remove("visible"); filePage.classList.remove("active"); fileFrame.src = "about:blank"; scannerScreen.style.display = "flex"; setCameraPrompt(DEFAULT_CAMERA_LABEL); });
 
     window.wadiaaProcessPendingQr = () => {
@@ -1424,9 +1482,10 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
     const DIRECTORY_COLLECTION = "account_directory";
+    const PIN_COUNTER_DOC = doc(db, "pin_meta", "teacher_counter");
     const PIN_ALLOC_TIMEOUT_MS = 3000;
 
-    try { await setPersistence(auth, browserLocalPersistence); } catch (_) {}
+    setPersistence(auth, browserLocalPersistence).catch(() => {});
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
     const accountChipLabel = document.getElementById("account-chip-label");
@@ -1488,7 +1547,7 @@
 
     function showAuthMsg(text, isError) { authMsg.textContent = text; authMsg.className = isError ? "error" : "success"; }
     function normalizeEmailKey(email) { return String(email || "").trim().toLowerCase(); }
-    function cleanPin(val) { return String(val || "").trim().replace(/[^a-zA-Z0-9_-]/g, ""); }
+    function cleanPin(val) { return String(val || "").trim().replace(/[^0-9]/g, ""); }
     function cleanSchoolNum(val) { return String(val || "").replace(/[^0-9]/g, ""); }
     function cleanText(val) { return String(val || "").trim().replace(/\s+/g, " "); }
     function cleanTeacherRole(val) { return val === "female" ? "female" : "male"; }
@@ -1496,13 +1555,13 @@
       const r = String(val || "").trim().toLowerCase();
       return r === "director" || r === "principal" || r === "admin";
     }
-    function generateSixDigitPin() {
-      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
-        const arr = new Uint32Array(1);
-        window.crypto.getRandomValues(arr);
-        return String(100000 + (arr[0] % 900000));
-      }
-      return String(Math.floor(100000 + Math.random() * 900000));
+
+    function normalizeFreePool(arr) {
+      if (!Array.isArray(arr)) return [];
+      const nums = arr
+        .map((n) => Number(String(n || "").replace(/[^0-9]/g, "")))
+        .filter((n) => Number.isSafeInteger(n) && n >= 1);
+      return Array.from(new Set(nums)).sort((a, b) => a - b);
     }
 
     async function checkSharedAccountDirectory(email) {
@@ -1533,60 +1592,106 @@
       }, { merge: true });
     }
 
-    async function allocateUniquePinInFirebase(uid, previousPin) {
+    /**
+     * Sequential PIN allocator starting from 1 with gap reuse:
+     * 1) If `pin_meta/teacher_counter` has recycled `freePool` numbers, pop the smallest free PIN.
+     * 2) Otherwise increment `nextSeq` (starts at 1) with no upper cap.
+     * 3) Reserve in `pins/{pin}` and release `previousPin` back into `freePool` if regenerating.
+     */
+    async function allocateSequentialPinInFirebase(uid, previousPin) {
       const prev = cleanPin(previousPin);
-      const deadline = Date.now() + PIN_ALLOC_TIMEOUT_MS;
-      for (let attempt = 0; attempt < 15 && Date.now() < deadline; attempt++) {
-        const candidate = generateSixDigitPin();
-        try {
-          const remainingMs = Math.max(250, deadline - Date.now());
-          const allocated = await Promise.race([
-            runTransaction(db, async (tx) => {
-              const pinRef = doc(db, "pins", candidate);
-              const pinSnap = await tx.get(pinRef);
-              if (pinSnap.exists()) {
-                const ownerUid = String((pinSnap.data() || {}).uid || "");
-                if (ownerUid && ownerUid !== uid) {
-                  return null;
-                }
-              }
-              tx.set(pinRef, {
-                uid,
-                pin: candidate,
-                allocatedAt: Date.now()
-              }, { merge: false });
+      try {
+        const allocated = await Promise.race([
+          runTransaction(db, async (tx) => {
+            const metaSnap = await tx.get(PIN_COUNTER_DOC);
+            const metaData = metaSnap.exists() ? (metaSnap.data() || {}) : {};
+            let nextSeq = Number(metaData.nextSeq || 1);
+            if (!Number.isSafeInteger(nextSeq) || nextSeq < 1) nextSeq = 1;
+            let freePool = normalizeFreePool(metaData.freePool);
 
-              if (prev && prev !== candidate) {
-                const oldRef = doc(db, "pins", prev);
-                const oldSnap = await tx.get(oldRef);
-                if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) {
-                  tx.delete(oldRef);
+            // Recycle previousPin into freePool if releasing during regeneration
+            if (prev && Number.isSafeInteger(Number(prev)) && Number(prev) >= 1) {
+              const oldRef = doc(db, "pins", prev);
+              const oldSnap = await tx.get(oldRef);
+              if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) {
+                tx.delete(oldRef);
+                freePool = normalizeFreePool([...freePool, Number(prev)]);
+              }
+            }
+
+            let chosenNum = null;
+            while (freePool.length > 0) {
+              const candidateNum = freePool.shift();
+              const candidatePin = String(candidateNum);
+              const pinRef = doc(db, "pins", candidatePin);
+              const pinSnap = await tx.get(pinRef);
+              if (!pinSnap.exists() || String((pinSnap.data() || {}).uid || "") === uid) {
+                chosenNum = candidateNum;
+                break;
+              }
+            }
+
+            if (chosenNum === null) {
+              while (true) {
+                const candidatePin = String(nextSeq);
+                const pinRef = doc(db, "pins", candidatePin);
+                const pinSnap = await tx.get(pinRef);
+                nextSeq += 1;
+                if (!pinSnap.exists() || String((pinSnap.data() || {}).uid || "") === uid) {
+                  chosenNum = Number(candidatePin);
+                  break;
                 }
               }
-              return candidate;
-            }),
-            new Promise((_, reject) => setTimeout(() => reject(new Error("PIN_TIMEOUT")), remainingMs))
-          ]);
-          if (allocated) return allocated;
-        } catch (err) {
-          console.warn("PIN transaction attempt failed:", err?.code, err?.message);
-        }
+            }
+
+            const finalPin = String(chosenNum);
+            tx.set(doc(db, "pins", finalPin), {
+              uid,
+              pin: finalPin,
+              mode: "sequential_recycled",
+              allocatedAt: Date.now()
+            }, { merge: false });
+
+            tx.set(PIN_COUNTER_DOC, {
+              nextSeq,
+              freePool,
+              updatedAt: Date.now()
+            }, { merge: true });
+
+            return finalPin;
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("PIN_TIMEOUT")), PIN_ALLOC_TIMEOUT_MS))
+        ]);
+        return allocated || "";
+      } catch (err) {
+        console.warn("Sequential PIN allocation failed:", err?.code, err?.message);
+        return "";
       }
-      return "";
     }
 
-    async function releasePinInFirebase(uid, pinCode) {
+    async function releasePinToPoolInFirebase(uid, pinCode) {
       const cleaned = cleanPin(pinCode);
       if (!cleaned || !uid) return;
-      try {
-        await runTransaction(db, async (tx) => {
-          const pinRef = doc(db, "pins", cleaned);
-          const snap = await tx.get(pinRef);
-          if (snap.exists() && String((snap.data() || {}).uid || "") === uid) {
-            tx.delete(pinRef);
-          }
-        });
-      } catch (_) {}
+      const pinNum = Number(cleaned);
+      await runTransaction(db, async (tx) => {
+        const pinRef = doc(db, "pins", cleaned);
+        const snap = await tx.get(pinRef);
+        if (snap.exists() && String((snap.data() || {}).uid || "") === uid) {
+          tx.delete(pinRef);
+        }
+        if (Number.isSafeInteger(pinNum) && pinNum >= 1) {
+          const metaSnap = await tx.get(PIN_COUNTER_DOC);
+          const metaData = metaSnap.exists() ? (metaSnap.data() || {}) : {};
+          let nextSeq = Number(metaData.nextSeq || 1);
+          if (!Number.isSafeInteger(nextSeq) || nextSeq < 1) nextSeq = 1;
+          const freePool = normalizeFreePool([...(metaData.freePool || []), pinNum]);
+          tx.set(PIN_COUNTER_DOC, {
+            nextSeq,
+            freePool,
+            updatedAt: Date.now()
+          }, { merge: true });
+        }
+      });
     }
 
     function setAccountStatusUI(isSignedIn, isVerified, labelText) {
@@ -1660,11 +1765,11 @@
       if (!currentAuthUser || !currentAuthUser.emailVerified) return "";
       const uid = currentAuthUser.uid;
       const currentPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
-      const newPin = await allocateUniquePinInFirebase(uid, currentPin);
+      const newPin = await allocateSequentialPinInFirebase(uid, currentPin);
       if (!newPin) return "";
       await setDoc(doc(db, "users", uid), {
         pin: newPin,
-        pinSource: "auto",
+        pinSource: "sequential_recycled",
         emailVerified: true,
         updatedAt: Date.now()
       }, { merge: true });
@@ -1683,7 +1788,7 @@
         uid: user.uid,
         email: emailKey,
         pin: profile.pin || "",
-        pinSource: "auto",
+        pinSource: "sequential_recycled",
         schoolNum: profile.schoolNum || "",
         schoolNumShared: true,
         firstName: profile.firstName || "",
@@ -1770,7 +1875,7 @@
       }
 
       if (!foundPin && cloudReachable) {
-        foundPin = await allocateUniquePinInFirebase(user.uid, "");
+        foundPin = await allocateSequentialPinInFirebase(user.uid, "");
       }
 
       const finalProfile = { pin: foundPin, schoolNum, firstName, lastName, section, role };
@@ -1895,21 +2000,30 @@
       deleteBtn.disabled = true;
       deleteBtn.textContent = "جاري الحذف...";
       try {
-        const uid = currentAuthUser.uid;
-        const emailKey = normalizeEmailKey(currentAuthUser.email);
+        const userRef = currentAuthUser;
+        const uid = userRef.uid;
+        const emailKey = normalizeEmailKey(userRef.email);
         let savedPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
         try {
           const userSnap = await getDoc(doc(db, "users", uid));
           if (userSnap.exists()) savedPin = cleanPin((userSnap.data() || {}).pin) || savedPin;
         } catch (_) {}
 
-        await deleteUser(currentAuthUser);
+        // 1) Release PIN into recycled pool & delete Firestore docs BEFORE deleting Firebase Auth user
+        let firestoreCleanupFailed = false;
+        try {
+          await releasePinToPoolInFirebase(uid, savedPin);
+          const batch = writeBatch(db);
+          batch.delete(doc(db, "users", uid));
+          if (emailKey) batch.delete(doc(db, DIRECTORY_COLLECTION, emailKey));
+          await batch.commit();
+        } catch (dbErr) {
+          firestoreCleanupFailed = true;
+          console.warn("Firestore cleanup before auth delete failed:", dbErr?.code, dbErr?.message);
+        }
 
-        await releasePinInFirebase(uid, savedPin);
-        const batch = writeBatch(db);
-        batch.delete(doc(db, "users", uid));
-        if (emailKey) batch.delete(doc(db, DIRECTORY_COLLECTION, emailKey));
-        try { await batch.commit(); } catch (_) {}
+        // 2) Delete Firebase Auth user
+        await deleteUser(userRef);
 
         manualLogoutInProgress = true;
         clearPendingDraft(uid);
@@ -1920,7 +2034,12 @@
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
-        showAuthMsg("تم حذف الحساب وجميع إعداداته ورمز PIN نهائياً.", false);
+
+        if (firestoreCleanupFailed) {
+          showAuthMsg("تم حذف الحساب من المصادقة، لكن تعذّر تنظيف بعض سجلات Firestore (تحقق من القواعد).", true);
+        } else {
+          showAuthMsg("تم حذف الحساب وإعادة PIN إلى قائمة الأرقام المتاحة نهائياً.", false);
+        }
       } catch (err) {
         if (err && err.code === "auth/requires-recent-login") {
           showAuthMsg("لأسباب أمنية، سجّل الخروج ثم ادخل مجدداً ثم اضغط حذف الحساب.", true);
