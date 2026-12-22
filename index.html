@@ -366,6 +366,7 @@
     .profile-item { background: #ffffff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
     .profile-label { font-size: 11px; font-weight: 700; color: var(--muted); }
     .profile-value { font-size: 13.5px; font-weight: 800; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .save-both-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: var(--teal); color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     .auth-delete-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #7c2d12; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
@@ -534,6 +535,7 @@
             <input id="session-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
             <button id="btn-save-school-num" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--teal); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ الرقم</button>
           </div>
+          <button id="btn-save-security-both" class="save-both-btn" type="button">حفظ PIN والرقم معاً</button>
 
           <div id="security-locked-note" class="security-note">
             تغيير PIN ورقم المدرسة محمي بكلمة سر الحساب.
@@ -607,7 +609,7 @@
             <input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required />
           </div>
           <div class="auth-field">
-            <label for="signup-pin">PIN الحساب (مُولّد تلقائياً — يمكنك تعديله)</label>
+            <label for="signup-pin">PIN الحساب (مُدخل تلقائياً وفريد — يمكنك تعديله)</label>
             <div class="pin-input-row">
               <input id="signup-pin" type="text" inputmode="numeric" pattern="[0-9a-zA-Z_-]{4,16}" dir="ltr" placeholder="123456" required />
               <button id="btn-regen-signup-pin" class="pin-regen-btn" type="button">توليد</button>
@@ -705,6 +707,7 @@
     const sessionPinInput = document.getElementById("session-pin-code");
     const saveSchoolBtnEl = document.getElementById("btn-save-school-num");
     const savePinBtnEl = document.getElementById("btn-save-pin-code");
+    const saveBothBtnEl = document.getElementById("btn-save-security-both");
     const securityLockedNote = document.getElementById("security-locked-note");
     const signupPinInput = document.getElementById("signup-pin");
     const regenSignupPinBtn = document.getElementById("btn-regen-signup-pin");
@@ -725,11 +728,15 @@
       return String(Math.floor(100000 + Math.random() * 900000));
     }
 
-    function ensureSignupPinGenerated(forceNew) {
+    async function ensureSignupPinGenerated(forceNew) {
       if (!signupPinInput) return;
       const current = String(signupPinInput.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
       if (forceNew || !current) {
-        signupPinInput.value = generateSixDigitPin();
+        if (typeof window.wadiaaGenerateUniquePin === "function") {
+          signupPinInput.value = await window.wadiaaGenerateUniquePin(null);
+        } else {
+          signupPinInput.value = generateSixDigitPin();
+        }
       }
     }
 
@@ -741,9 +748,16 @@
     }
 
     if (regenSignupPinBtn) {
-      regenSignupPinBtn.addEventListener("click", () => {
-        ensureSignupPinGenerated(true);
-        if (signupPinInput) signupPinInput.focus();
+      regenSignupPinBtn.addEventListener("click", async () => {
+        regenSignupPinBtn.disabled = true;
+        regenSignupPinBtn.textContent = "...";
+        try {
+          await ensureSignupPinGenerated(true);
+          if (signupPinInput) signupPinInput.focus();
+        } finally {
+          regenSignupPinBtn.disabled = false;
+          regenSignupPinBtn.textContent = "توليد";
+        }
       });
     }
 
@@ -765,10 +779,14 @@
         savePinBtnEl.style.display = locked ? "none" : "inline-block";
         savePinBtnEl.disabled = locked;
       }
+      if (saveBothBtnEl) {
+        saveBothBtnEl.style.display = locked ? "none" : "block";
+        saveBothBtnEl.disabled = locked;
+      }
       if (securityLockedNote) {
         securityLockedNote.style.display = hasExistingValues ? "block" : "none";
         securityLockedNote.textContent = securityUnlockGranted
-          ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل PIN ورقم المدرسة ثم حفظهما."
+          ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل PIN ورقم المدرسة معاً ثم حفظهما."
           : "تغيير PIN ورقم المدرسة مقفل ويتطلب كلمة سر الحساب.";
       }
       if (toggleSecurityUnlockBtn) {
@@ -1031,7 +1049,7 @@
           securityUnlockPasswordInput.value = "";
           setSecurityFieldsLockedUI(true);
           if (sessionPinInput) sessionPinInput.focus();
-          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل PIN ورقم المدرسة.", false);
+          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل PIN ورقم المدرسة معاً.", false);
         } finally {
           confirmSecurityUnlockBtn.disabled = false;
         }
@@ -1049,17 +1067,25 @@
       const nextPin = String((sessionPinInput && sessionPinInput.value) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
       const nextSchool = String((sessionSchoolInput && sessionSchoolInput.value) || "").replace(/[^0-9]/g, "");
 
-      if (mode === "pin" && nextPin.length < 4) {
+      if ((mode === "pin" || mode === "both") && nextPin.length < 4) {
         showScanFeedback("يرجى إدخال رمز PIN صحيح (4 أحرف/أرقام على الأقل).", true);
         return;
       }
-      if (mode === "school" && !nextSchool) {
+      if ((mode === "school" || mode === "both") && !nextSchool) {
         showScanFeedback("يرجى إدخال رقم مدرسة صحيح.", true);
         return;
       }
 
       const finalPin = nextPin || getActivePin();
       const finalSchool = nextSchool || getActiveSchoolNum();
+
+      if ((mode === "pin" || mode === "both") && typeof window.wadiaaCheckPinAvailable === "function") {
+        const available = await window.wadiaaCheckPinAvailable(finalPin);
+        if (!available) {
+          showScanFeedback("رقم PIN هذا مستخدم بالفعل لحساب معلم أو معلمة آخر، اختر رقماً مختلفاً.", true);
+          return;
+        }
+      }
 
       securityUnlockGranted = false;
       localStorage.setItem(PIN_STORAGE_KEY, finalPin);
@@ -1079,15 +1105,18 @@
       }
 
       showScanFeedback(
-        mode === "pin"
-          ? `تم تحديث PIN الحساب (${finalPin}) بنجاح.`
-          : `تم تحديث رقم المدرسة (${finalSchool}) بنجاح.`,
+        mode === "both"
+          ? `تم تحديث PIN (${finalPin}) ورقم المدرسة (${finalSchool}) معاً بنجاح.`
+          : mode === "pin"
+            ? `تم تحديث PIN الحساب (${finalPin}) بنجاح.`
+            : `تم تحديث رقم المدرسة (${finalSchool}) بنجاح.`,
         false
       );
     }
 
     if (savePinBtnEl) savePinBtnEl.addEventListener("click", () => saveSecurityFields("pin"));
     if (saveSchoolBtnEl) saveSchoolBtnEl.addEventListener("click", () => saveSecurityFields("school"));
+    if (saveBothBtnEl) saveBothBtnEl.addEventListener("click", () => saveSecurityFields("both"));
 
     function switchAuthTab(mode) {
       const isSignup = mode === "signup";
@@ -1350,7 +1379,11 @@
       doc,
       getDoc,
       setDoc,
-      deleteDoc
+      deleteDoc,
+      collection,
+      query,
+      where,
+      getDocs
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1407,6 +1440,39 @@
       }
       return String(Math.floor(100000 + Math.random() * 900000));
     }
+
+    async function isPinTakenByAnotherUser(pinCode, excludeUid) {
+      const cleaned = cleanPin(pinCode);
+      if (!cleaned) return false;
+      try {
+        const q = query(collection(db, "users"), where("pin", "==", cleaned));
+        const snap = await getDocs(q);
+        for (const docSnap of snap.docs) {
+          if (!excludeUid || docSnap.id !== excludeUid) {
+            return true;
+          }
+        }
+        return false;
+      } catch (err) {
+        console.warn("PIN uniqueness check failed:", err);
+        return false;
+      }
+    }
+
+    async function generateUniqueSixDigitPin(excludeUid) {
+      for (let attempt = 0; attempt < 25; attempt++) {
+        const candidate = generateSixDigitPin();
+        const taken = await isPinTakenByAnotherUser(candidate, excludeUid);
+        if (!taken) return candidate;
+      }
+      return generateSixDigitPin();
+    }
+
+    window.wadiaaGenerateUniquePin = (excludeUid) => generateUniqueSixDigitPin(excludeUid || (currentAuthUser && currentAuthUser.uid) || null);
+    window.wadiaaCheckPinAvailable = async (pinCode) => {
+      const uid = currentAuthUser ? currentAuthUser.uid : null;
+      return !(await isPinTakenByAnotherUser(pinCode, uid));
+    };
 
     function setAccountStatusUI(isSignedIn, labelText) {
       window.__wadiaaSignedIn = Boolean(isSignedIn);
@@ -1549,7 +1615,12 @@
       role = cleanTeacherRole((preferredProfile && preferredProfile.role) || cached.role || role || "male");
 
       if (!foundPin && allowCreateIfMissing) {
-        foundPin = cleanPin(preferredProfile && preferredProfile.pin) || cleanPin(cached.pin) || generateSixDigitPin();
+        const candidatePin = cleanPin(preferredProfile && preferredProfile.pin) || cleanPin(cached.pin);
+        if (candidatePin && !(await isPinTakenByAnotherUser(candidatePin, user.uid))) {
+          foundPin = candidatePin;
+        } else {
+          foundPin = await generateUniqueSixDigitPin(user.uid);
+        }
       }
 
       const finalProfile = { pin: foundPin, schoolNum, firstName, lastName, section, role };
@@ -1579,7 +1650,7 @@
       const pinInputEl = document.getElementById("signup-pin");
       let pin = cleanPin(pinInputEl && pinInputEl.value);
       if (!pin) {
-        pin = generateSixDigitPin();
+        pin = await generateUniqueSixDigitPin(null);
         if (pinInputEl) pinInputEl.value = pin;
       }
       if (pin.length < 4) return showAuthMsg("يرجى إدخال رمز PIN صحيح (4 أحرف/أرقام على الأقل).", true);
@@ -1592,6 +1663,13 @@
 
       if (signupSubmitBtn) signupSubmitBtn.disabled = true;
       try {
+        const takenBeforeSignup = await isPinTakenByAnotherUser(pin, null);
+        if (takenBeforeSignup) {
+          const freshPin = await generateUniqueSixDigitPin(null);
+          if (pinInputEl) pinInputEl.value = freshPin;
+          return showAuthMsg(`رقم PIN (${pin}) مستخدم بالفعل لحساب آخر. تم توليد رقم فريد (${freshPin}) — اضغط إنشاء الحساب مرة أخرى.`, true);
+        }
+
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         saveLocalSession(cred.user);
         setAccountStatusUI(true, "متصل");
