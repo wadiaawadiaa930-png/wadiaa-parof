@@ -517,7 +517,7 @@
         </div>
 
         <div class="auth-field" style="margin-top:8px; margin-bottom:0;">
-          <label for="session-school-num">رقم المدرسة</label>
+          <label for="session-school-num">رقم المدرسة (مشترك بين المعلمين)</label>
           <div style="display:flex; gap:6px;">
             <input id="session-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
             <button id="btn-save-school-num" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--teal); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ الرقم</button>
@@ -591,7 +591,7 @@
             <input id="signup-section" type="text" />
           </div>
           <div class="auth-field">
-            <label for="signup-school-num">رقم المدرسة</label>
+            <label for="signup-school-num">رقم المدرسة (يُسمح بتكراره بين المعلمين)</label>
             <input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required />
           </div>
           <div class="auth-field">
@@ -712,7 +712,7 @@
       if (securityLockedNote) {
         securityLockedNote.style.display = hasExistingSchool ? "block" : "none";
         securityLockedNote.textContent = securityUnlockGranted
-          ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل رقم المدرسة أو إعادة توليد PIN من Firebase."
+          ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل رقم المدرسة (يُسمح بتكراره) أو إعادة توليد PIN."
           : "تعديل رقم المدرسة وإعادة توليد PIN مقفلان ويتطلبان كلمة سر الحساب.";
       }
       if (toggleSecurityUnlockBtn) {
@@ -824,16 +824,11 @@
         const qrPin = rest.slice(0, colonIdx).trim();
         const encodedPart = rest.slice(colonIdx + 1).trim();
 
-        if (!activePin || activePin !== qrPin) {
-          showScanFeedback("تعذر فك التشفير — PIN الحساب غير مطابق للرمز.", true);
-          return null;
-        }
-
         const candidateKeys = [
           `${BASE_KEY}:SCHOOL:${activeSchoolNum}:${qrPin}`,
           `${BASE_KEY}:SCHOOL:${activeSchoolNum}`,
           `${BASE_KEY}:${qrPin}:${activeSchoolNum}`,
-          `${BASE_KEY}:${activePin}:${activeSchoolNum}:${SECRET_KEY}`,
+          `${BASE_KEY}:${qrPin}:${activeSchoolNum}:${SECRET_KEY}`,
           `${BASE_KEY}:${activeSchoolNum}`
         ];
 
@@ -852,33 +847,32 @@
           } catch (_) {}
         }
 
-        showScanFeedback("تعذر فك التشفير — تحقق من تطابق PIN ورقم المدرسة.", true);
+        showScanFeedback("تعذر فك التشفير — تحقق من تطابق رقم المدرسة.", true);
         return null;
       } else if (trimmed.startsWith(PREFIX)) {
         const encodedPart = trimmed.slice(PREFIX.length).trim();
-        try {
-          const decoded = xorBase64DecodeUtf8(encodedPart, SECRET_KEY);
+        const candidateKeys = [
+          `${BASE_KEY}:SCHOOL:${activeSchoolNum}`,
+          SECRET_KEY
+        ];
+        for (const k of candidateKeys) {
           try {
-            const parsed = JSON.parse(decoded);
-            if (parsed && typeof parsed === "object") {
-              if (activePin && parsed.pin && String(parsed.pin) !== activePin) {
-                showScanFeedback("تعذر فك التشفير — PIN غير مطابق.", true);
-                return null;
+            const decoded = xorBase64DecodeUtf8(encodedPart, k);
+            try {
+              const parsed = JSON.parse(decoded);
+              if (parsed && typeof parsed === "object") {
+                const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
+                if (!payloadSchool || payloadSchool !== activeSchoolNum) {
+                  showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
+                  return null;
+                }
+                return { url: parsed.url || "", ref: parsed.ref || "", pin: parsed.pin || activePin || "", schoolNum: payloadSchool };
               }
-              const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
-              if (!payloadSchool || payloadSchool !== activeSchoolNum) {
-                showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
-                return null;
-              }
-              return { url: parsed.url || "", ref: parsed.ref || "", pin: parsed.pin || activePin || "", schoolNum: payloadSchool };
-            }
+            } catch (_) {}
           } catch (_) {}
-          showScanFeedback("تعذر فك التشفير — الرمز لا يحتوي على رقم مدرسة مطابق.", true);
-          return null;
-        } catch (_) {
-          showScanFeedback("تعذر فك التشفير.", true);
-          return null;
         }
+        showScanFeedback("تعذر فك التشفير — الرمز لا يحتوي على رقم مدرسة مطابق.", true);
+        return null;
       }
       return null;
     }
@@ -974,7 +968,7 @@
           securityUnlockPasswordInput.value = "";
           setSecurityFieldsLockedUI(true);
           if (sessionSchoolInput) sessionSchoolInput.focus();
-          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل رقم المدرسة أو إعادة توليد PIN من Firebase.", false);
+          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل رقم المدرسة (يُسمح بتكراره) أو إعادة توليد PIN.", false);
         } finally {
           confirmSecurityUnlockBtn.disabled = false;
         }
@@ -1006,7 +1000,7 @@
             return;
           }
         }
-        showScanFeedback(`تم تحديث رقم المدرسة (${nextSchool}) بنجاح.`, false);
+        showScanFeedback(`تم تحديث رقم المدرسة (${nextSchool}) بنجاح — يُسمح بمشاركته بين المعلمين.`, false);
       });
     }
 
@@ -1450,6 +1444,7 @@
         await setDoc(doc(db, "users", currentAuthUser.uid), {
           email: (currentAuthUser.email || "").trim().toLowerCase(),
           schoolNum: cleanedSchool,
+          schoolNumShared: true,
           appRole: "teacher",
           updatedAt: Date.now()
         }, { merge: true });
@@ -1493,6 +1488,7 @@
         pin: profile.pin || "",
         pinSource: "firebase_auto",
         schoolNum: profile.schoolNum || "",
+        schoolNumShared: true,
         firstName: profile.firstName || "",
         lastName: profile.lastName || "",
         section: profile.section || "",
@@ -1619,7 +1615,7 @@
         await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, pin: autoPin, role, passwordConfirm });
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
-        showAuthMsg(`تم إنشاء الحساب وتوليد PIN تلقائي في Firebase (${autoPin}). تم إرسال رابط التأكيد لبريدك.`, false);
+        showAuthMsg(`تم إنشاء الحساب وتوليد PIN تلقائي في Firebase (${autoPin}) مع السماح بتكرار رقم المدرسة.`, false);
         if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
       } catch (err) {
         showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
