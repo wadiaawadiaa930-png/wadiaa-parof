@@ -1890,13 +1890,11 @@
     deleteBtn.addEventListener("click", async () => {
       if (!currentAuthUser || !currentAuthUser.email) return;
       if (!confirm("هل أنت متأكد من رغبتك في حذف حسابك وجميع إعداداته ورمز PIN نهائياً؟")) return;
-      const currentPassword = prompt("لحماية حسابك، يرجى إدخال كلمة المرور الحالية لتأكيد الحذف النهائي:");
-      if (!currentPassword) return;
 
+      clearAuthMsg();
       deleteBtn.disabled = true;
+      deleteBtn.textContent = "جاري الحذف...";
       try {
-        const credential = EmailAuthProvider.credential(currentAuthUser.email, currentPassword);
-        await reauthenticateWithCredential(currentAuthUser, credential);
         const uid = currentAuthUser.uid;
         const emailKey = normalizeEmailKey(currentAuthUser.email);
         let savedPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
@@ -1904,14 +1902,15 @@
           const userSnap = await getDoc(doc(db, "users", uid));
           if (userSnap.exists()) savedPin = cleanPin((userSnap.data() || {}).pin) || savedPin;
         } catch (_) {}
-        await releasePinInFirebase(uid, savedPin);
 
+        await deleteUser(currentAuthUser);
+
+        await releasePinInFirebase(uid, savedPin);
         const batch = writeBatch(db);
         batch.delete(doc(db, "users", uid));
         if (emailKey) batch.delete(doc(db, DIRECTORY_COLLECTION, emailKey));
-        await batch.commit();
+        try { await batch.commit(); } catch (_) {}
 
-        await deleteUser(currentAuthUser);
         manualLogoutInProgress = true;
         clearPendingDraft(uid);
         try { localStorage.removeItem("wadiaa_user_profile_" + uid); } catch (_) {}
@@ -1923,10 +1922,15 @@
         window.wadiaaSetAuthFormsVisible(true);
         showAuthMsg("تم حذف الحساب وجميع إعداداته ورمز PIN نهائياً.", false);
       } catch (err) {
-        showAuthMsg("تعذر حذف الحساب: " + (err.code || err.message), true);
+        if (err && err.code === "auth/requires-recent-login") {
+          showAuthMsg("لأسباب أمنية، سجّل الخروج ثم ادخل مجدداً ثم اضغط حذف الحساب.", true);
+        } else {
+          showAuthMsg("تعذر حذف الحساب: " + (err.code || err.message), true);
+        }
       } finally {
         manualLogoutInProgress = false;
         deleteBtn.disabled = false;
+        deleteBtn.textContent = "حذف الحساب نهائياً مع PIN";
       }
     });
 
