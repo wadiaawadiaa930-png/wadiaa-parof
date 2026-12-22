@@ -700,6 +700,7 @@
       SECRET_KEY: "WADIAA-2026-KEY",
       PREFIX: "WADIAA_ENC:",
       PIN_PREFIX: "WADIAA_PIN:",
+      UNIFIED_PREFIX: "WADIAA_UNIFIED:",
       SHARED_PIN_KEY: "wadiaa_frozen_pin_v2",
       FIXED_PIN_KEY: "wadiaa_fixed_pin_v1",
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
@@ -712,6 +713,7 @@
     const SECRET_KEY = WADIAA_PROTOCOL.SECRET_KEY;
     const PREFIX = WADIAA_PROTOCOL.PREFIX;
     const PIN_PREFIX = WADIAA_PROTOCOL.PIN_PREFIX;
+    const UNIFIED_PREFIX = WADIAA_PROTOCOL.UNIFIED_PREFIX;
     const PIN_STORAGE_KEY = WADIAA_PROTOCOL.SHARED_PIN_KEY;
     const FIXED_PIN_KEY = WADIAA_PROTOCOL.FIXED_PIN_KEY;
     const FIXED_SCHOOL_KEY = WADIAA_PROTOCOL.FIXED_SCHOOL_KEY;
@@ -877,6 +879,32 @@
       return trimmed;
     }
 
+    function tryDecryptTeacherLayer(encodedPart, schoolNum, pin) {
+      const candidateKeys = [
+        `${BASE_KEY}:SCHOOL:${schoolNum}:${pin}`,
+        `${BASE_KEY}:${pin}:${schoolNum}`,
+        `${BASE_KEY}:${pin}:${schoolNum}:${SECRET_KEY}`
+      ];
+      for (const compositeKey of candidateKeys) {
+        try {
+          const decoded = xorBase64DecodeUtf8(encodedPart, compositeKey);
+          const parsed = JSON.parse(decoded);
+          if (parsed && parsed.url) {
+            const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
+            if (!payloadSchool || payloadSchool !== schoolNum) {
+              return { error: "تعذر فك التشفير — رقم المدرسة غير مطابق." };
+            }
+            const payloadPin = String(parsed.pin || "").trim();
+            if (payloadPin && payloadPin !== pin) {
+              return { error: "تعذر فك التشفير — رقم PIN غير مطابق." };
+            }
+            return { data: { url: parsed.url, ref: parsed.ref || "", pin: pin, schoolNum: schoolNum } };
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+
     function decryptPayload(rawText) {
       if (typeof rawText !== "string") return null;
       const trimmed = extractEncryptedToken(rawText);
@@ -888,6 +916,41 @@
         return null;
       }
 
+      if (!activePin) {
+        showScanFeedback("يجب توفر رقم PIN الخاص بحساب المعلم لفك تشفير الرمز.", true);
+        return null;
+      }
+
+      // دعم الصيغة الموحّدة التلقائية WADIAA_UNIFIED:<school>:<pin>:<directorEnc>|<teacherEnc>
+      if (trimmed.startsWith(UNIFIED_PREFIX)) {
+        const rest = trimmed.slice(UNIFIED_PREFIX.length);
+        const firstColon = rest.indexOf(":");
+        const secondColon = firstColon > 0 ? rest.indexOf(":", firstColon + 1) : -1;
+        if (firstColon <= 0 || secondColon <= firstColon) {
+          showScanFeedback("صيغة الرمز الموحّد غير صالحة.", true);
+          return null;
+        }
+        const qrSchool = rest.slice(0, firstColon).replace(/[^0-9]/g, "").trim();
+        const qrPin = rest.slice(firstColon + 1, secondColon).trim();
+        const layersPart = rest.slice(secondColon + 1);
+        const pipeIdx = layersPart.indexOf("|");
+        const teacherEnc = pipeIdx >= 0 ? layersPart.slice(pipeIdx + 1).trim() : layersPart.trim();
+
+        if (qrSchool !== activeSchoolNum) {
+          showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
+          return null;
+        }
+        if (qrPin !== activePin) {
+          showScanFeedback("تعذر فك التشفير — رقم PIN غير مطابق لحساب المعلم.", true);
+          return null;
+        }
+        const res = tryDecryptTeacherLayer(teacherEnc, activeSchoolNum, activePin);
+        if (res && res.data) return res.data;
+        showScanFeedback((res && res.error) || "تعذر فك التشفير — تحقق من تطابق رقم المدرسة و PIN.", true);
+        return null;
+      }
+
+      // دعم الصيغة المباشرة WADIAA_PIN:<pin>:<teacherEnc> مع اشتراط تطابق رقم المدرسة و PIN
       if (trimmed.startsWith(PIN_PREFIX)) {
         const rest = trimmed.slice(PIN_PREFIX.length);
         const colonIdx = rest.indexOf(":");
@@ -895,56 +958,23 @@
         const qrPin = rest.slice(0, colonIdx).trim();
         const encodedPart = rest.slice(colonIdx + 1).trim();
 
-        const candidateKeys = [
-          `${BASE_KEY}:SCHOOL:${activeSchoolNum}:${qrPin}`,
-          `${BASE_KEY}:SCHOOL:${activeSchoolNum}`,
-          `${BASE_KEY}:${qrPin}:${activeSchoolNum}`,
-          `${BASE_KEY}:${qrPin}:${activeSchoolNum}:${SECRET_KEY}`,
-          `${BASE_KEY}:${activeSchoolNum}`
-        ];
-
-        for (const compositeKey of candidateKeys) {
-          try {
-            const decoded = xorBase64DecodeUtf8(encodedPart, compositeKey);
-            const parsed = JSON.parse(decoded);
-            if (parsed && parsed.url) {
-              const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
-              if (!payloadSchool || payloadSchool !== activeSchoolNum) {
-                showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
-                return null;
-              }
-              return { url: parsed.url, ref: parsed.ref || "", pin: qrPin, schoolNum: activeSchoolNum };
-            }
-          } catch (_) {}
+        if (qrPin !== activePin) {
+          showScanFeedback("تعذر فك التشفير — رقم PIN غير مطابق لحساب المعلم.", true);
+          return null;
         }
 
-        showScanFeedback("تعذر فك التشفير — تحقق من تطابق رقم المدرسة.", true);
-        return null;
-      } else if (trimmed.startsWith(PREFIX)) {
-        const encodedPart = trimmed.slice(PREFIX.length).trim();
-        const candidateKeys = [
-          `${BASE_KEY}:SCHOOL:${activeSchoolNum}`,
-          SECRET_KEY
-        ];
-        for (const k of candidateKeys) {
-          try {
-            const decoded = xorBase64DecodeUtf8(encodedPart, k);
-            try {
-              const parsed = JSON.parse(decoded);
-              if (parsed && typeof parsed === "object") {
-                const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
-                if (!payloadSchool || payloadSchool !== activeSchoolNum) {
-                  showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
-                  return null;
-                }
-                return { url: parsed.url || "", ref: parsed.ref || "", pin: parsed.pin || activePin || "", schoolNum: payloadSchool };
-              }
-            } catch (_) {}
-          } catch (_) {}
-        }
-        showScanFeedback("تعذر فك التشفير — الرمز لا يحتوي على رقم مدرسة مطابق.", true);
+        const res = tryDecryptTeacherLayer(encodedPart, activeSchoolNum, activePin);
+        if (res && res.data) return res.data;
+        showScanFeedback((res && res.error) || "تعذر فك التشفير — تحقق من تطابق رقم المدرسة و PIN.", true);
         return null;
       }
+
+      // رموز WADIAA_ENC الخاصة بالمدير فقط لا تُفتح في تطبيق المعلم
+      if (trimmed.startsWith(PREFIX)) {
+        showScanFeedback("هذا الرمز مخصّص لتطبيق المدير فقط (رقم المدرسة فقط).", true);
+        return null;
+      }
+
       return null;
     }
 
