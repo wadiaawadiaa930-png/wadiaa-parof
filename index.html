@@ -831,9 +831,9 @@
         if (sessionSchoolInput) sessionSchoolInput.value = "";
         setSchoolNumFrozenUI(false);
       }
-      if (formatted || cleanPin || schoolNum) {
+      if (profile && (firstName || lastName || cleanPin || schoolNum)) {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ firstName, lastName, section, role, pin: cleanPin, schoolNum }));
-      } else {
+      } else if (!profile) {
         localStorage.removeItem(PROFILE_STORAGE_KEY);
       }
 
@@ -857,12 +857,6 @@
         if (schoolNum) parts.push(`#${schoolNum}`);
         fileTopbarSub.textContent = parts.join(" | ");
       }
-    };
-
-    window.wadiaaOpenGeneratorWithPin = function () {
-      const pin = getActivePin();
-      const target = pin ? `${WADIAA_PROTOCOL.GENERATOR_FILE}#pin=${encodeURIComponent(pin)}` : WADIAA_PROTOCOL.GENERATOR_FILE;
-      try { location.href = target; } catch (_) {}
     };
 
     function xorBase64DecodeUtf8(encodedPart, key) {
@@ -910,12 +904,7 @@
                 showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
                 return null;
               }
-              return {
-                url: parsed.url,
-                ref: parsed.ref || "",
-                pin: qrPin,
-                schoolNum: activeSchoolNum
-              };
+              return { url: parsed.url, ref: parsed.ref || "", pin: qrPin, schoolNum: activeSchoolNum };
             }
           } catch (_) {}
         }
@@ -937,12 +926,7 @@
                 showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
                 return null;
               }
-              return {
-                url: parsed.url || "",
-                ref: parsed.ref || "",
-                pin: parsed.pin || activePin || "",
-                schoolNum: parsed.schoolNum || activeSchoolNum || ""
-              };
+              return { url: parsed.url || "", ref: parsed.ref || "", pin: parsed.pin || activePin || "", schoolNum: parsed.schoolNum || activeSchoolNum || "" };
             }
           } catch (_) {}
           if (activePin) return null;
@@ -1060,7 +1044,11 @@
           window.wadiaaSyncProfile({ ...prof, schoolNum: cleaned });
         } catch (_) {}
         if (typeof window.wadiaaPersistSchoolNumOnce === "function") {
-          await window.wadiaaPersistSchoolNumOnce(cleaned, true);
+          const ok = await window.wadiaaPersistSchoolNumOnce(cleaned, true);
+          if (ok === false) {
+            showScanFeedback("تم الحفظ محلياً، لكن تعذّر المزامنة مع Firebase (تحقق من قواعد Firestore).", true);
+            return;
+          }
         }
         showScanFeedback(`تم حفظ وتجميد رقم المدرسة (${cleaned}) ومزامنته في Firebase بنجاح.`, false);
       });
@@ -1164,6 +1152,20 @@
       return true;
     }
 
+    function isAccountReady() {
+      return Boolean(window.__wadiaaSignedIn) && !Boolean(window.__wadiaaRoleBlocked);
+    }
+
+    function promptAuthRequired() {
+      stopCameraTracks();
+      if (window.__wadiaaRoleBlocked) {
+        showScanFeedback("هذا الحساب مخصّص للإدارة ولا يمكنه استخدام ماسح المعلم.", true);
+      } else {
+        showScanFeedback("يرجى تسجيل الدخول أو إنشاء حساب أولاً لاستخدام الكاميرا أو المعرض.", true);
+      }
+      window.wadiaaSetAuthModalOpen(true);
+    }
+
     function checkIncomingExternalQr() {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -1257,85 +1259,26 @@
       panelGallery.classList.add("active");
       panelCamera.classList.remove("active");
       galleryFileInput.value = "";
-      if (!isAccountReady()) {
-        promptAuthRequired();
-      }
+      if (!isAccountReady()) promptAuthRequired();
     });
     cameraViewport.addEventListener("click", () => {
-      if (!isAccountReady()) {
-        promptAuthRequired();
-        return;
-      }
+      if (!isAccountReady()) { promptAuthRequired(); return; }
       launchCamera();
     });
+
     const galleryDropzone = document.querySelector(".gallery-dropzone");
-
-    function isAccountReady() {
-      return Boolean(window.__wadiaaSignedIn) && !Boolean(window.__wadiaaRoleBlocked);
-    }
-
-    function promptAuthRequired() {
-      stopCameraTracks();
-      if (window.__wadiaaRoleBlocked) {
-        showScanFeedback("هذا الحساب مخصّص للإدارة ولا يمكنه استخدام ماسح المعلم.", true);
-      } else {
-        showScanFeedback("يرجى تسجيل الدخول أو إنشاء حساب أولاً لاستخدام الكاميرا أو المعرض.", true);
-      }
-      window.wadiaaSetAuthModalOpen(true);
-    }
-
     if (galleryDropzone) {
       galleryDropzone.addEventListener("click", (e) => {
-        if (!isAccountReady()) {
-          e.preventDefault();
-          e.stopPropagation();
-          promptAuthRequired();
-        }
+        if (!isAccountReady()) { e.preventDefault(); e.stopPropagation(); promptAuthRequired(); }
       });
     }
 
     galleryFileInput.addEventListener("change", (e) => {
-      if (!isAccountReady()) {
-        e.preventDefault();
-        galleryFileInput.value = "";
-        promptAuthRequired();
-        return;
-      }
+      if (!isAccountReady()) { e.preventDefault(); galleryFileInput.value = ""; promptAuthRequired(); return; }
       const f = e.target.files && e.target.files[0];
       if (f) scanGalleryFile(f);
     });
     backToScanBtn.addEventListener("click", () => { fileStatusMsg.classList.remove("visible"); filePage.classList.remove("active"); fileFrame.src = "about:blank"; scannerScreen.style.display = "flex"; setCameraPrompt(DEFAULT_CAMERA_LABEL); });
-
-    try {
-      const savedSession = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || "null");
-      const savedProfile = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "null");
-      if (savedProfile && isDirectorAccountRole(savedProfile.role)) {
-        localStorage.removeItem(PROFILE_STORAGE_KEY);
-        localStorage.removeItem(SESSION_STORAGE_KEY);
-        localStorage.removeItem(PIN_STORAGE_KEY);
-        localStorage.removeItem(FIXED_PIN_KEY);
-      } else if (savedSession && savedSession.email) {
-        window.__wadiaaSignedIn = true;
-        window.__wadiaaEmailVerified = Boolean(savedSession.emailVerified);
-        const chipBtn = document.getElementById("open-auth-modal-btn");
-        const chipLbl = document.getElementById("account-chip-label");
-        const dropEl = document.querySelector(".gallery-dropzone");
-        if (chipBtn) chipBtn.classList.add("signed-in");
-        if (chipLbl) chipLbl.textContent = "متصل";
-        if (dropEl) dropEl.classList.remove("locked");
-        document.getElementById("auth-user-email").textContent = savedSession.email;
-        document.getElementById("auth-session-box").classList.remove("hidden-view");
-        document.getElementById("auth-forms-wrapper").classList.add("hidden-view");
-        if (savedProfile && savedProfile.role) syncRoleLabels(savedProfile.role === "female" ? "female" : "male");
-        if (savedProfile || getActivePin() || getActiveSchoolNum()) {
-          window.wadiaaSyncProfile({
-            ...(savedProfile || {}),
-            pin: getActivePin() || (savedProfile && savedProfile.pin) || "",
-            schoolNum: getActiveSchoolNum() || (savedProfile && savedProfile.schoolNum) || ""
-          });
-        }
-      }
-    } catch (_) {}
 
     window.wadiaaProcessPendingQr = () => {
       if (window.__pendingExternalQr && isAccountReady()) {
@@ -1390,6 +1333,8 @@
     try { await setPersistence(auth, browserLocalPersistence); } catch (_) {}
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
+    const accountChipLabel = document.getElementById("account-chip-label");
+    const galleryDropzoneEl = document.querySelector(".gallery-dropzone");
     const sessionBox = document.getElementById("auth-session-box");
     const userEmailSpan = document.getElementById("auth-user-email");
     const userPinSpan = document.getElementById("auth-user-pin");
@@ -1424,6 +1369,13 @@
       return String(100000 + (arr[0] % 900000));
     }
 
+    function setAccountStatusUI(isSignedIn, labelText) {
+      window.__wadiaaSignedIn = Boolean(isSignedIn);
+      if (accountChipLabel) accountChipLabel.textContent = labelText;
+      openAuthBtn.classList.toggle("signed-in", Boolean(isSignedIn));
+      if (galleryDropzoneEl) galleryDropzoneEl.classList.toggle("locked", !isSignedIn);
+    }
+
     function saveLocalSession(user) {
       if (!user) return;
       try {
@@ -1444,78 +1396,11 @@
       localStorage.removeItem("wadiaa_saved_session_v1");
     }
 
-    async function deleteTeacherAccount(user) {
-      if (!user || !user.email) return;
-      const currentPassword = prompt("لحماية حسابك، يرجى إدخال كلمة المرور الحالية لتأكيد الحذف النهائي:");
-      if (!currentPassword) {
-        showAuthMsg("تم إلغاء عملية الحذف.", false);
-        return;
-      }
-
-      deleteBtn.disabled = true;
-      try {
-        const credential = EmailAuthProvider.credential(user.email, currentPassword);
-        await reauthenticateWithCredential(user, credential);
-
-        const uid = user.uid;
-        await deleteDoc(doc(db, "users", uid)).catch((e) => console.warn("Failed to delete user doc:", e));
-        await deleteUser(user);
-
-        manualLogoutInProgress = true;
-        try { localStorage.removeItem("wadiaa_user_profile_" + uid); } catch (_) {}
-        clearTeacherLocalSession();
-        window.wadiaaSyncProfile(null);
-        setAccountStatusUI(false, "الحساب");
-        sessionBox.classList.add("hidden-view");
-        verifyAlertBox.style.display = "none";
-        window.wadiaaSetAuthFormsVisible(true);
-        showAuthMsg("تم حذف حسابك وجميع بياناتك نهائياً من Firebase.", false);
-      } catch (err) {
-        if (err && (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential")) {
-          showAuthMsg("كلمة المرور الحالية غير صحيحة.", true);
-        } else if (err && err.code === "auth/too-many-requests") {
-          showAuthMsg("تم رفض الطلبات مؤقتاً بسبب كثرة المحاولات. حاول لاحقاً.", true);
-        } else {
-          showAuthMsg("تعذر حذف الحساب: " + (err.code || err.message), true);
-        }
-      } finally {
-        manualLogoutInProgress = false;
-        deleteBtn.disabled = false;
-      }
-    }
-
-    if (deleteBtn) {
-      deleteBtn.addEventListener("click", () => {
-        if (!currentAuthUser) return;
-        if (confirm("هل أنت متأكد من رغبتك في حذف حسابك وجميع معلوماتك نهائياً؟")) {
-          deleteTeacherAccount(currentAuthUser);
-        }
-      });
-    }
-
-    window.wadiaaVerifySchoolExists = async () => true;
-
-    window.wadiaaPersistSchoolNumOnce = async function (schoolNum, forceOverwrite) {
-      if (!currentAuthUser || !schoolNum) return;
-      const cleaned = cleanSchoolNum(schoolNum);
-      try {
-        const snap = await getDoc(doc(db, "users", currentAuthUser.uid));
-        if (!forceOverwrite && snap.exists() && cleanSchoolNum((snap.data() || {}).schoolNum)) return;
-        const payload = { schoolNum: cleaned, schoolNumLocked: true, appRole: "teacher", updatedAt: Date.now() };
-        await setDoc(doc(db, "users", currentAuthUser.uid), payload, { merge: true });
-        try {
-          const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
-          const cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}");
-          localStorage.setItem(uidLocalKey, JSON.stringify({ ...cached, schoolNum: cleaned }));
-        } catch (_) {}
-      } catch (_) {}
-    };
-
     async function persistProfileToCloud(user, emailKey, profile) {
       const payload = {
         uid: user.uid,
         email: emailKey,
-        pin: profile.pin,
+        pin: profile.pin || "",
         schoolNum: profile.schoolNum || "",
         schoolNumLocked: Boolean(profile.schoolNum),
         firstName: profile.firstName || "",
@@ -1523,10 +1408,37 @@
         section: profile.section || "",
         role: cleanTeacherRole(profile.role),
         appRole: "teacher",
+        emailVerified: Boolean(user.emailVerified),
         updatedAt: Date.now()
       };
       await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+      return true;
     }
+
+    window.wadiaaPersistSchoolNumOnce = async function (schoolNum, forceOverwrite) {
+      if (!currentAuthUser || !schoolNum) return false;
+      const cleaned = cleanSchoolNum(schoolNum);
+      try {
+        const snap = await getDoc(doc(db, "users", currentAuthUser.uid));
+        if (!forceOverwrite && snap.exists() && cleanSchoolNum((snap.data() || {}).schoolNum)) return true;
+        await setDoc(doc(db, "users", currentAuthUser.uid), {
+          email: (currentAuthUser.email || "").trim().toLowerCase(),
+          schoolNum: cleaned,
+          schoolNumLocked: true,
+          appRole: "teacher",
+          updatedAt: Date.now()
+        }, { merge: true });
+        try {
+          const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
+          const cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}");
+          localStorage.setItem(uidLocalKey, JSON.stringify({ ...cached, schoolNum: cleaned }));
+        } catch (_) {}
+        return true;
+      } catch (err) {
+        console.warn("Firestore schoolNum save failed:", err);
+        return false;
+      }
+    };
 
     async function rejectDirectorAccount(user, directorTitle) {
       const titleWord = directorTitle || "مدير";
@@ -1549,10 +1461,18 @@
     async function loadOrCreateUserProfile(user, allowCreateIfMissing, preferredProfile) {
       const emailKey = (user.email || "").trim().toLowerCase();
       const uidLocalKey = "wadiaa_user_profile_" + user.uid;
-      let foundPin = "", cloudSchoolNum = "", firstName = cleanText(preferredProfile && preferredProfile.firstName), lastName = cleanText(preferredProfile && preferredProfile.lastName), section = cleanText(preferredProfile && preferredProfile.section), rawRole = "", role = "male";
+      let foundPin = "";
+      let cloudSchoolNum = "";
+      let firstName = cleanText(preferredProfile && preferredProfile.firstName);
+      let lastName = cleanText(preferredProfile && preferredProfile.lastName);
+      let section = cleanText(preferredProfile && preferredProfile.section);
+      let rawRole = "";
+      let role = "male";
+      let firestoreReachable = false;
 
       try {
         const snap = await getDoc(doc(db, "users", user.uid));
+        firestoreReachable = true;
         if (snap.exists()) {
           const d = snap.data() || {};
           rawRole = String(d.role || d.appRole || "").trim().toLowerCase();
@@ -1568,7 +1488,9 @@
           section = section || cleanText(d.section);
           role = cleanTeacherRole(d.role);
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn("Firestore read failed:", err);
+      }
 
       if (preferredProfile && isDirectorRole(preferredProfile.role)) {
         const directorTitle = String(preferredProfile.gender || "").trim().toLowerCase() === "female" ? "مديرة" : "مدير";
@@ -1590,13 +1512,24 @@
       section = section || cleanText(cached.section);
       role = cleanTeacherRole((preferredProfile && preferredProfile.role) || cached.role || role || "male");
 
-      if (!foundPin && allowCreateIfMissing) foundPin = cleanPin(cached.pin) || generateSixDigitPin();
+      if (!foundPin && allowCreateIfMissing) {
+        foundPin = cleanPin(cached.pin) || generateSixDigitPin();
+      }
+
       const finalProfile = { pin: foundPin, schoolNum, firstName, lastName, section, role };
-      if (foundPin || schoolNum) {
+      if (foundPin || schoolNum || firstName || lastName || section) {
         localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
-        try { await persistProfileToCloud(user, emailKey, finalProfile); } catch (_) {}
-        if (userPinSpan) userPinSpan.textContent = foundPin || "—";
-        window.wadiaaSyncProfile(finalProfile);
+      }
+
+      if (userPinSpan) userPinSpan.textContent = foundPin || "—";
+      window.wadiaaSyncProfile(finalProfile);
+
+      if (firestoreReachable && (allowCreateIfMissing || preferredProfile)) {
+        try {
+          await persistProfileToCloud(user, emailKey, finalProfile);
+        } catch (err) {
+          showAuthMsg("تنبيه: تم الحفظ محلياً، لكن تعذّر حفظ البيانات في Firestore (تحقق من قواعد الأمان).", true);
+        }
       }
     }
 
@@ -1694,6 +1627,36 @@
       showAuthMsg("تم تسجيل الخروج.", false);
     });
 
+    deleteBtn.addEventListener("click", async () => {
+      if (!currentAuthUser || !currentAuthUser.email) return;
+      if (!confirm("هل أنت متأكد من رغبتك في حذف حسابك وجميع معلوماتك نهائياً؟")) return;
+      const currentPassword = prompt("لحماية حسابك، يرجى إدخال كلمة المرور الحالية لتأكيد الحذف النهائي:");
+      if (!currentPassword) return showAuthMsg("تم إلغاء عملية الحذف.", false);
+
+      deleteBtn.disabled = true;
+      try {
+        const credential = EmailAuthProvider.credential(currentAuthUser.email, currentPassword);
+        await reauthenticateWithCredential(currentAuthUser, credential);
+        const uid = currentAuthUser.uid;
+        await deleteDoc(doc(db, "users", uid)).catch(() => {});
+        await deleteUser(currentAuthUser);
+        manualLogoutInProgress = true;
+        try { localStorage.removeItem("wadiaa_user_profile_" + uid); } catch (_) {}
+        clearTeacherLocalSession();
+        window.wadiaaSyncProfile(null);
+        setAccountStatusUI(false, "الحساب");
+        sessionBox.classList.add("hidden-view");
+        verifyAlertBox.style.display = "none";
+        window.wadiaaSetAuthFormsVisible(true);
+        showAuthMsg("تم حذف حسابك وجميع بياناتك نهائياً من Firebase.", false);
+      } catch (err) {
+        showAuthMsg("تعذر حذف الحساب: " + (err.code || err.message), true);
+      } finally {
+        manualLogoutInProgress = false;
+        deleteBtn.disabled = false;
+      }
+    });
+
     let resendCooldown = null;
     function lockResendBtn(sec = 60) {
       if (resendCooldown) clearInterval(resendCooldown);
@@ -1744,16 +1707,6 @@
       }
     });
 
-    const accountChipLabel = document.getElementById("account-chip-label");
-    const galleryDropzoneEl = document.querySelector(".gallery-dropzone");
-
-    function setAccountStatusUI(isSignedIn, labelText) {
-      window.__wadiaaSignedIn = Boolean(isSignedIn);
-      if (accountChipLabel) accountChipLabel.textContent = labelText;
-      openAuthBtn.classList.toggle("signed-in", Boolean(isSignedIn));
-      if (galleryDropzoneEl) galleryDropzoneEl.classList.toggle("locked", !isSignedIn);
-    }
-
     onAuthStateChanged(auth, async (user) => {
       currentAuthUser = user || null;
       if (user) {
@@ -1777,23 +1730,16 @@
           if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
         }
       } else {
+        // تنظيف الحالة دائماً عندما لا يجد Firebase جلسة فعلية لتفادي بقاء "متصل" وهمياً
+        userEmailSpan.textContent = "";
+        if (userPinSpan) userPinSpan.textContent = "";
+        sessionBox.classList.add("hidden-view");
+        verifyAlertBox.style.display = "none";
+        window.wadiaaSetAuthFormsVisible(true);
+        setAccountStatusUI(false, "الحساب");
         if (manualLogoutInProgress) {
-          userEmailSpan.textContent = "";
-          if (userPinSpan) userPinSpan.textContent = "";
-          sessionBox.classList.add("hidden-view");
-          verifyAlertBox.style.display = "none";
-          window.wadiaaSetAuthFormsVisible(true);
-          setAccountStatusUI(false, "الحساب");
+          clearTeacherLocalSession();
           window.wadiaaSyncProfile(null);
-        } else {
-          try {
-            const savedSession = JSON.parse(localStorage.getItem("wadiaa_saved_session_v1") || "null");
-            if (!savedSession || !savedSession.email) {
-              setAccountStatusUI(false, "الحساب");
-            }
-          } catch (_) {
-            setAccountStatusUI(false, "الحساب");
-          }
         }
       }
     });
