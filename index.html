@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -825,7 +824,7 @@
       sessionPinBadge.style.display = "inline-block";
       if (isVerified) {
         sessionPinBadge.className = "pin-state-badge active";
-        sessionPinBadge.textContent = "مفعّل ومرتبط بالحساب";
+        sessionPinBadge.textContent = "مفعّل ومرتبط بالحساب (مجمّد حتى كلمة السر)";
       } else {
         sessionPinBadge.className = "pin-state-badge pending";
         sessionPinBadge.textContent = "مجمّد — بانتظار تأكيد البريد (غير مفعّل للمسح)";
@@ -854,8 +853,8 @@
         } else {
           securityLockedNote.style.display = hasExistingSchool ? "block" : "none";
           securityLockedNote.textContent = securityUnlockGranted
-            ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل رقم المدرسة (يُسمح بتكراره) أو تغيير PIN."
-            : "تعديل رقم المدرسة وتغيير PIN مقفلان ويتطلبان كلمة سر الحساب.";
+            ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل رقم المدرسة أو تغيير PIN (يجب أن يتطابقا مع الرمز)."
+            : "PIN ورقم المدرسة مجمّدان — افتح القفل بكلمة سر الحساب للتعديل.";
         }
       }
       if (toggleSecurityUnlockBtn) {
@@ -1174,7 +1173,7 @@
           securityUnlockPasswordInput.value = "";
           setSecurityFieldsLockedUI(true, true);
           if (sessionSchoolInput) sessionSchoolInput.focus();
-          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل رقم المدرسة (يُسمح بتكراره) أو تغيير PIN.", false);
+          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل رقم المدرسة أو تغيير PIN.", false);
         } finally {
           confirmSecurityUnlockBtn.disabled = false;
         }
@@ -1210,7 +1209,7 @@
             return;
           }
         }
-        showScanFeedback(`تم تحديث رقم المدرسة (${nextSchool}) بنجاح — يُسمح بمشاركته بين المعلمين.`, false);
+        showScanFeedback(`تم تحديث رقم المدرسة (${nextSchool}) بنجاح.`, false);
       });
     }
 
@@ -1591,12 +1590,20 @@
     const db = getFirestore(app);
     const DIRECTORY_COLLECTION = "account_directory";
     const PIN_COUNTER_DOC = doc(db, "pin_meta", "teacher_counter");
-    const PIN_ALLOC_TIMEOUT_MS = 3000;
+    const PIN_ALLOC_TIMEOUT_MS = 4500;
 
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
     const signupPinPreviewEl = document.getElementById("signup-pin-preview");
     let previewedSignupPin = "";
+
+    function normalizeFreePool(arr) {
+      if (!Array.isArray(arr)) return [];
+      const nums = arr
+        .map((n) => Number(String(n || "").replace(/[^0-9]/g, "")))
+        .filter((n) => Number.isSafeInteger(n) && n >= 1);
+      return Array.from(new Set(nums)).sort((a, b) => a - b);
+    }
 
     async function previewNextSequentialPinForSignup() {
       if (!signupPinPreviewEl) return;
@@ -1691,14 +1698,6 @@
       return r === "director" || r === "principal" || r === "admin";
     }
 
-    function normalizeFreePool(arr) {
-      if (!Array.isArray(arr)) return [];
-      const nums = arr
-        .map((n) => Number(String(n || "").replace(/[^0-9]/g, "")))
-        .filter((n) => Number.isSafeInteger(n) && n >= 1);
-      return Array.from(new Set(nums)).sort((a, b) => a - b);
-    }
-
     async function checkSharedAccountDirectory(email) {
       const emailKey = normalizeEmailKey(email);
       if (!emailKey) return { status: "invalid", message: "يرجى إدخال بريد إلكتروني صحيح." };
@@ -1773,6 +1772,11 @@
             }
 
             const finalPin = String(chosenNum);
+            if (Number(finalPin) >= nextSeq) {
+              nextSeq = Number(finalPin) + 1;
+            }
+            freePool = freePool.filter((n) => n !== Number(finalPin));
+
             tx.set(doc(db, "pins", finalPin), {
               uid,
               pin: finalPin,
@@ -1963,28 +1967,6 @@
       }
     };
 
-    window.wadiaaRegenerateFirebasePin = async function () {
-      if (!currentAuthUser || !currentAuthUser.emailVerified) return "";
-      const uid = currentAuthUser.uid;
-      const currentPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
-      const newPin = await allocateSequentialPinInFirebase(uid, currentPin);
-      if (!newPin) return "";
-      await setDoc(doc(db, "users", uid), {
-        pin: newPin,
-        pinSource: "sequential_recycled",
-        emailVerified: true,
-        updatedAt: Date.now()
-      }, { merge: true });
-
-      const uidLocalKey = "wadiaa_user_profile_" + uid;
-      let cached = {};
-      try { cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}"); } catch (_) {}
-      const updated = { ...cached, pin: newPin, isVerified: true };
-      localStorage.setItem(uidLocalKey, JSON.stringify(updated));
-      window.wadiaaSyncProfile(updated);
-      return newPin;
-    };
-
     async function persistVerifiedProfileToCloud(user, emailKey, profile) {
       const payload = {
         uid: user.uid,
@@ -2155,7 +2137,7 @@
         await syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role, pin: reservedPreviewPin });
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
-        showAuthMsg("تم إنشاء الحساب وإرسال رابط التفعيل. رقم PIN معروض في الإعدادات بانتظار التأكيد.", false);
+        showAuthMsg("تم إنشاء الحساب وإرسال رابط التفعيل. رقم PIN معروض في الإعدادات ومجمّد بانتظار التأكيد.", false);
       } catch (err) {
         if (cred?.user) {
           try { await deleteUser(cred.user); } catch (_) {}
@@ -2347,4 +2329,3 @@
   </script>
 </body>
 </html>
-```
