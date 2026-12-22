@@ -320,6 +320,20 @@
       cursor: not-allowed;
       border-style: dashed;
     }
+    .pin-input-row { display: flex; gap: 6px; align-items: center; }
+    .pin-regen-btn {
+      padding: 10px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f4f7fa;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
     .password-input-wrap { position: relative; display: flex; align-items: center; }
     .password-input-wrap input { padding-left: 64px; }
     .toggle-pass-btn { position: absolute; left: 8px; border: 1px solid var(--border); background: #f4f7fa; color: var(--navy); border-radius: 7px; padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
@@ -593,6 +607,13 @@
             <input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required />
           </div>
           <div class="auth-field">
+            <label for="signup-pin">PIN الحساب (مُولّد تلقائياً — يمكنك تعديله)</label>
+            <div class="pin-input-row">
+              <input id="signup-pin" type="text" inputmode="numeric" pattern="[0-9a-zA-Z_-]{4,16}" dir="ltr" placeholder="123456" required />
+              <button id="btn-regen-signup-pin" class="pin-regen-btn" type="button">توليد</button>
+            </div>
+          </div>
+          <div class="auth-field">
             <label for="signup-email">البريد الإلكتروني</label>
             <input id="signup-email" type="email" required />
           </div>
@@ -610,7 +631,7 @@
               <button type="button" class="toggle-pass-btn" data-target="signup-password-confirm">إظهار</button>
             </div>
           </div>
-          <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب + توليد PIN</button>
+          <button id="btn-signup-submit" class="auth-submit-btn" type="submit">إنشاء الحساب</button>
         </form>
       </div>
       <div id="auth-msg"></div>
@@ -685,6 +706,8 @@
     const saveSchoolBtnEl = document.getElementById("btn-save-school-num");
     const savePinBtnEl = document.getElementById("btn-save-pin-code");
     const securityLockedNote = document.getElementById("security-locked-note");
+    const signupPinInput = document.getElementById("signup-pin");
+    const regenSignupPinBtn = document.getElementById("btn-regen-signup-pin");
 
     const toggleSecurityUnlockBtn = document.getElementById("btn-toggle-security-unlock");
     const securityUnlockPanel = document.getElementById("security-unlock-panel");
@@ -692,6 +715,37 @@
     const confirmSecurityUnlockBtn = document.getElementById("btn-confirm-security-unlock");
 
     let securityUnlockGranted = false;
+
+    function generateSixDigitPin() {
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return String(100000 + (arr[0] % 900000));
+      }
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    function ensureSignupPinGenerated(forceNew) {
+      if (!signupPinInput) return;
+      const current = String(signupPinInput.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      if (forceNew || !current) {
+        signupPinInput.value = generateSixDigitPin();
+      }
+    }
+
+    if (signupPinInput) {
+      signupPinInput.addEventListener("input", () => {
+        const cleaned = String(signupPinInput.value || "").replace(/[^a-zA-Z0-9_-]/g, "");
+        if (signupPinInput.value !== cleaned) signupPinInput.value = cleaned;
+      });
+    }
+
+    if (regenSignupPinBtn) {
+      regenSignupPinBtn.addEventListener("click", () => {
+        ensureSignupPinGenerated(true);
+        if (signupPinInput) signupPinInput.focus();
+      });
+    }
 
     function setSecurityFieldsLockedUI(hasExistingValues) {
       const locked = Boolean(hasExistingValues) && !securityUnlockGranted;
@@ -913,7 +967,13 @@
     const roleFemaleBtn = document.getElementById("btn-role-female");
     const roleInput = document.getElementById("signup-role");
 
-    window.wadiaaSetAuthModalOpen = (isOpen) => modal && modal.classList.toggle("open", isOpen);
+    window.wadiaaSetAuthModalOpen = (isOpen) => {
+      if (!modal) return;
+      modal.classList.toggle("open", isOpen);
+      if (isOpen && signupForm && !signupForm.classList.contains("hidden-view")) {
+        ensureSignupPinGenerated(false);
+      }
+    };
     window.wadiaaSetAuthFormsVisible = (isVisible) => formsWrapper && formsWrapper.classList.toggle("hidden-view", !isVisible);
 
     function syncRoleLabels(role) {
@@ -989,8 +1049,8 @@
       const nextPin = String((sessionPinInput && sessionPinInput.value) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
       const nextSchool = String((sessionSchoolInput && sessionSchoolInput.value) || "").replace(/[^0-9]/g, "");
 
-      if (mode === "pin" && !nextPin) {
-        showScanFeedback("يرجى إدخال رمز PIN صحيح.", true);
+      if (mode === "pin" && nextPin.length < 4) {
+        showScanFeedback("يرجى إدخال رمز PIN صحيح (4 أحرف/أرقام على الأقل).", true);
         return;
       }
       if (mode === "school" && !nextSchool) {
@@ -1035,6 +1095,7 @@
       signupTab.classList.toggle("active", isSignup);
       loginForm.classList.toggle("hidden-view", isSignup);
       signupForm.classList.toggle("hidden-view", !isSignup);
+      if (isSignup) ensureSignupPinGenerated(false);
     }
 
     loginTab.addEventListener("click", () => switchAuthTab("login"));
@@ -1264,6 +1325,7 @@
       }
     };
 
+    ensureSignupPinGenerated(false);
     checkIncomingExternalQr();
   </script>
 
@@ -1338,9 +1400,12 @@
       return r === "director" || r === "principal" || r === "admin";
     }
     function generateSixDigitPin() {
-      const arr = new Uint32Array(1);
-      window.crypto.getRandomValues(arr);
-      return String(100000 + (arr[0] % 900000));
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return String(100000 + (arr[0] % 900000));
+      }
+      return String(Math.floor(100000 + Math.random() * 900000));
     }
 
     function setAccountStatusUI(isSignedIn, labelText) {
@@ -1484,7 +1549,7 @@
       role = cleanTeacherRole((preferredProfile && preferredProfile.role) || cached.role || role || "male");
 
       if (!foundPin && allowCreateIfMissing) {
-        foundPin = cleanPin(cached.pin) || generateSixDigitPin();
+        foundPin = cleanPin(preferredProfile && preferredProfile.pin) || cleanPin(cached.pin) || generateSixDigitPin();
       }
 
       const finalProfile = { pin: foundPin, schoolNum, firstName, lastName, section, role };
@@ -1511,6 +1576,13 @@
       const lastName = cleanText(document.getElementById("signup-last-name").value);
       const section = cleanText(document.getElementById("signup-section").value);
       const schoolNum = cleanSchoolNum(document.getElementById("signup-school-num").value);
+      const pinInputEl = document.getElementById("signup-pin");
+      let pin = cleanPin(pinInputEl && pinInputEl.value);
+      if (!pin) {
+        pin = generateSixDigitPin();
+        if (pinInputEl) pinInputEl.value = pin;
+      }
+      if (pin.length < 4) return showAuthMsg("يرجى إدخال رمز PIN صحيح (4 أحرف/أرقام على الأقل).", true);
       const email = document.getElementById("signup-email").value.trim().toLowerCase();
       const password = document.getElementById("signup-password").value;
       const passwordConfirm = document.getElementById("signup-password-confirm").value;
@@ -1524,7 +1596,7 @@
         saveLocalSession(cred.user);
         setAccountStatusUI(true, "متصل");
         try { await sendEmailVerification(cred.user); } catch (_) {}
-        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, role });
+        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, pin, role });
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
         showAuthMsg("تم إنشاء الحساب وحفظه! تم إرسال رابط التأكيد إلى بريدك الإلكتروني.", false);
@@ -1664,6 +1736,7 @@
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
+        ensureSignupPinGenerated(false);
         setAccountStatusUI(false, "الحساب");
         if (manualLogoutInProgress) {
           clearTeacherLocalSession();
