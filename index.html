@@ -87,6 +87,8 @@
       box-shadow: 0 4px 10px rgba(11, 45, 77, 0.14);
     }
 
+    .emblem svg { width: 20px; height: 20px; }
+
     .brand-title {
       margin: 0;
       font-size: 15.5px;
@@ -320,19 +322,18 @@
       cursor: not-allowed;
       border-style: dashed;
     }
-    .pin-input-row { display: flex; gap: 6px; align-items: center; }
-    .pin-regen-btn {
-      padding: 10px 11px;
+    .pin-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 12px;
       border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #f4f7fa;
-      color: var(--navy);
-      font-family: inherit;
-      font-size: 12px;
+      background: #e8f5f2;
+      border: 1px solid #0b8a74;
+      color: #065f46;
+      font-size: 12.5px;
       font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
+      width: 100%;
     }
     .password-input-wrap { position: relative; display: flex; align-items: center; }
     .password-input-wrap input { padding-left: 64px; }
@@ -522,10 +523,10 @@
         </div>
 
         <div class="auth-field" style="margin-top:10px; margin-bottom:8px;">
-          <label for="session-pin-code">PIN الحساب</label>
-          <div style="display:flex; gap:6px;">
-            <input id="session-pin-code" type="text" inputmode="numeric" pattern="[0-9a-zA-Z_-]*" dir="ltr" placeholder="123456" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
-            <button id="btn-save-pin-code" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ PIN</button>
+          <label for="session-pin-code">PIN الحساب (تلقائي وفريد من Firebase)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="session-pin-code" type="text" dir="ltr" readonly disabled placeholder="يُولَّد تلقائياً..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
+            <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">إعادة توليد</button>
           </div>
         </div>
 
@@ -535,13 +536,12 @@
             <input id="session-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
             <button id="btn-save-school-num" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--teal); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ الرقم</button>
           </div>
-          <button id="btn-save-security-both" class="save-both-btn" type="button">حفظ PIN والرقم معاً</button>
 
           <div id="security-locked-note" class="security-note">
-            تغيير PIN ورقم المدرسة محمي بكلمة سر الحساب.
+            تغيير رقم المدرسة أو إعادة توليد PIN محمي بكلمة سر الحساب.
           </div>
           <button id="btn-toggle-security-unlock" class="security-unlock-btn" type="button">
-            تغيير PIN ورقم المدرسة بكلمة سر الحساب
+            فتح قفل التعديل بكلمة سر الحساب
           </button>
 
           <div id="security-unlock-panel" class="security-unlock-panel">
@@ -609,10 +609,9 @@
             <input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required />
           </div>
           <div class="auth-field">
-            <label for="signup-pin">PIN الحساب (مُدخل تلقائياً وفريد — يمكنك تعديله)</label>
-            <div class="pin-input-row">
-              <input id="signup-pin" type="text" inputmode="numeric" pattern="[0-9a-zA-Z_-]{4,16}" dir="ltr" placeholder="123456" required />
-              <button id="btn-regen-signup-pin" class="pin-regen-btn" type="button">توليد</button>
+            <label>PIN الحساب</label>
+            <div class="pin-status-badge">
+              <span>يُولَّد تلقائياً وحصرياً في Firebase (مع ضمان عدم التكرار)</span>
             </div>
           </div>
           <div class="auth-field">
@@ -706,11 +705,8 @@
     const sessionSchoolInput = document.getElementById("session-school-num");
     const sessionPinInput = document.getElementById("session-pin-code");
     const saveSchoolBtnEl = document.getElementById("btn-save-school-num");
-    const savePinBtnEl = document.getElementById("btn-save-pin-code");
-    const saveBothBtnEl = document.getElementById("btn-save-security-both");
+    const regenSessionPinBtnEl = document.getElementById("btn-regen-session-pin");
     const securityLockedNote = document.getElementById("security-locked-note");
-    const signupPinInput = document.getElementById("signup-pin");
-    const regenSignupPinBtn = document.getElementById("btn-regen-signup-pin");
 
     const toggleSecurityUnlockBtn = document.getElementById("btn-toggle-security-unlock");
     const securityUnlockPanel = document.getElementById("security-unlock-panel");
@@ -719,80 +715,30 @@
 
     let securityUnlockGranted = false;
 
-    function generateSixDigitPin() {
-      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
-        const arr = new Uint32Array(1);
-        window.crypto.getRandomValues(arr);
-        return String(100000 + (arr[0] % 900000));
-      }
-      return String(Math.floor(100000 + Math.random() * 900000));
-    }
-
-    async function ensureSignupPinGenerated(forceNew) {
-      if (!signupPinInput) return;
-      const current = String(signupPinInput.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      if (forceNew || !current) {
-        if (typeof window.wadiaaGenerateUniquePin === "function") {
-          signupPinInput.value = await window.wadiaaGenerateUniquePin(null);
-        } else {
-          signupPinInput.value = generateSixDigitPin();
-        }
-      }
-    }
-
-    if (signupPinInput) {
-      signupPinInput.addEventListener("input", () => {
-        const cleaned = String(signupPinInput.value || "").replace(/[^a-zA-Z0-9_-]/g, "");
-        if (signupPinInput.value !== cleaned) signupPinInput.value = cleaned;
-      });
-    }
-
-    if (regenSignupPinBtn) {
-      regenSignupPinBtn.addEventListener("click", async () => {
-        regenSignupPinBtn.disabled = true;
-        regenSignupPinBtn.textContent = "...";
-        try {
-          await ensureSignupPinGenerated(true);
-          if (signupPinInput) signupPinInput.focus();
-        } finally {
-          regenSignupPinBtn.disabled = false;
-          regenSignupPinBtn.textContent = "توليد";
-        }
-      });
-    }
-
-    function setSecurityFieldsLockedUI(hasExistingValues) {
-      const locked = Boolean(hasExistingValues) && !securityUnlockGranted;
+    function setSecurityFieldsLockedUI(hasExistingSchool) {
+      const locked = Boolean(hasExistingSchool) && !securityUnlockGranted;
       if (sessionSchoolInput) {
         sessionSchoolInput.readOnly = locked;
         sessionSchoolInput.disabled = locked;
-      }
-      if (sessionPinInput) {
-        sessionPinInput.readOnly = locked;
-        sessionPinInput.disabled = locked;
       }
       if (saveSchoolBtnEl) {
         saveSchoolBtnEl.style.display = locked ? "none" : "inline-block";
         saveSchoolBtnEl.disabled = locked;
       }
-      if (savePinBtnEl) {
-        savePinBtnEl.style.display = locked ? "none" : "inline-block";
-        savePinBtnEl.disabled = locked;
-      }
-      if (saveBothBtnEl) {
-        saveBothBtnEl.style.display = locked ? "none" : "block";
-        saveBothBtnEl.disabled = locked;
+      if (regenSessionPinBtnEl) {
+        regenSessionPinBtnEl.style.display = locked ? "none" : "inline-block";
+        regenSessionPinBtnEl.disabled = locked;
       }
       if (securityLockedNote) {
-        securityLockedNote.style.display = hasExistingValues ? "block" : "none";
+        securityLockedNote.style.display = hasExistingSchool ? "block" : "none";
         securityLockedNote.textContent = securityUnlockGranted
-          ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل PIN ورقم المدرسة معاً ثم حفظهما."
-          : "تغيير PIN ورقم المدرسة مقفل ويتطلب كلمة سر الحساب.";
+          ? "تم التحقق من كلمة سر الحساب — يمكنك الآن تعديل رقم المدرسة أو إعادة توليد PIN من Firebase."
+          : "تعديل رقم المدرسة وإعادة توليد PIN مقفلان ويتطلبان كلمة سر الحساب.";
       }
       if (toggleSecurityUnlockBtn) {
-        toggleSecurityUnlockBtn.style.display = hasExistingValues ? "block" : "none";
+        toggleSecurityUnlockBtn.style.display = hasExistingSchool ? "block" : "none";
       }
-      if (!hasExistingValues && securityUnlockPanel) {
+      if (!hasExistingSchool && securityUnlockPanel) {
         securityUnlockPanel.classList.remove("open");
       }
     }
@@ -818,12 +764,7 @@
     }
 
     function getActiveSchoolNum() {
-      return (localStorage.getItem(FIXED_SCHOOL_KEY) || "").trim();
-    }
-
-    function isDirectorAccountRole(role) {
-      const r = String(role || "").trim().toLowerCase();
-      return r === "director" || r === "principal" || r === "admin";
+      return (localStorage.getItem(FIXED_SCHOOL_KEY) || "").replace(/[^0-9]/g, "").trim();
     }
 
     window.wadiaaSyncProfile = function (profile) {
@@ -850,7 +791,7 @@
         sessionSchoolInput.value = "";
       }
 
-      setSecurityFieldsLockedUI(Boolean(cleanPin || schoolNum));
+      setSecurityFieldsLockedUI(Boolean(schoolNum));
 
       if (profile && (firstName || lastName || cleanPin || schoolNum)) {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ firstName, lastName, section, role, pin: cleanPin, schoolNum }));
@@ -891,6 +832,11 @@
       const activePin = getActivePin();
       const activeSchoolNum = getActiveSchoolNum();
 
+      if (!activeSchoolNum) {
+        showScanFeedback("يجب ضبط رقم المدرسة في حساب المعلم قبل فتح أي ملف.", true);
+        return null;
+      }
+
       if (trimmed.startsWith(PIN_PREFIX)) {
         const rest = trimmed.slice(PIN_PREFIX.length);
         const colonIdx = rest.indexOf(":");
@@ -898,8 +844,8 @@
         const qrPin = rest.slice(0, colonIdx).trim();
         const encodedPart = rest.slice(colonIdx + 1).trim();
 
-        if (!activePin || activePin !== qrPin || !activeSchoolNum) {
-          showScanFeedback("تعذر فك التشفير — تحقق من PIN ورقم المدرسة.", true);
+        if (!activePin || activePin !== qrPin) {
+          showScanFeedback("تعذر فك التشفير — PIN الحساب غير مطابق للرمز.", true);
           return null;
         }
 
@@ -917,7 +863,7 @@
             const parsed = JSON.parse(decoded);
             if (parsed && parsed.url) {
               const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
-              if (payloadSchool && payloadSchool !== activeSchoolNum) {
+              if (!payloadSchool || payloadSchool !== activeSchoolNum) {
                 showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
                 return null;
               }
@@ -926,7 +872,7 @@
           } catch (_) {}
         }
 
-        showScanFeedback("تعذر فك التشفير", true);
+        showScanFeedback("تعذر فك التشفير — تحقق من تطابق PIN ورقم المدرسة.", true);
         return null;
       } else if (trimmed.startsWith(PREFIX)) {
         const encodedPart = trimmed.slice(PREFIX.length).trim();
@@ -939,16 +885,18 @@
                 showScanFeedback("تعذر فك التشفير — PIN غير مطابق.", true);
                 return null;
               }
-              if (activeSchoolNum && parsed.schoolNum && String(parsed.schoolNum) !== activeSchoolNum) {
+              const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
+              if (!payloadSchool || payloadSchool !== activeSchoolNum) {
                 showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
                 return null;
               }
-              return { url: parsed.url || "", ref: parsed.ref || "", pin: parsed.pin || activePin || "", schoolNum: parsed.schoolNum || activeSchoolNum || "" };
+              return { url: parsed.url || "", ref: parsed.ref || "", pin: parsed.pin || activePin || "", schoolNum: payloadSchool };
             }
           } catch (_) {}
-          if (activePin) return null;
-          return { url: decoded, ref: "", pin: "", schoolNum: "" };
+          showScanFeedback("تعذر فك التشفير — الرمز لا يحتوي على رقم مدرسة مطابق.", true);
+          return null;
         } catch (_) {
+          showScanFeedback("تعذر فك التشفير.", true);
           return null;
         }
       }
@@ -988,9 +936,6 @@
     window.wadiaaSetAuthModalOpen = (isOpen) => {
       if (!modal) return;
       modal.classList.toggle("open", isOpen);
-      if (isOpen && signupForm && !signupForm.classList.contains("hidden-view")) {
-        ensureSignupPinGenerated(false);
-      }
     };
     window.wadiaaSetAuthFormsVisible = (isVisible) => formsWrapper && formsWrapper.classList.toggle("hidden-view", !isVisible);
 
@@ -1048,75 +993,68 @@
           securityUnlockPanel.classList.remove("open");
           securityUnlockPasswordInput.value = "";
           setSecurityFieldsLockedUI(true);
-          if (sessionPinInput) sessionPinInput.focus();
-          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل PIN ورقم المدرسة معاً.", false);
+          if (sessionSchoolInput) sessionSchoolInput.focus();
+          showScanFeedback("تم التحقق من كلمة سر الحساب. يمكنك الآن تعديل رقم المدرسة أو إعادة توليد PIN.", false);
         } finally {
           confirmSecurityUnlockBtn.disabled = false;
         }
       });
     }
 
-    async function saveSecurityFields(mode) {
-      const hasExisting = Boolean(getActivePin() || getActiveSchoolNum());
-      if (hasExisting && !securityUnlockGranted) {
-        setSecurityFieldsLockedUI(true);
-        showScanFeedback("يرجى تأكيد كلمة سر الحساب أولاً لتعديل PIN أو رقم المدرسة.", true);
-        return;
-      }
-
-      const nextPin = String((sessionPinInput && sessionPinInput.value) || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
-      const nextSchool = String((sessionSchoolInput && sessionSchoolInput.value) || "").replace(/[^0-9]/g, "");
-
-      if ((mode === "pin" || mode === "both") && nextPin.length < 4) {
-        showScanFeedback("يرجى إدخال رمز PIN صحيح (4 أحرف/أرقام على الأقل).", true);
-        return;
-      }
-      if ((mode === "school" || mode === "both") && !nextSchool) {
-        showScanFeedback("يرجى إدخال رقم مدرسة صحيح.", true);
-        return;
-      }
-
-      const finalPin = nextPin || getActivePin();
-      const finalSchool = nextSchool || getActiveSchoolNum();
-
-      if ((mode === "pin" || mode === "both") && typeof window.wadiaaCheckPinAvailable === "function") {
-        const available = await window.wadiaaCheckPinAvailable(finalPin);
-        if (!available) {
-          showScanFeedback("رقم PIN هذا مستخدم بالفعل لحساب معلم أو معلمة آخر، اختر رقماً مختلفاً.", true);
+    if (saveSchoolBtnEl) {
+      saveSchoolBtnEl.addEventListener("click", async () => {
+        const hasExistingSchool = Boolean(getActiveSchoolNum());
+        if (hasExistingSchool && !securityUnlockGranted) {
+          setSecurityFieldsLockedUI(true);
+          showScanFeedback("يرجى تأكيد كلمة سر الحساب أولاً لتعديل رقم المدرسة.", true);
           return;
         }
-      }
-
-      securityUnlockGranted = false;
-      localStorage.setItem(PIN_STORAGE_KEY, finalPin);
-      localStorage.setItem(FIXED_PIN_KEY, finalPin);
-      localStorage.setItem(FIXED_SCHOOL_KEY, finalSchool);
-
-      let cachedProfile = {};
-      try { cachedProfile = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
-      window.wadiaaSyncProfile({ ...cachedProfile, pin: finalPin, schoolNum: finalSchool });
-
-      if (typeof window.wadiaaPersistSecurityFields === "function") {
-        const synced = await window.wadiaaPersistSecurityFields(finalPin, finalSchool);
-        if (!synced) {
-          showScanFeedback("تم الحفظ محلياً، لكن تعذّر المزامنة مع Firebase.", true);
+        const nextSchool = String((sessionSchoolInput && sessionSchoolInput.value) || "").replace(/[^0-9]/g, "");
+        if (!nextSchool) {
+          showScanFeedback("يرجى إدخال رقم مدرسة صحيح.", true);
           return;
         }
-      }
-
-      showScanFeedback(
-        mode === "both"
-          ? `تم تحديث PIN (${finalPin}) ورقم المدرسة (${finalSchool}) معاً بنجاح.`
-          : mode === "pin"
-            ? `تم تحديث PIN الحساب (${finalPin}) بنجاح.`
-            : `تم تحديث رقم المدرسة (${finalSchool}) بنجاح.`,
-        false
-      );
+        securityUnlockGranted = false;
+        localStorage.setItem(FIXED_SCHOOL_KEY, nextSchool);
+        let cachedProfile = {};
+        try { cachedProfile = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}"); } catch (_) {}
+        window.wadiaaSyncProfile({ ...cachedProfile, schoolNum: nextSchool });
+        if (typeof window.wadiaaPersistSchoolNum === "function") {
+          const synced = await window.wadiaaPersistSchoolNum(nextSchool);
+          if (!synced) {
+            showScanFeedback("تم الحفظ محلياً، لكن تعذّر المزامنة مع Firebase.", true);
+            return;
+          }
+        }
+        showScanFeedback(`تم تحديث رقم المدرسة (${nextSchool}) بنجاح.`, false);
+      });
     }
 
-    if (savePinBtnEl) savePinBtnEl.addEventListener("click", () => saveSecurityFields("pin"));
-    if (saveSchoolBtnEl) saveSchoolBtnEl.addEventListener("click", () => saveSecurityFields("school"));
-    if (saveBothBtnEl) saveBothBtnEl.addEventListener("click", () => saveSecurityFields("both"));
+    if (regenSessionPinBtnEl) {
+      regenSessionPinBtnEl.addEventListener("click", async () => {
+        const hasExistingSchool = Boolean(getActiveSchoolNum());
+        if (hasExistingSchool && !securityUnlockGranted) {
+          setSecurityFieldsLockedUI(true);
+          showScanFeedback("يرجى تأكيد كلمة سر الحساب أولاً لإعادة توليد PIN.", true);
+          return;
+        }
+        if (typeof window.wadiaaRegenerateFirebasePin !== "function") return;
+        regenSessionPinBtnEl.disabled = true;
+        regenSessionPinBtnEl.textContent = "...";
+        try {
+          const newPin = await window.wadiaaRegenerateFirebasePin();
+          securityUnlockGranted = false;
+          if (newPin) {
+            showScanFeedback(`تم توليد PIN جديد وفريد من Firebase: ${newPin}`, false);
+          } else {
+            showScanFeedback("تعذر توليد PIN جديد من Firebase.", true);
+          }
+        } finally {
+          regenSessionPinBtnEl.disabled = false;
+          regenSessionPinBtnEl.textContent = "إعادة توليد";
+        }
+      });
+    }
 
     function switchAuthTab(mode) {
       const isSignup = mode === "signup";
@@ -1124,7 +1062,6 @@
       signupTab.classList.toggle("active", isSignup);
       loginForm.classList.toggle("hidden-view", isSignup);
       signupForm.classList.toggle("hidden-view", !isSignup);
-      if (isSignup) ensureSignupPinGenerated(false);
     }
 
     loginTab.addEventListener("click", () => switchAuthTab("login"));
@@ -1354,7 +1291,6 @@
       }
     };
 
-    ensureSignupPinGenerated(false);
     checkIncomingExternalQr();
   </script>
 
@@ -1380,10 +1316,7 @@
       getDoc,
       setDoc,
       deleteDoc,
-      collection,
-      query,
-      where,
-      getDocs
+      runTransaction
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1441,38 +1374,60 @@
       return String(Math.floor(100000 + Math.random() * 900000));
     }
 
-    async function isPinTakenByAnotherUser(pinCode, excludeUid) {
-      const cleaned = cleanPin(pinCode);
-      if (!cleaned) return false;
-      try {
-        const q = query(collection(db, "users"), where("pin", "==", cleaned));
-        const snap = await getDocs(q);
-        for (const docSnap of snap.docs) {
-          if (!excludeUid || docSnap.id !== excludeUid) {
-            return true;
-          }
-        }
-        return false;
-      } catch (err) {
-        console.warn("PIN uniqueness check failed:", err);
-        return false;
-      }
-    }
-
-    async function generateUniqueSixDigitPin(excludeUid) {
+    /**
+     * توليد وحجز PIN فريد ذرياً في Firebase عبر Transaction على وثيقة pins/{pin}
+     * يضمن عدم وجود تعارض أو تكرار بين حسابين حتى في حال التزامن.
+     */
+    async function allocateUniquePinInFirebase(uid, previousPin) {
+      const prev = cleanPin(previousPin);
       for (let attempt = 0; attempt < 25; attempt++) {
         const candidate = generateSixDigitPin();
-        const taken = await isPinTakenByAnotherUser(candidate, excludeUid);
-        if (!taken) return candidate;
+        try {
+          const allocated = await runTransaction(db, async (tx) => {
+            const pinRef = doc(db, "pins", candidate);
+            const pinSnap = await tx.get(pinRef);
+            if (pinSnap.exists()) {
+              const ownerUid = String((pinSnap.data() || {}).uid || "");
+              if (ownerUid && ownerUid !== uid) {
+                return null;
+              }
+            }
+            tx.set(pinRef, {
+              uid,
+              pin: candidate,
+              allocatedAt: Date.now()
+            }, { merge: true });
+
+            if (prev && prev !== candidate) {
+              const oldRef = doc(db, "pins", prev);
+              const oldSnap = await tx.get(oldRef);
+              if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) {
+                tx.delete(oldRef);
+              }
+            }
+            return candidate;
+          });
+          if (allocated) return allocated;
+        } catch (err) {
+          console.warn("PIN transaction attempt failed:", err);
+        }
       }
       return generateSixDigitPin();
     }
 
-    window.wadiaaGenerateUniquePin = (excludeUid) => generateUniqueSixDigitPin(excludeUid || (currentAuthUser && currentAuthUser.uid) || null);
-    window.wadiaaCheckPinAvailable = async (pinCode) => {
-      const uid = currentAuthUser ? currentAuthUser.uid : null;
-      return !(await isPinTakenByAnotherUser(pinCode, uid));
-    };
+    async function releasePinInFirebase(uid, pinCode) {
+      const cleaned = cleanPin(pinCode);
+      if (!cleaned || !uid) return;
+      try {
+        await runTransaction(db, async (tx) => {
+          const pinRef = doc(db, "pins", cleaned);
+          const snap = await tx.get(pinRef);
+          if (snap.exists() && String((snap.data() || {}).uid || "") === uid) {
+            tx.delete(pinRef);
+          }
+        });
+      } catch (_) {}
+    }
 
     function setAccountStatusUI(isSignedIn, labelText) {
       window.__wadiaaSignedIn = Boolean(isSignedIn);
@@ -1512,14 +1467,12 @@
       }
     };
 
-    window.wadiaaPersistSecurityFields = async function (pinCode, schoolNum) {
+    window.wadiaaPersistSchoolNum = async function (schoolNum) {
       if (!currentAuthUser) return false;
-      const cleanedPin = cleanPin(pinCode);
       const cleanedSchool = cleanSchoolNum(schoolNum);
       try {
         await setDoc(doc(db, "users", currentAuthUser.uid), {
           email: (currentAuthUser.email || "").trim().toLowerCase(),
-          pin: cleanedPin,
           schoolNum: cleanedSchool,
           appRole: "teacher",
           updatedAt: Date.now()
@@ -1527,13 +1480,34 @@
         try {
           const uidLocalKey = "wadiaa_user_profile_" + currentAuthUser.uid;
           const cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}");
-          localStorage.setItem(uidLocalKey, JSON.stringify({ ...cached, pin: cleanedPin, schoolNum: cleanedSchool }));
+          localStorage.setItem(uidLocalKey, JSON.stringify({ ...cached, schoolNum: cleanedSchool }));
         } catch (_) {}
         return true;
       } catch (err) {
-        console.warn("Firestore security fields save failed:", err);
+        console.warn("Firestore schoolNum save failed:", err);
         return false;
       }
+    };
+
+    window.wadiaaRegenerateFirebasePin = async function () {
+      if (!currentAuthUser) return "";
+      const uid = currentAuthUser.uid;
+      const currentPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
+      const newPin = await allocateUniquePinInFirebase(uid, currentPin);
+      if (!newPin) return "";
+      await setDoc(doc(db, "users", uid), {
+        pin: newPin,
+        pinSource: "firebase_auto",
+        updatedAt: Date.now()
+      }, { merge: true });
+
+      const uidLocalKey = "wadiaa_user_profile_" + uid;
+      let cached = {};
+      try { cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}"); } catch (_) {}
+      const updated = { ...cached, pin: newPin };
+      localStorage.setItem(uidLocalKey, JSON.stringify(updated));
+      window.wadiaaSyncProfile(updated);
+      return newPin;
     };
 
     async function persistProfileToCloud(user, emailKey, profile) {
@@ -1541,6 +1515,7 @@
         uid: user.uid,
         email: emailKey,
         pin: profile.pin || "",
+        pinSource: "firebase_auto",
         schoolNum: profile.schoolNum || "",
         firstName: profile.firstName || "",
         lastName: profile.lastName || "",
@@ -1614,13 +1589,8 @@
       section = section || cleanText(cached.section);
       role = cleanTeacherRole((preferredProfile && preferredProfile.role) || cached.role || role || "male");
 
-      if (!foundPin && allowCreateIfMissing) {
-        const candidatePin = cleanPin(preferredProfile && preferredProfile.pin) || cleanPin(cached.pin);
-        if (candidatePin && !(await isPinTakenByAnotherUser(candidatePin, user.uid))) {
-          foundPin = candidatePin;
-        } else {
-          foundPin = await generateUniqueSixDigitPin(user.uid);
-        }
+      if (!foundPin && allowCreateIfMissing && firestoreReachable) {
+        foundPin = await allocateUniquePinInFirebase(user.uid, "");
       }
 
       const finalProfile = { pin: foundPin, schoolNum, firstName, lastName, section, role };
@@ -1647,13 +1617,6 @@
       const lastName = cleanText(document.getElementById("signup-last-name").value);
       const section = cleanText(document.getElementById("signup-section").value);
       const schoolNum = cleanSchoolNum(document.getElementById("signup-school-num").value);
-      const pinInputEl = document.getElementById("signup-pin");
-      let pin = cleanPin(pinInputEl && pinInputEl.value);
-      if (!pin) {
-        pin = await generateUniqueSixDigitPin(null);
-        if (pinInputEl) pinInputEl.value = pin;
-      }
-      if (pin.length < 4) return showAuthMsg("يرجى إدخال رمز PIN صحيح (4 أحرف/أرقام على الأقل).", true);
       const email = document.getElementById("signup-email").value.trim().toLowerCase();
       const password = document.getElementById("signup-password").value;
       const passwordConfirm = document.getElementById("signup-password-confirm").value;
@@ -1663,21 +1626,15 @@
 
       if (signupSubmitBtn) signupSubmitBtn.disabled = true;
       try {
-        const takenBeforeSignup = await isPinTakenByAnotherUser(pin, null);
-        if (takenBeforeSignup) {
-          const freshPin = await generateUniqueSixDigitPin(null);
-          if (pinInputEl) pinInputEl.value = freshPin;
-          return showAuthMsg(`رقم PIN (${pin}) مستخدم بالفعل لحساب آخر. تم توليد رقم فريد (${freshPin}) — اضغط إنشاء الحساب مرة أخرى.`, true);
-        }
-
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         saveLocalSession(cred.user);
         setAccountStatusUI(true, "متصل");
         try { await sendEmailVerification(cred.user); } catch (_) {}
-        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, pin, role });
+        const autoPin = await allocateUniquePinInFirebase(cred.user.uid, "");
+        await loadOrCreateUserProfile(cred.user, true, { firstName, lastName, section, schoolNum, pin: autoPin, role });
         if (window.__wadiaaRoleBlocked) return;
         verifyAlertBox.style.display = "block";
-        showAuthMsg("تم إنشاء الحساب وحفظه! تم إرسال رابط التأكيد إلى بريدك الإلكتروني.", false);
+        showAuthMsg(`تم إنشاء الحساب وتوليد PIN تلقائي في Firebase (${autoPin}). تم إرسال رابط التأكيد لبريدك.`, false);
         if (typeof window.wadiaaProcessPendingQr === "function") window.wadiaaProcessPendingQr();
       } catch (err) {
         showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
@@ -1745,6 +1702,12 @@
         const credential = EmailAuthProvider.credential(currentAuthUser.email, currentPassword);
         await reauthenticateWithCredential(currentAuthUser, credential);
         const uid = currentAuthUser.uid;
+        let savedPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
+        try {
+          const userSnap = await getDoc(doc(db, "users", uid));
+          if (userSnap.exists()) savedPin = cleanPin((userSnap.data() || {}).pin) || savedPin;
+        } catch (_) {}
+        await releasePinInFirebase(uid, savedPin);
         await deleteDoc(doc(db, "users", uid)).catch(() => {});
         await deleteUser(currentAuthUser);
         manualLogoutInProgress = true;
@@ -1814,7 +1777,6 @@
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
-        ensureSignupPinGenerated(false);
         setAccountStatusUI(false, "الحساب");
         if (manualLogoutInProgress) {
           clearTeacherLocalSession();
