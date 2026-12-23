@@ -477,8 +477,7 @@
       FIXED_PIN_KEY: "wadiaa_fixed_pin_v2",
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
       PROFILE_KEY: "wadiaa_profile_v1",
-      PROXY_FUNCTION_URL: "https://wadiaa-parof.vercel.app/api/view",
-      PROXY_CACHE_MODE: "no-store",
+      HOSTING_PLATFORM: "github-pages",
       TRANSIENT_VIEW_ONLY: true
     });
 
@@ -754,25 +753,14 @@
       return "";
     }
 
-    function buildTransientProxyUrl(decrypted, sessionId) {
+    function buildGitHubDirectPreviewUrl(decrypted) {
       const rawCandidate = decrypted.url.includes(" | ") ? decrypted.url.split(" | ")[0].trim() : decrypted.url.trim();
       if (!/^https?:\/\//i.test(rawCandidate)) return null;
-      const proxyBase = String(WADIAA_PROTOCOL.PROXY_FUNCTION_URL || "").trim();
-      if (!proxyBase) return null;
-
-      const u = new URL(proxyBase);
       const driveId = extractDriveFileId(rawCandidate);
       if (driveId) {
-        u.searchParams.set("id", driveId);
-        u.searchParams.set("fileId", driveId);
+        return `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
       }
-      u.searchParams.set("src", rawCandidate);
-      u.searchParams.set("school", decrypted.schoolNum);
-      u.searchParams.set("pin", decrypted.pin);
-      if (decrypted.ref) u.searchParams.set("ref", decrypted.ref);
-      u.searchParams.set("sid", sessionId);
-      u.searchParams.set("_t", String(Date.now()));
-      return u.toString();
+      return rawCandidate;
     }
 
     function createTransientSessionId() {
@@ -781,8 +769,7 @@
       return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function purgeTransientSession(notifyServer = true) {
-      const sid = activeTransientSessionId;
+    function purgeTransientSession() {
       activeTransientSessionId = "";
       fileStatusMsg.classList.remove("visible");
       filePage.classList.remove("active");
@@ -792,12 +779,6 @@
           if (k.startsWith("wadiaa_transient_view_")) sessionStorage.removeItem(k);
         });
       } catch (_) {}
-      if (notifyServer && sid && WADIAA_PROTOCOL.PROXY_FUNCTION_URL && navigator.sendBeacon) {
-        try {
-          const endUrl = `${WADIAA_PROTOCOL.PROXY_FUNCTION_URL}?action=close&sid=${encodeURIComponent(sid)}`;
-          navigator.sendBeacon(endUrl, "");
-        } catch (_) {}
-      }
     }
 
     const modal = document.getElementById("auth-modal");
@@ -989,7 +970,7 @@
       if (c) ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
     }
 
-    function openTransientProxyFilePage(proxyUrl, rawQrValue, decrypted, sessionId) {
+    function openTransientFilePage(viewUrl, rawQrValue, decrypted, sessionId) {
       stopCameraTracks();
       activeTransientSessionId = sessionId;
       try { sessionStorage.setItem("wadiaa_transient_view_" + sessionId, "1"); } catch (_) {}
@@ -1004,7 +985,7 @@
         if (decrypted.schoolNum) parts.push(`#${decrypted.schoolNum}`);
         fileTopbarSub.textContent = parts.join(" | ");
       }
-      fileFrame.src = proxyUrl;
+      fileFrame.src = viewUrl;
     }
 
     function isAccountReady() {
@@ -1034,12 +1015,12 @@
         const decrypted = await decryptPayloadAsync(rawQrValue, sourceLabel);
         if (!decrypted) return false;
         const sessionId = createTransientSessionId();
-        const proxyUrl = buildTransientProxyUrl(decrypted, sessionId);
-        if (!proxyUrl) {
-          showScanFeedback("رابط الدالة السحابية الوسيطة غير مضبوط.", true);
+        const viewUrl = buildGitHubDirectPreviewUrl(decrypted);
+        if (!viewUrl) {
+          showScanFeedback("رابط الملف غير صالح.", true);
           return false;
         }
-        openTransientProxyFilePage(proxyUrl, rawQrValue, decrypted, sessionId);
+        openTransientFilePage(viewUrl, rawQrValue, decrypted, sessionId);
         return true;
       } finally { isVerifyingScan = false; }
     }
@@ -1106,14 +1087,14 @@
     galleryFileInput.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) scanGalleryFile(f, "المعرض"); });
     galleryCameraInput.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) scanGalleryFile(f, "كاميرا المعرض"); });
     backToScanBtn.addEventListener("click", () => {
-      purgeTransientSession(true);
+      purgeTransientSession();
       scannerScreen.style.display = "flex";
       setCameraPrompt(DEFAULT_CAMERA_LABEL);
     });
-    window.addEventListener("pagehide", () => purgeTransientSession(true));
-    window.addEventListener("beforeunload", () => purgeTransientSession(true));
+    window.addEventListener("pagehide", () => purgeTransientSession());
+    window.addEventListener("beforeunload", () => purgeTransientSession());
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && activeTransientSessionId) purgeTransientSession(true);
+      if (document.hidden && activeTransientSessionId) purgeTransientSession();
     });
   </script>
 
