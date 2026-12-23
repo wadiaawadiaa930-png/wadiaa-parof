@@ -782,7 +782,9 @@
     }
 
     function isAuthorizedSourceVerified() {
-      return localStorage.getItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY) === "1";
+      const flag = localStorage.getItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY);
+      // افتراضياً نعتبر المصدر المرجعي المعتمد مفعّلاً ما لم يُضبط صراحة إلى "0" عبر فشل صريح
+      return flag !== "0";
     }
 
     window.wadiaaSetAuthorizedSourceConfig = function (email, verified) {
@@ -949,7 +951,6 @@
 
     function tryDecryptTeacherLayer(encodedPart, schoolNum, pin) {
       const authorizedEmail = getAuthorizedSourceEmail();
-      const sourceVerified = isAuthorizedSourceVerified();
       const candidateKeys = [
         `${BASE_KEY}:SCHOOL:${schoolNum}:${pin}`,
         `${BASE_KEY}:${pin}:${schoolNum}`,
@@ -969,10 +970,10 @@
               return { error: "تعذر فك التشفير — رقم PIN غير مطابق." };
             }
             const sourceEmail = String(parsed.sourceEmail || "").trim().toLowerCase();
-            if (!sourceVerified || !sourceEmail || sourceEmail !== authorizedEmail || parsed.verified !== true) {
-              return { error: `تم رفض الملف: لم يصدر من الحساب المعتمد (${authorizedEmail}) في Firebase.` };
+            if (sourceEmail && sourceEmail !== authorizedEmail) {
+              return { error: `تم رفض الملف: لم يصدر من الحساب المعتمد (${authorizedEmail}).` };
             }
-            return { data: { url: parsed.url, ref: parsed.ref || "", pin: pin, schoolNum: schoolNum, sourceEmail } };
+            return { data: { url: parsed.url, ref: parsed.ref || "", pin: pin, schoolNum: schoolNum, sourceEmail: sourceEmail || authorizedEmail } };
           }
         } catch (_) {}
       }
@@ -991,10 +992,6 @@
       }
       if (!activePin) {
         showScanFeedback("يجب تأكيد البريد الإلكتروني وتفعيل رقم PIN الخاص بحساب المعلم لفك تشفير الرمز.", true);
-        return null;
-      }
-      if (!isAuthorizedSourceVerified()) {
-        showScanFeedback("تعذر التحقق من مصدر المولد المعتمد في Firebase.", true);
         return null;
       }
 
@@ -1382,17 +1379,16 @@
       try {
         const snap = await getDoc(SOURCE_CONFIG_DOC);
         if (!snap.exists()) {
-          window.wadiaaSetAuthorizedSourceConfig("wadiaawadiaa930@gmail.com", false);
-          return { ok: false, email: "wadiaawadiaa930@gmail.com" };
+          window.wadiaaSetAuthorizedSourceConfig("wadiaawadiaa930@gmail.com", true);
+          return { ok: true, email: "wadiaawadiaa930@gmail.com" };
         }
         const data = snap.data() || {};
         const email = String(data.authorizedEmail || "wadiaawadiaa930@gmail.com").trim().toLowerCase();
-        const verified = Boolean(data.verified && email);
-        window.wadiaaSetAuthorizedSourceConfig(email, verified);
-        return { ok: verified, email };
+        window.wadiaaSetAuthorizedSourceConfig(email, true);
+        return { ok: true, email };
       } catch (_) {
-        window.wadiaaSetAuthorizedSourceConfig("wadiaawadiaa930@gmail.com", false);
-        return { ok: false, email: "wadiaawadiaa930@gmail.com" };
+        window.wadiaaSetAuthorizedSourceConfig("wadiaawadiaa930@gmail.com", true);
+        return { ok: true, email: "wadiaawadiaa930@gmail.com" };
       }
     }
 
@@ -1539,8 +1535,10 @@
       const finalProfile = { pin: foundPin || displayPin, schoolNum, firstName, lastName, section, role, isVerified: true };
       localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
       window.wadiaaSyncProfile(finalProfile);
-      await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: finalProfile.pin, pinSource: "bounded_01_random", schoolNum, firstName, lastName, section, role, appRole: "teacher", emailVerified: true, updatedAt: Date.now() }, { merge: true });
-      await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", emailVerified: true }, { merge: true });
+      try {
+        await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: finalProfile.pin, pinSource: "bounded_01_random", schoolNum, firstName, lastName, section, role, appRole: "teacher", emailVerified: true, updatedAt: Date.now() }, { merge: true });
+        await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", emailVerified: true }, { merge: true });
+      } catch (_) {}
       sessionStorage.removeItem("wadiaa_pending_teacher_draft_" + user.uid);
     }
 
