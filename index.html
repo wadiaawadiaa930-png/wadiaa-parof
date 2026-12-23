@@ -477,8 +477,7 @@
       FIXED_PIN_KEY: "wadiaa_fixed_pin_v2",
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
       PROFILE_KEY: "wadiaa_profile_v1",
-      // استبدل هذا الرابط برابط دالة Firebase السحابية الوسيطة الخاصة بك
-      PROXY_FUNCTION_URL: "https://us-central1-wadiaa-cloud.cloudfunctions.net/wadiaaTransientView",
+      PROXY_FUNCTION_URL: "https://wadiaa-parof.vercel.app/api/view",
       PROXY_CACHE_MODE: "no-store",
       TRANSIENT_VIEW_ONLY: true
     });
@@ -754,13 +753,13 @@
 
       const u = new URL(proxyBase);
       const driveId = extractDriveFileId(rawCandidate);
-      if (driveId) u.searchParams.set("fileId", driveId);
+      if (driveId) u.searchParams.set("id", driveId);
       u.searchParams.set("src", rawCandidate);
       u.searchParams.set("school", decrypted.schoolNum);
       u.searchParams.set("pin", decrypted.pin);
       if (decrypted.ref) u.searchParams.set("ref", decrypted.ref);
       u.searchParams.set("sid", sessionId);
-      u.searchParams.set("nocache", String(Date.now()));
+      u.searchParams.set("_t", String(Date.now()));
       return u.toString();
     }
 
