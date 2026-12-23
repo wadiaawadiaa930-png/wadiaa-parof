@@ -476,7 +476,11 @@
       SHARED_PIN_KEY: "wadiaa_frozen_pin_v3",
       FIXED_PIN_KEY: "wadiaa_fixed_pin_v2",
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
-      PROFILE_KEY: "wadiaa_profile_v1"
+      PROFILE_KEY: "wadiaa_profile_v1",
+      // استبدل هذا الرابط برابط دالة Firebase السحابية الوسيطة الخاصة بك
+      PROXY_FUNCTION_URL: "https://us-central1-wadiaa-cloud.cloudfunctions.net/wadiaaTransientView",
+      PROXY_CACHE_MODE: "no-store",
+      TRANSIENT_VIEW_ONLY: true
     });
 
     function formatSequentialPin01(seqNumber) {
@@ -519,6 +523,7 @@
     let securityUnlockGranted = false;
     let draftRoleValue = "male";
     let verifiedToastTimer = null;
+    let activeTransientSessionId = "";
     window.__wadiaaProfileReady = false;
 
     window.wadiaaSetPendingTransferBanner = function (text) {
@@ -730,20 +735,58 @@
       return { url: parsed.url, ref: parsed.ref || "", pin: activePin, schoolNum: activeSchoolNum, sourceEmail };
     }
 
-    function extractValidHttpUrl(decryptedText) {
-      if (typeof decryptedText !== "string") return null;
-      const rawCandidate = decryptedText.includes(" | ") ? decryptedText.split(" | ")[0].trim() : decryptedText.trim();
-      if (!/^https?:\/\//i.test(rawCandidate)) return null;
+    function extractDriveFileId(rawCandidate) {
+      const fileMatch = rawCandidate.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch && fileMatch[1]) return fileMatch[1];
       try {
-        const urlObj = new URL(rawCandidate);
-        const driveFileMatch = urlObj.href.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-        if (driveFileMatch && driveFileMatch[1]) return `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`;
-        const idParam = urlObj.searchParams.get("id");
-        if (urlObj.hostname.includes("drive.google.com") && idParam) return `https://drive.google.com/file/d/${idParam}/preview`;
-        const docsMatch = urlObj.href.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
-        if (docsMatch && docsMatch[1] && docsMatch[2]) return `https://docs.google.com/${docsMatch[1]}/d/${docsMatch[2]}/preview`;
-        return urlObj.href;
-      } catch (_) { return null; }
+        const u = new URL(rawCandidate);
+        const idParam = u.searchParams.get("id");
+        if (u.hostname.includes("drive.google.com") && idParam) return idParam;
+      } catch (_) {}
+      return "";
+    }
+
+    function buildTransientProxyUrl(decrypted, sessionId) {
+      const rawCandidate = decrypted.url.includes(" | ") ? decrypted.url.split(" | ")[0].trim() : decrypted.url.trim();
+      if (!/^https?:\/\//i.test(rawCandidate)) return null;
+      const proxyBase = String(WADIAA_PROTOCOL.PROXY_FUNCTION_URL || "").trim();
+      if (!proxyBase) return null;
+
+      const u = new URL(proxyBase);
+      const driveId = extractDriveFileId(rawCandidate);
+      if (driveId) u.searchParams.set("fileId", driveId);
+      u.searchParams.set("src", rawCandidate);
+      u.searchParams.set("school", decrypted.schoolNum);
+      u.searchParams.set("pin", decrypted.pin);
+      if (decrypted.ref) u.searchParams.set("ref", decrypted.ref);
+      u.searchParams.set("sid", sessionId);
+      u.searchParams.set("nocache", String(Date.now()));
+      return u.toString();
+    }
+
+    function createTransientSessionId() {
+      const arr = new Uint8Array(12);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function purgeTransientSession(notifyServer = true) {
+      const sid = activeTransientSessionId;
+      activeTransientSessionId = "";
+      fileStatusMsg.classList.remove("visible");
+      filePage.classList.remove("active");
+      try { fileFrame.src = "about:blank"; } catch (_) {}
+      try {
+        Object.keys(sessionStorage).forEach((k) => {
+          if (k.startsWith("wadiaa_transient_view_")) sessionStorage.removeItem(k);
+        });
+      } catch (_) {}
+      if (notifyServer && sid && WADIAA_PROTOCOL.PROXY_FUNCTION_URL && navigator.sendBeacon) {
+        try {
+          const endUrl = `${WADIAA_PROTOCOL.PROXY_FUNCTION_URL}?action=close&sid=${encodeURIComponent(sid)}`;
+          navigator.sendBeacon(endUrl, "");
+        } catch (_) {}
+      }
     }
 
     const modal = document.getElementById("auth-modal");
@@ -935,22 +978,22 @@
       if (c) ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
     }
 
-    function openFrozenFilePage(validUrl, rawQrValue, refNum) {
+    function openTransientProxyFilePage(proxyUrl, rawQrValue, decrypted, sessionId) {
       stopCameraTracks();
+      activeTransientSessionId = sessionId;
+      try { sessionStorage.setItem("wadiaa_transient_view_" + sessionId, "1"); } catch (_) {}
       renderMiniQr(rawQrValue);
       scannerScreen.style.display = "none";
       filePage.classList.add("active");
       fileStatusMsg.classList.add("visible");
       if (fileTopbarSub) {
-        const pin = getActivePin();
-        const sch = getActiveSchoolNum();
-        const parts = [];
-        if (refNum) parts.push(refNum);
-        if (pin) parts.push(`PIN: ${pin}`);
-        if (sch) parts.push(`#${sch}`);
+        const parts = ["جلسة مؤقتة"];
+        if (decrypted.ref) parts.push(decrypted.ref);
+        if (decrypted.pin) parts.push(`PIN: ${decrypted.pin}`);
+        if (decrypted.schoolNum) parts.push(`#${decrypted.schoolNum}`);
         fileTopbarSub.textContent = parts.join(" | ");
       }
-      fileFrame.src = validUrl;
+      fileFrame.src = proxyUrl;
     }
 
     function isAccountReady() {
@@ -979,9 +1022,13 @@
         if (!isAccountReady()) { promptAuthRequired(); return false; }
         const decrypted = await decryptPayloadAsync(rawQrValue, sourceLabel);
         if (!decrypted) return false;
-        const validUrl = extractValidHttpUrl(decrypted.url);
-        if (!validUrl) return false;
-        openFrozenFilePage(validUrl, rawQrValue, decrypted.ref || "");
+        const sessionId = createTransientSessionId();
+        const proxyUrl = buildTransientProxyUrl(decrypted, sessionId);
+        if (!proxyUrl) {
+          showScanFeedback("رابط الدالة السحابية الوسيطة غير مضبوط.", true);
+          return false;
+        }
+        openTransientProxyFilePage(proxyUrl, rawQrValue, decrypted, sessionId);
         return true;
       } finally { isVerifyingScan = false; }
     }
@@ -1048,11 +1095,14 @@
     galleryFileInput.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) scanGalleryFile(f, "المعرض"); });
     galleryCameraInput.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) scanGalleryFile(f, "كاميرا المعرض"); });
     backToScanBtn.addEventListener("click", () => {
-      fileStatusMsg.classList.remove("visible");
-      filePage.classList.remove("active");
-      fileFrame.src = "about:blank";
+      purgeTransientSession(true);
       scannerScreen.style.display = "flex";
       setCameraPrompt(DEFAULT_CAMERA_LABEL);
+    });
+    window.addEventListener("pagehide", () => purgeTransientSession(true));
+    window.addEventListener("beforeunload", () => purgeTransientSession(true));
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && activeTransientSessionId) purgeTransientSession(true);
     });
   </script>
 
@@ -1201,7 +1251,6 @@
           transferredPin = targetPin;
           schoolNum = requesterSchool;
 
-          // 1) نقل PIN إلى المعلم الطالب
           tx.set(doc(db, "pins", targetKey), {
             uid: requesterUid, pin: targetPin, schoolNum: requesterSchool,
             mode: "transferred_via_email", transferredFromUid: user.uid, updatedAt: Date.now()
@@ -1212,7 +1261,6 @@
             pendingPinTransfer: null, updatedAt: Date.now()
           }, { merge: true });
 
-          // 2) المعلم القديم (المالك السابق) يبقى بلا PIN بعد الموافقة
           const ownerPinSnap = await tx.get(doc(db, "pins", ownerPinKey));
           if (ownerPinSnap.exists() && String((ownerPinSnap.data() || {}).uid || "") === user.uid) {
             tx.delete(doc(db, "pins", ownerPinKey));
@@ -1229,7 +1277,6 @@
             releasedPin: targetPin, updatedAt: Date.now()
           }, { merge: true });
 
-          // 3) إذا كان للمعلم الطالب PIN سابق، يُحجز يدوياً ولا يُعاد توزيعه تلقائياً
           if (requesterPrevPin && requesterPrevPin !== targetPin) {
             const prevKey = pinDocKey(requesterSchool, requesterPrevPin);
             const prevPinSnap = await tx.get(doc(db, "pins", prevKey));
@@ -1352,7 +1399,6 @@
         const pinSnap = await getDoc(doc(db, "pins", targetKey));
         const pinOwnerUid = pinSnap.exists() ? String((pinSnap.data() || {}).uid || "") : "";
 
-        // إذا كان PIN محجوزاً لمعلم آخر: إرسال رابط الموافقة عبر الإيميل والبقاء على PIN الحالي حتى الموافقة
         if (pinOwnerUid && pinOwnerUid !== uid) {
           const ownerSnap = await getDoc(doc(db, "users", pinOwnerUid));
           const ownerEmail = ownerSnap.exists() ? normalizeEmailKey((ownerSnap.data() || {}).email) : "";
