@@ -413,6 +413,51 @@
     .profile-item { background: #ffffff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
     .profile-label { font-size: 11px; font-weight: 700; color: var(--muted); }
     .profile-value { font-size: 13.5px; font-weight: 800; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .profile-edit-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .profile-edit-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .profile-edit-row input {
+      flex: 1;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .profile-role-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .profile-role-btn {
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .profile-role-btn.active {
+      background: #e8f5f2;
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     .auth-delete-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #7c2d12; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
@@ -466,6 +511,71 @@
       color: var(--navy);
       font-family: inherit;
       font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .manual-pin-box {
+      display: none;
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+    }
+    .manual-pin-box.open { display: block; }
+
+    .transfer-requests-box {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+    .transfer-requests-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    .transfer-req-item {
+      padding: 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .transfer-req-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .transfer-approve-btn {
+      flex: 1;
+      padding: 5px 8px;
+      border: none;
+      border-radius: 6px;
+      background: var(--teal);
+      color: #fff;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .transfer-reject-btn {
+      flex: 1;
+      padding: 5px 8px;
+      border: none;
+      border-radius: 6px;
+      background: #b91c1c;
+      color: #fff;
+      font-family: inherit;
+      font-size: 11.5px;
       font-weight: 800;
       cursor: pointer;
     }
@@ -574,6 +684,18 @@
         </div>
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
 
+        <div class="profile-edit-box">
+          <label for="edit-section-input" style="font-size:12px;font-weight:800;color:var(--navy);display:block;">تعديل القسم وتغيير الصفة (دون تغيير PIN)</label>
+          <div class="profile-edit-row">
+            <input id="edit-section-input" type="text" placeholder="مثال: 1م1 أو علوم" />
+            <button id="btn-save-section" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">حفظ القسم</button>
+          </div>
+          <div class="profile-role-switch">
+            <button id="btn-session-role-male" type="button" class="profile-role-btn">صفة: معلم</button>
+            <button id="btn-session-role-female" type="button" class="profile-role-btn">صفة: معلمة</button>
+          </div>
+        </div>
+
         <div id="verify-alert-box" style="display:none; margin-top:8px; padding:8px; background:#fff3cd; border:1px solid #ffeeba; border-radius:8px; color:#856404; font-size:12px;">
           لم يتم تأكيد بريدك الإلكتروني بعد (PIN معروض للمعاينة ومجمّد حتى التأكيد).<br />
           <div style="margin-top:6px; display:flex; gap:6px;">
@@ -583,17 +705,25 @@
         </div>
 
         <div id="session-pin-row" class="auth-field" style="display:block; margin-top:10px; margin-bottom:8px;">
-          <label for="session-pin-code">PIN (يبدأ بـ 01 + 4 أرقام عشوائية ثابتة الطول)</label>
+          <label for="session-pin-code">PIN (تسلسلي غير محدود يبدأ بـ 01 ويتصاعد)</label>
           <div style="display:flex; gap:6px; align-items:center;">
             <input id="session-pin-code" type="text" dir="ltr" readonly disabled placeholder="—" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
             <button id="btn-copy-session-pin" type="button" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#ffffff; color:var(--navy); font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">نسخ</button>
             <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">توليد PIN</button>
           </div>
           <span id="session-pin-status-badge" class="pin-state-badge pending" style="display:none;">بانتظار تأكيد البريد</span>
+
+          <div id="manual-pin-box" class="manual-pin-box">
+            <label for="manual-pin-input" style="margin-bottom:4px;">إدخال PIN يدوياً (8 خانات أو أكثر — محجوز/حر يُعتمد فوراً)</label>
+            <div style="display:flex;gap:6px;">
+              <input id="manual-pin-input" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="011000001" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:'Inter',monospace;font-weight:700;background:#fff;" />
+              <button id="btn-apply-manual-pin" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">اعتماد</button>
+            </div>
+          </div>
         </div>
 
         <div class="auth-field" style="margin-top:8px; margin-bottom:0;">
-          <label for="session-school-num">رقم المدرسة (مشترك بين المعلمين)</label>
+          <label for="session-school-num">رقم المدرسة (قابل للتغيير عند الانتقال)</label>
           <div style="display:flex; gap:6px;">
             <input id="session-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
             <button id="btn-save-school-num" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--teal); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ الرقم</button>
@@ -610,8 +740,16 @@
           </div>
         </div>
 
+        <div id="transfer-requests-box" class="transfer-requests-box">
+          <div class="transfer-requests-head">
+            <span>طلبات نقل / تبادل PIN الواردة</span>
+            <button id="btn-refresh-transfer-requests" type="button" style="padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;color:var(--navy);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">تحديث</button>
+          </div>
+          <div id="transfer-requests-list" style="font-size:11.5px;color:var(--muted);">لا توجد طلبات معلّقة.</div>
+        </div>
+
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
-        <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً مع PIN</button>
+        <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً وحرق PIN</button>
       </div>
 
       <div id="auth-forms-wrapper">
@@ -654,7 +792,7 @@
           </div>
           <div class="auth-field"><label for="signup-section">القسم</label><input id="signup-section" type="text" /></div>
           <div class="auth-field">
-            <label for="signup-pin-preview">رقم PIN (01 + 4 أرقام عشوائية ثابتة الطول)</label>
+            <label for="signup-pin-preview">رقم PIN (تسلسلي غير محدود يبدأ بـ 01)</label>
             <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="جاري التوليد..." style="font-family:'Inter',monospace; font-weight:700;" />
           </div>
           <div class="auth-field"><label for="signup-school-num">رقم المدرسة (يُسمح بتكراره بين المعلمين)</label><input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required /></div>
@@ -716,16 +854,18 @@
     })();
 
     const WADIAA_PROTOCOL = Object.freeze({
-      BASE_KEY: "WADIAA-2026-KEY",
-      SECRET_KEY: "WADIAA-2026-KEY",
+      SIGNED_PREFIX: "WADIAA_SIGNED:",
       PREFIX: "WADIAA_ENC:",
       PIN_PREFIX: "WADIAA_PIN:",
       UNIFIED_PREFIX: "WADIAA_UNIFIED:",
       DEFAULT_SOURCE_EMAIL: "wadiaawadiaa930@gmail.com",
       SOURCE_EMAIL_KEY: "wadiaa_authorized_source_email_v1",
       SOURCE_VERIFIED_KEY: "wadiaa_authorized_source_verified_v1",
+      SERVER_PUBLIC_KEY_JWK: null,
+      DEV_HMAC_SECRET: "",
+      MAX_TOKEN_AGE_MS: 0,
       PIN_PREFIX_DIGITS: "01",
-      PIN_RANDOM_DIGITS: 4,
+      PIN_SEQ_START: 1000001,
       SHARED_PIN_KEY: "wadiaa_frozen_pin_v2",
       FIXED_PIN_KEY: "wadiaa_fixed_pin_v1",
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
@@ -734,24 +874,13 @@
       APP_ROLE: "teacher"
     });
 
-    function generateBoundedPin01() {
-      const count = WADIAA_PROTOCOL.PIN_RANDOM_DIGITS;
-      const bytes = new Uint8Array(count);
-      if (window.crypto && window.crypto.getRandomValues) {
-        window.crypto.getRandomValues(bytes);
-      } else {
-        for (let i = 0; i < count; i++) bytes[i] = Math.floor(Math.random() * 256);
-      }
-      let suffix = "";
-      for (let i = 0; i < count; i++) suffix += String(bytes[i] % 10);
-      return `${WADIAA_PROTOCOL.PIN_PREFIX_DIGITS}${suffix}`;
+    function formatSequentialPin01(seqNumber) {
+      const safeNum = Math.max(WADIAA_PROTOCOL.PIN_SEQ_START, Number(seqNumber) || WADIAA_PROTOCOL.PIN_SEQ_START);
+      return `${WADIAA_PROTOCOL.PIN_PREFIX_DIGITS}${String(safeNum)}`;
     }
 
-    const BASE_KEY = WADIAA_PROTOCOL.BASE_KEY;
-    const SECRET_KEY = WADIAA_PROTOCOL.SECRET_KEY;
+    const SIGNED_PREFIX = WADIAA_PROTOCOL.SIGNED_PREFIX;
     const PREFIX = WADIAA_PROTOCOL.PREFIX;
-    const PIN_PREFIX = WADIAA_PROTOCOL.PIN_PREFIX;
-    const UNIFIED_PREFIX = WADIAA_PROTOCOL.UNIFIED_PREFIX;
     const PIN_STORAGE_KEY = WADIAA_PROTOCOL.SHARED_PIN_KEY;
     const FIXED_PIN_KEY = WADIAA_PROTOCOL.FIXED_PIN_KEY;
     const FIXED_SCHOOL_KEY = WADIAA_PROTOCOL.FIXED_SCHOOL_KEY;
@@ -765,8 +894,15 @@
     const sessionPinInput = document.getElementById("session-pin-code");
     const copySessionPinBtn = document.getElementById("btn-copy-session-pin");
     const sessionPinBadge = document.getElementById("session-pin-status-badge");
+    const manualPinBox = document.getElementById("manual-pin-box");
+    const manualPinInput = document.getElementById("manual-pin-input");
+    const applyManualPinBtn = document.getElementById("btn-apply-manual-pin");
     const saveSchoolBtnEl = document.getElementById("btn-save-school-num");
     const regenSessionPinBtnEl = document.getElementById("btn-regen-session-pin");
+    const editSectionInput = document.getElementById("edit-section-input");
+    const saveSectionBtn = document.getElementById("btn-save-section");
+    const sessionRoleMaleBtn = document.getElementById("btn-session-role-male");
+    const sessionRoleFemaleBtn = document.getElementById("btn-session-role-female");
     const securityLockedNote = document.getElementById("security-locked-note");
     const toggleSecurityUnlockBtn = document.getElementById("btn-toggle-security-unlock");
     const securityUnlockPanel = document.getElementById("security-unlock-panel");
@@ -781,20 +917,10 @@
       return cached || WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL;
     }
 
-    function isAuthorizedSourceVerified() {
-      const flag = localStorage.getItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY);
-      // افتراضياً نعتبر المصدر المرجعي المعتمد مفعّلاً ما لم يُضبط صراحة إلى "0" عبر فشل صريح
-      return flag !== "0";
-    }
-
     window.wadiaaSetAuthorizedSourceConfig = function (email, verified) {
       const cleaned = String(email || "").trim().toLowerCase();
       if (cleaned) localStorage.setItem(WADIAA_PROTOCOL.SOURCE_EMAIL_KEY, cleaned);
       localStorage.setItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY, verified ? "1" : "0");
-    };
-
-    window.wadiaaSetAuthorizedSourceEmail = function (email) {
-      window.wadiaaSetAuthorizedSourceConfig(email, true);
     };
 
     window.wadiaaShowVerifiedOnce = function (uid) {
@@ -830,6 +956,7 @@
       if (sessionSchoolInput) { sessionSchoolInput.readOnly = locked; sessionSchoolInput.disabled = locked; }
       if (saveSchoolBtnEl) { saveSchoolBtnEl.style.display = locked ? "none" : "inline-block"; saveSchoolBtnEl.disabled = locked; }
       if (regenSessionPinBtnEl) { regenSessionPinBtnEl.style.display = locked ? "none" : "inline-block"; regenSessionPinBtnEl.disabled = locked; }
+      if (manualPinBox) manualPinBox.classList.toggle("open", verified && securityUnlockGranted);
       if (securityLockedNote) {
         if (!verified) {
           securityLockedNote.style.display = "block";
@@ -837,7 +964,7 @@
         } else {
           securityLockedNote.style.display = hasExistingSchool ? "block" : "none";
           securityLockedNote.textContent = securityUnlockGranted
-            ? "تم التحقق من كلمة سر الحساب — يمكنك تعديل رقم المدرسة أو توليد PIN جديد."
+            ? "تم التحقق من كلمة سر الحساب — يمكنك تعديل رقم المدرسة أو إدخال PIN يدوي أو توليد PIN جديد."
             : "PIN ورقم المدرسة مجمّدان — افتح القفل بكلمة سر الحساب للتعديل.";
         }
       }
@@ -853,6 +980,7 @@
       });
     }
     bindDigitsOnlyInput(sessionSchoolInput);
+    bindDigitsOnlyInput(manualPinInput);
     bindDigitsOnlyInput(document.getElementById("signup-school-num"));
 
     function showScanFeedback(msg, isError) {
@@ -904,9 +1032,13 @@
       if (schoolNum) { localStorage.setItem(FIXED_SCHOOL_KEY, schoolNum); if (sessionSchoolInput) sessionSchoolInput.value = schoolNum; }
       else if (sessionSchoolInput) sessionSchoolInput.value = "";
 
+      if (editSectionInput) editSectionInput.value = section;
+      sessionRoleMaleBtn?.classList.toggle("active", role !== "female");
+      sessionRoleFemaleBtn?.classList.toggle("active", role === "female");
+
       setSecurityFieldsLockedUI(Boolean(schoolNum), isVerified);
 
-      if (profile && (firstName || lastName || cleanPin || schoolNum)) {
+      if (profile && (firstName || lastName || cleanPin || schoolNum || section)) {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ firstName, lastName, section, role, pin: isVerified ? cleanPin : "", pendingPin: !isVerified ? cleanPin : "", schoolNum }));
       } else if (!profile) {
         localStorage.removeItem(PROFILE_STORAGE_KEY);
@@ -926,13 +1058,12 @@
       }
     };
 
-    function xorBase64DecodeUtf8(encodedPart, key) {
-      const binaryStr = atob(encodedPart);
-      const unxoredBytes = new Uint8Array(binaryStr.length);
-      for (let i = 0; i < binaryStr.length; i++) {
-        unxoredBytes[i] = binaryStr.charCodeAt(i) ^ key.charCodeAt(i % key.length);
-      }
-      return new TextDecoder("utf-8", { fatal: true }).decode(unxoredBytes);
+    function base64UrlToBytes(b64url) {
+      const padded = String(b64url || "").replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(b64url.length / 4) * 4, "=");
+      const binary = atob(padded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
     }
 
     function extractEncryptedToken(rawText) {
@@ -949,38 +1080,35 @@
       return trimmed;
     }
 
-    function tryDecryptTeacherLayer(encodedPart, schoolNum, pin) {
-      const authorizedEmail = getAuthorizedSourceEmail();
-      const candidateKeys = [
-        `${BASE_KEY}:SCHOOL:${schoolNum}:${pin}`,
-        `${BASE_KEY}:${pin}:${schoolNum}`,
-        `${BASE_KEY}:${pin}:${schoolNum}:${SECRET_KEY}`
-      ];
-      for (const compositeKey of candidateKeys) {
-        try {
-          const decoded = xorBase64DecodeUtf8(encodedPart, compositeKey);
-          const parsed = JSON.parse(decoded);
-          if (parsed && parsed.url) {
-            const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "");
-            if (!payloadSchool || payloadSchool !== schoolNum) {
-              return { error: "تعذر فك التشفير — رقم المدرسة غير مطابق." };
-            }
-            const payloadPin = String(parsed.pin || "").trim();
-            if (!payloadPin || payloadPin !== pin) {
-              return { error: "تعذر فك التشفير — رقم PIN غير مطابق." };
-            }
-            const sourceEmail = String(parsed.sourceEmail || "").trim().toLowerCase();
-            if (sourceEmail && sourceEmail !== authorizedEmail) {
-              return { error: `تم رفض الملف: لم يصدر من الحساب المعتمد (${authorizedEmail}).` };
-            }
-            return { data: { url: parsed.url, ref: parsed.ref || "", pin: pin, schoolNum: schoolNum, sourceEmail: sourceEmail || authorizedEmail } };
-          }
-        } catch (_) {}
+    async function verifyServerSignature(payloadPart, sigPart) {
+      const encoder = new TextEncoder();
+      const payloadBytes = encoder.encode(payloadPart);
+      const sigBytes = base64UrlToBytes(sigPart);
+
+      if (WADIAA_PROTOCOL.SERVER_PUBLIC_KEY_JWK && window.crypto?.subtle) {
+        const jwk = WADIAA_PROTOCOL.SERVER_PUBLIC_KEY_JWK;
+        const algParams = jwk.crv === "Ed25519"
+          ? { name: "Ed25519" }
+          : { name: "ECDSA", hash: { name: "SHA-256" } };
+        const key = await crypto.subtle.importKey("jwk", jwk, algParams, false, ["verify"]);
+        return crypto.subtle.verify(algParams, key, sigBytes, payloadBytes);
       }
-      return null;
+
+      if (WADIAA_PROTOCOL.DEV_HMAC_SECRET && window.crypto?.subtle) {
+        const key = await crypto.subtle.importKey(
+          "raw",
+          encoder.encode(WADIAA_PROTOCOL.DEV_HMAC_SECRET),
+          { name: "HMAC", hash: "SHA-256" },
+          false,
+          ["verify"]
+        );
+        return crypto.subtle.verify("HMAC", key, sigBytes, payloadBytes);
+      }
+
+      return false;
     }
 
-    function decryptPayload(rawText) {
+    async function decryptPayloadAsync(rawText) {
       if (typeof rawText !== "string") return null;
       const trimmed = extractEncryptedToken(rawText);
       const activePin = getActivePin();
@@ -995,55 +1123,87 @@
         return null;
       }
 
-      if (trimmed.startsWith(UNIFIED_PREFIX)) {
-        const rest = trimmed.slice(UNIFIED_PREFIX.length);
-        const firstColon = rest.indexOf(":");
-        const secondColon = firstColon > 0 ? rest.indexOf(":", firstColon + 1) : -1;
-        if (firstColon <= 0 || secondColon <= firstColon) {
-          showScanFeedback("صيغة الرمز الموحّد غير صالحة.", true);
-          return null;
-        }
-        const qrSchool = rest.slice(0, firstColon).replace(/[^0-9]/g, "").trim();
-        const qrPin = rest.slice(firstColon + 1, secondColon).trim();
-        const layersPart = rest.slice(secondColon + 1);
-        const pipeIdx = layersPart.indexOf("|");
-        const teacherEnc = pipeIdx >= 0 ? layersPart.slice(pipeIdx + 1).trim() : layersPart.trim();
-
-        if (!qrSchool || qrSchool !== activeSchoolNum) {
-          showScanFeedback("تعذر فك التشفير — رقم المدرسة غير مطابق.", true);
-          return null;
-        }
-        if (!qrPin || qrPin !== activePin) {
-          showScanFeedback("تعذر فك التشفير — رقم PIN غير مطابق لحساب المعلم.", true);
-          return null;
-        }
-        const res = tryDecryptTeacherLayer(teacherEnc, activeSchoolNum, activePin);
-        if (res && res.data) return res.data;
-        showScanFeedback((res && res.error) || "تعذر فك التشفير — تحقق من تطابق رقم المدرسة و PIN والمصدر.", true);
-        return null;
-      }
-
-      if (trimmed.startsWith(PIN_PREFIX)) {
-        const rest = trimmed.slice(PIN_PREFIX.length);
-        const colonIdx = rest.indexOf(":");
-        if (colonIdx <= 0) return null;
-        const qrPin = rest.slice(0, colonIdx).trim();
-        const encodedPart = rest.slice(colonIdx + 1).trim();
-        if (!qrPin || qrPin !== activePin) {
-          showScanFeedback("تعذر فك التشفير — رقم PIN غير مطابق لحساب المعلم.", true);
-          return null;
-        }
-        const res = tryDecryptTeacherLayer(encodedPart, activeSchoolNum, activePin);
-        if (res && res.data) return res.data;
-        showScanFeedback((res && res.error) || "تعذر فك التشفير — تحقق من تطابق رقم المدرسة و PIN والمصدر.", true);
-        return null;
-      }
-
       if (trimmed.startsWith(PREFIX)) {
         showScanFeedback("هذا الرمز مخصّص لتطبيق المدير فقط (رقم المدرسة فقط).", true);
         return null;
       }
-      return null;
+
+      if (!trimmed.startsWith(SIGNED_PREFIX)) {
+        showScanFeedback("الرمز غير موقّع رقمياً من الخادم المعتمد.", true);
+        return null;
+      }
+
+      const tokenBody = trimmed.slice(SIGNED_PREFIX.length).trim();
+      const dotIdx = tokenBody.indexOf(".");
+      if (dotIdx <= 0) {
+        showScanFeedback("صيغة التوقيع الرقمي غير صالحة.", true);
+        return null;
+      }
+
+      const payloadPart = tokenBody.slice(0, dotIdx);
+      const sigPart = tokenBody.slice(dotIdx + 1);
+
+      let isValidSig = false;
+      try {
+        isValidSig = await verifyServerSignature(payloadPart, sigPart);
+      } catch (_) {
+        isValidSig = false;
+      }
+
+      if (!isValidSig) {
+        showScanFeedback("تم رفض الرمز: التوقيع الرقمي للخادم غير صحيح.", true);
+        return null;
+      }
+
+      let parsed = null;
+      try {
+        parsed = JSON.parse(new TextDecoder("utf-8").decode(base64UrlToBytes(payloadPart)));
+      } catch (_) {
+        showScanFeedback("تعذر قراءة بيانات الرمز الموقّع.", true);
+        return null;
+      }
+
+      if (!parsed || !parsed.url) {
+        showScanFeedback("بيانات الرمز الموقّع ناقصة.", true);
+        return null;
+      }
+
+      if (WADIAA_PROTOCOL.MAX_TOKEN_AGE_MS > 0 && parsed.iat) {
+        if (Date.now() - Number(parsed.iat) > WADIAA_PROTOCOL.MAX_TOKEN_AGE_MS) {
+          showScanFeedback("انتهت صلاحية الرمز الموقّع.", true);
+          return null;
+        }
+      }
+
+      const authorizedEmail = getAuthorizedSourceEmail();
+      const sourceEmail = String(parsed.sourceEmail || "").trim().toLowerCase();
+      if (sourceEmail && sourceEmail !== authorizedEmail) {
+        showScanFeedback(`تم رفض الملف: لم يصدر من الحساب المعتمد (${authorizedEmail}).`, true);
+        return null;
+      }
+
+      const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "").trim();
+      if (!payloadSchool || payloadSchool !== activeSchoolNum) {
+        showScanFeedback("تم رفض الملف: رقم المدرسة غير مطابق لحساب المعلم.", true);
+        return null;
+      }
+
+      const allowedPins = Array.isArray(parsed.pins)
+        ? parsed.pins.map((p) => String(p || "").trim())
+        : [String(parsed.pin || "").trim()].filter(Boolean);
+
+      if (!allowedPins.includes(activePin)) {
+        showScanFeedback("تم رفض الملف: رقم PIN غير مطابق لملفات المعلم في هذه المدرسة.", true);
+        return null;
+      }
+
+      return {
+        url: parsed.url,
+        ref: parsed.ref || "",
+        pin: activePin,
+        schoolNum: activeSchoolNum,
+        sourceEmail: sourceEmail || authorizedEmail
+      };
     }
 
     function extractValidHttpUrl(decryptedText) {
@@ -1095,9 +1255,29 @@
 
     roleMaleBtn.addEventListener("click", () => setRole("male"));
     roleFemaleBtn.addEventListener("click", () => setRole("female"));
-    openBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(true));
+    openBtn.addEventListener("click", () => {
+      window.wadiaaSetAuthModalOpen(true);
+      window.wadiaaRefreshTransferRequests?.();
+    });
     closeBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
     modal.addEventListener("click", (e) => { if (e.target === modal) window.wadiaaSetAuthModalOpen(false); });
+
+    saveSectionBtn?.addEventListener("click", async () => {
+      const nextSection = String((editSectionInput && editSectionInput.value) || "").trim().replace(/\s+/g, " ");
+      const res = await window.wadiaaUpdateProfileMeta?.({ section: nextSection });
+      if (res && res.ok) showScanFeedback("تم تحديث القسم بنجاح.", false);
+      else showScanFeedback((res && res.message) || "تعذر تحديث القسم.", true);
+    });
+
+    sessionRoleMaleBtn?.addEventListener("click", async () => {
+      const res = await window.wadiaaUpdateProfileMeta?.({ role: "male" });
+      if (res && res.ok) showScanFeedback("تم تغيير الصفة إلى معلم.", false);
+    });
+
+    sessionRoleFemaleBtn?.addEventListener("click", async () => {
+      const res = await window.wadiaaUpdateProfileMeta?.({ role: "female" });
+      if (res && res.ok) showScanFeedback("تم تغيير الصفة إلى معلمة.", false);
+    });
 
     if (toggleSecurityUnlockBtn && securityUnlockPanel) {
       toggleSecurityUnlockBtn.addEventListener("click", () => {
@@ -1122,6 +1302,28 @@
           setSecurityFieldsLockedUI(true, true);
           showScanFeedback("تم التحقق من كلمة سر الحساب.", false);
         } finally { confirmSecurityUnlockBtn.disabled = false; }
+      });
+    }
+
+    if (applyManualPinBtn && manualPinInput) {
+      applyManualPinBtn.addEventListener("click", async () => {
+        if (!window.__wadiaaEmailVerified || !securityUnlockGranted) {
+          return showScanFeedback("افتح قفل التعديل بكلمة سر الحساب أولاً.", true);
+        }
+        const pinVal = String(manualPinInput.value || "").replace(/[^0-9]/g, "").trim();
+        if (!pinVal) return showScanFeedback("أدخل رقم PIN صحيحاً.", true);
+        applyManualPinBtn.disabled = true;
+        try {
+          const res = await window.wadiaaApplyManualPin?.(pinVal);
+          if (res && res.ok) {
+            securityUnlockGranted = false;
+            manualPinInput.value = "";
+            setSecurityFieldsLockedUI(Boolean(getActiveSchoolNum()), true);
+            showScanFeedback(res.message || `تم اعتماد PIN اليدوي: ${res.pin}`, false);
+          } else {
+            showScanFeedback((res && res.message) || "تعذر اعتماد PIN اليدوي.", true);
+          }
+        } finally { applyManualPinBtn.disabled = false; }
       });
     }
 
@@ -1153,7 +1355,7 @@
           if (res && res.ok) {
             securityUnlockGranted = false;
             setSecurityFieldsLockedUI(Boolean(getActiveSchoolNum()), true);
-            showScanFeedback(`تم توليد PIN جديد: ${res.pin}`, false);
+            showScanFeedback(`تم توليد PIN متسلسل جديد: ${res.pin}`, false);
           } else {
             showScanFeedback((res && res.message) || "تعذر توليد PIN جديد.", true);
           }
@@ -1200,7 +1402,7 @@
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
-    let activeStream = null, isScanning = false, isStarting = false, scanTimerId = null;
+    let activeStream = null, isScanning = false, isStarting = false, scanTimerId = null, isVerifyingScan = false;
 
     function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
 
@@ -1254,14 +1456,20 @@
       window.wadiaaSetAuthModalOpen(true);
     }
 
-    function handleScannedData(rawQrValue) {
-      if (!isAccountReady()) { promptAuthRequired(); return false; }
-      const decrypted = decryptPayload(rawQrValue);
-      if (!decrypted) return false;
-      const validUrl = extractValidHttpUrl(decrypted.url);
-      if (!validUrl) return false;
-      openFrozenFilePage(validUrl, rawQrValue, decrypted.ref || "");
-      return true;
+    async function handleScannedDataAsync(rawQrValue) {
+      if (isVerifyingScan) return false;
+      isVerifyingScan = true;
+      try {
+        if (!isAccountReady()) { promptAuthRequired(); return false; }
+        const decrypted = await decryptPayloadAsync(rawQrValue);
+        if (!decrypted) return false;
+        const validUrl = extractValidHttpUrl(decrypted.url);
+        if (!validUrl) return false;
+        openFrozenFilePage(validUrl, rawQrValue, decrypted.ref || "");
+        return true;
+      } finally {
+        isVerifyingScan = false;
+      }
     }
 
     async function launchCamera() {
@@ -1278,7 +1486,7 @@
         cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
-        const scanStep = () => {
+        const scanStep = async () => {
           if (!isScanning) return;
           if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
             const maxDim = 640;
@@ -1288,7 +1496,7 @@
             offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
             const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
             const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "dontInvert" });
-            if (code && code.data && handleScannedData(code.data)) return;
+            if (code && code.data && await handleScannedDataAsync(code.data)) return;
           }
           scanTimerId = setTimeout(scanStep, 250);
         };
@@ -1300,11 +1508,11 @@
     }
 
     function scanGalleryFile(file) {
-      showScanFeedback("جاري قراءة الرمز والتحقق من المصدر...", false);
+      showScanFeedback("جاري قراءة الرمز والتحقق من التوقيع...", false);
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
-        img.onload = () => {
+        img.onload = async () => {
           const maxDim = 1024;
           const natW = img.naturalWidth || img.width, natH = img.naturalHeight || img.height;
           const scale = Math.min(1, maxDim / Math.max(natW, natH));
@@ -1314,7 +1522,7 @@
           const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
           const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
           if (code && code.data) {
-            if (!handleScannedData(code.data)) showScanFeedback("تعذر فك التشفير — تحقق من تطابق الرمز والمصدر.", true);
+            await handleScannedDataAsync(code.data);
           } else showScanFeedback("لم يتم العثور على رمز QR في الصورة.", true);
         };
         img.src = reader.result;
@@ -1353,6 +1561,10 @@
       doc,
       getDoc,
       setDoc,
+      collection,
+      query,
+      where,
+      getDocs,
       runTransaction,
       writeBatch
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
@@ -1371,6 +1583,10 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
     const DIRECTORY_COLLECTION = "account_directory";
+    const BURNED_PINS_COLLECTION = "burned_pins";
+    const RESERVED_PINS_COLLECTION = "reserved_pins";
+    const TRANSFER_REQUESTS_COLLECTION = "pin_transfer_requests";
+    const COUNTER_DOC = doc(db, "counters", "pin_sequence");
     const SOURCE_CONFIG_DOC = doc(db, "config", "generator_source");
 
     setPersistence(auth, browserLocalPersistence).catch(() => {});
@@ -1395,8 +1611,8 @@
     loadAuthorizedSourceFromFirestore();
 
     const signupPinPreviewEl = document.getElementById("signup-pin-preview");
-    let previewedSignupPin = generateBoundedPin01();
-    if (signupPinPreviewEl) signupPinPreviewEl.value = previewedSignupPin;
+    let previewedSignupPin = formatSequentialPin01(WADIAA_PROTOCOL.PIN_SEQ_START);
+    if (signupPinPreviewEl) signupPinPreviewEl.value = "تسلسلي تلقائي (01...)";
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
     const accountChipLabel = document.getElementById("account-chip-label");
@@ -1414,9 +1630,18 @@
     const verifyAlertBox = document.getElementById("verify-alert-box");
     const btnResendVerify = document.getElementById("btn-resend-verify");
     const btnCheckVerify = document.getElementById("btn-check-verify");
+    const transferRequestsListEl = document.getElementById("transfer-requests-list");
+    const btnRefreshTransferRequests = document.getElementById("btn-refresh-transfer-requests");
 
     let currentAuthUser = null;
     let manualLogoutInProgress = false;
+
+    function clearLocalSessionCache() {
+      localStorage.removeItem("wadiaa_frozen_pin_v2");
+      localStorage.removeItem("wadiaa_fixed_pin_v1");
+      localStorage.removeItem("wadiaa_fixed_school_num_v1");
+      localStorage.removeItem("wadiaa_profile_v1");
+    }
 
     function showAuthMsg(text, isError) { authMsg.textContent = text; authMsg.className = isError ? "error" : "success"; }
     function normalizeEmailKey(email) { return String(email || "").trim().toLowerCase(); }
@@ -1447,51 +1672,293 @@
       return true;
     };
 
-    async function allocateUniqueBoundedPin01(uid, preferredPin) {
+    window.wadiaaUpdateProfileMeta = async ({ section, role }) => {
+      if (!currentAuthUser) return { ok: false, message: "يجب تسجيل الدخول أولاً." };
+      const uid = currentAuthUser.uid;
+      const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
+      const nextSection = section !== undefined ? cleanText(section) : cleanText(cached.section);
+      const nextRole = role !== undefined ? cleanTeacherRole(role) : cleanTeacherRole(cached.role);
+      const updated = { ...cached, section: nextSection, role: nextRole, isVerified: Boolean(currentAuthUser.emailVerified) };
+      localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
+      window.wadiaaSyncProfile(updated);
+      try {
+        await setDoc(doc(db, "users", uid), { section: nextSection, role: nextRole, updatedAt: Date.now() }, { merge: true });
+      } catch (_) {}
+      return { ok: true };
+    };
+
+    async function allocateNextSequentialPin01(uid) {
       const currentPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2"));
       return runTransaction(db, async (tx) => {
-        let candidate = cleanPin(preferredPin);
-        const validFormat = (p) => /^01\d{4}$/.test(p);
+        const counterSnap = await tx.get(COUNTER_DOC);
+        let nextSeq = counterSnap.exists()
+          ? Number((counterSnap.data() || {}).lastSeq || (WADIAA_PROTOCOL.PIN_SEQ_START - 1)) + 1
+          : WADIAA_PROTOCOL.PIN_SEQ_START;
 
-        const tryClaim = async (pinVal) => {
-          if (!validFormat(pinVal)) return false;
-          const ref = doc(db, "pins", pinVal);
-          const snap = await tx.get(ref);
-          if (!snap.exists() || String((snap.data() || {}).uid || "") === uid) {
-            if (currentPin && currentPin !== pinVal) {
+        let candidate = "";
+        let claimed = false;
+
+        for (let attempt = 0; attempt < 100; attempt++) {
+          candidate = formatSequentialPin01(nextSeq);
+          nextSeq += 1;
+
+          let blocked = false;
+          try {
+            const burnedSnap = await tx.get(doc(db, BURNED_PINS_COLLECTION, candidate));
+            if (burnedSnap.exists()) blocked = true;
+          } catch (_) {}
+          if (!blocked) {
+            try {
+              const reservedSnap = await tx.get(doc(db, RESERVED_PINS_COLLECTION, candidate));
+              if (reservedSnap.exists()) {
+                const rData = reservedSnap.data() || {};
+                if (rData.status === "reserved_for_replacement_manual" || rData.autoReallocateBlocked) blocked = true;
+              }
+            } catch (_) {}
+          }
+          if (blocked) continue;
+
+          const pinRef = doc(db, "pins", candidate);
+          const pinSnap = await tx.get(pinRef);
+          if (!pinSnap.exists() || String((pinSnap.data() || {}).uid || "") === uid) {
+            if (currentPin && currentPin !== candidate) {
               const oldRef = doc(db, "pins", currentPin);
               const oldSnap = await tx.get(oldRef);
               if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) tx.delete(oldRef);
             }
-            tx.set(ref, { uid, pin: pinVal, mode: "bounded_01_random", allocatedAt: Date.now() });
-            return true;
+            tx.set(pinRef, { uid, pin: candidate, seq: nextSeq - 1, mode: "sequential_01", allocatedAt: Date.now() });
+            claimed = true;
+            break;
           }
-          return false;
-        };
-
-        if (await tryClaim(candidate)) return candidate;
-
-        for (let attempt = 0; attempt < 25; attempt++) {
-          candidate = generateBoundedPin01();
-          if (await tryClaim(candidate)) return candidate;
         }
-        throw new Error("PIN_POOL_BUSY");
+
+        if (!claimed || !candidate) throw new Error("PIN_SEQ_FAILED");
+        tx.set(COUNTER_DOC, { lastSeq: nextSeq - 1, updatedAt: Date.now() }, { merge: true });
+        return candidate;
       });
     }
+
+    async function renderIncomingTransferRequests(uid) {
+      if (!transferRequestsListEl || !uid) return;
+      try {
+        const qRef = query(
+          collection(db, TRANSFER_REQUESTS_COLLECTION),
+          where("ownerUid", "==", uid),
+          where("status", "==", "pending")
+        );
+        const snap = await getDocs(qRef);
+        if (snap.empty) {
+          transferRequestsListEl.textContent = "لا توجد طلبات معلّقة.";
+          return;
+        }
+        transferRequestsListEl.innerHTML = "";
+        snap.forEach((docSnap) => {
+          const d = docSnap.data() || {};
+          const item = document.createElement("div");
+          item.className = "transfer-req-item";
+          const reqPin = cleanPin(d.requestedPin);
+          const prevPin = cleanPin(d.requesterPreviousPin) || "لا يوجد";
+          const reqSchool = cleanSchoolNum(d.requesterSchoolNum) || "—";
+          item.innerHTML = `
+            <div><strong>الطلب:</strong> نقل PIN <code>${reqPin}</code> إلى <strong>${d.requesterEmail || d.requesterUid || "معلم"}</strong></div>
+            <div>المدرسة الجديدة: <code>${reqSchool}</code> | PIN السابق للمعلم (سيُحجز): <code>${prevPin}</code></div>
+            <div class="transfer-req-actions">
+              <button type="button" class="transfer-approve-btn" data-req-id="${docSnap.id}">موافق (نقل وحجز السابق)</button>
+              <button type="button" class="transfer-reject-btn" data-req-id="${docSnap.id}">رفض</button>
+            </div>
+          `;
+          transferRequestsListEl.appendChild(item);
+        });
+      } catch (_) {
+        transferRequestsListEl.textContent = "تعذر جلب الطلبات حالياً.";
+      }
+    }
+
+    window.wadiaaRefreshTransferRequests = async () => {
+      if (currentAuthUser?.uid) await renderIncomingTransferRequests(currentAuthUser.uid);
+    };
+
+    transferRequestsListEl?.addEventListener("click", async (e) => {
+      const approveBtn = e.target.closest(".transfer-approve-btn");
+      const rejectBtn = e.target.closest(".transfer-reject-btn");
+      const btn = approveBtn || rejectBtn;
+      if (!btn || !currentAuthUser) return;
+      const reqId = btn.getAttribute("data-req-id");
+      const isApprove = Boolean(approveBtn);
+      btn.disabled = true;
+      try {
+        await runTransaction(db, async (tx) => {
+          const reqRef = doc(db, TRANSFER_REQUESTS_COLLECTION, reqId);
+          const reqSnap = await tx.get(reqRef);
+          if (!reqSnap.exists()) throw new Error("REQUEST_NOT_FOUND");
+          const rData = reqSnap.data() || {};
+          if (rData.status !== "pending" || rData.ownerUid !== currentAuthUser.uid) throw new Error("INVALID_REQUEST");
+
+          if (!isApprove) {
+            tx.update(reqRef, { status: "rejected", resolvedAt: Date.now() });
+            return;
+          }
+
+          const targetPin = cleanPin(rData.requestedPin);
+          const requesterUid = String(rData.requesterUid || "");
+          const requesterPrevPin = cleanPin(rData.requesterPreviousPin);
+          const requesterPrevSchool = cleanSchoolNum(rData.requesterPreviousSchoolNum);
+          const requesterNewSchool = cleanSchoolNum(rData.requesterSchoolNum);
+
+          const pinRef = doc(db, "pins", targetPin);
+          tx.set(pinRef, {
+            uid: requesterUid,
+            pin: targetPin,
+            schoolNum: requesterNewSchool,
+            mode: "transferred_approved",
+            transferredFromUid: currentAuthUser.uid,
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          tx.set(doc(db, "users", requesterUid), {
+            pin: targetPin,
+            pinSource: "transferred_approved",
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          if (requesterPrevPin && requesterPrevPin !== targetPin) {
+            tx.set(doc(db, RESERVED_PINS_COLLECTION, requesterPrevPin), {
+              pin: requesterPrevPin,
+              previousOwnerUid: requesterUid,
+              previousSchoolNum: requesterPrevSchool,
+              status: "reserved_for_replacement_manual",
+              autoReallocateBlocked: true,
+              reservedAt: Date.now()
+            }, { merge: true });
+          }
+
+          tx.update(reqRef, {
+            status: "approved",
+            reservedPreviousPin: requesterPrevPin || "",
+            resolvedAt: Date.now()
+          });
+        });
+        showAuthMsg(isApprove ? "تمت الموافقة ونقل PIN وحجز PIN السابق للمعلم الجديد." : "تم رفض طلب النقل.", false);
+        await renderIncomingTransferRequests(currentAuthUser.uid);
+      } catch (_) {
+        showAuthMsg("تعذر معالجة طلب النقل.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    btnRefreshTransferRequests?.addEventListener("click", () => window.wadiaaRefreshTransferRequests?.());
+
+    window.wadiaaApplyManualPin = async (manualPin) => {
+      if (!currentAuthUser?.emailVerified) return { ok: false, message: "يجب تأكيد البريد الإلكتروني أولاً." };
+      const cleaned = cleanPin(manualPin);
+      if (!cleaned || cleaned.length < 4) return { ok: false, message: "أدخل رقم PIN صحيحاً." };
+      const uid = currentAuthUser.uid;
+      try {
+        const currentSchool = cleanSchoolNum(localStorage.getItem("wadiaa_fixed_school_num_v1"));
+        const userSnap = await getDoc(doc(db, "users", uid));
+        const userData = userSnap.exists() ? (userSnap.data() || {}) : {};
+        const prevPin = cleanPin(userData.pin || localStorage.getItem("wadiaa_frozen_pin_v2"));
+        const prevSchool = cleanSchoolNum(userData.schoolNum || currentSchool);
+
+        const pinSnap = await getDoc(doc(db, "pins", cleaned));
+        const pinOwnerUid = pinSnap.exists() ? String((pinSnap.data() || {}).uid || "") : "";
+
+        if (pinOwnerUid && pinOwnerUid !== uid) {
+          const reqId = `${cleaned}_${uid}`;
+          await setDoc(doc(db, TRANSFER_REQUESTS_COLLECTION, reqId), {
+            requestedPin: cleaned,
+            ownerUid: pinOwnerUid,
+            requesterUid: uid,
+            requesterEmail: normalizeEmailKey(currentAuthUser.email),
+            requesterSchoolNum: currentSchool,
+            requesterPreviousPin: prevPin,
+            requesterPreviousSchoolNum: prevSchool,
+            status: "pending",
+            createdAt: Date.now()
+          }, { merge: true });
+          return {
+            ok: false,
+            message: `رقم PIN (${cleaned}) مملوك لحساب آخر. تم إرسال طلب موافقة إليه وحجز رقمك السابق (${prevPin || "—"}) للإدخال اليدوي.`
+          };
+        }
+
+        const reservedSnap = await getDoc(doc(db, RESERVED_PINS_COLLECTION, cleaned));
+        const wasReserved = reservedSnap.exists();
+
+        await runTransaction(db, async (tx) => {
+          if (prevPin && prevPin !== cleaned) {
+            const oldPinRef = doc(db, "pins", prevPin);
+            const oldPinSnap = await tx.get(oldPinRef);
+            if (oldPinSnap.exists() && String((oldPinSnap.data() || {}).uid || "") === uid) {
+              tx.delete(oldPinRef);
+            }
+            tx.set(doc(db, RESERVED_PINS_COLLECTION, prevPin), {
+              pin: prevPin,
+              previousOwnerUid: uid,
+              previousSchoolNum: prevSchool,
+              status: "reserved_for_replacement_manual",
+              autoReallocateBlocked: true,
+              reservedAt: Date.now()
+            }, { merge: true });
+          }
+
+          tx.set(doc(db, "pins", cleaned), {
+            uid,
+            pin: cleaned,
+            schoolNum: currentSchool,
+            mode: wasReserved ? "claimed_reserved_manual" : "manual_override",
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          tx.set(doc(db, "users", uid), {
+            pin: cleaned,
+            pinSource: wasReserved ? "claimed_reserved_manual" : "manual_override",
+            previousPinReserved: prevPin && prevPin !== cleaned ? prevPin : "",
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          if (wasReserved) {
+            tx.set(doc(db, RESERVED_PINS_COLLECTION, cleaned), {
+              status: "claimed_manual",
+              claimedByUid: uid,
+              claimedSchoolNum: currentSchool,
+              autoReallocateBlocked: false,
+              claimedAt: Date.now()
+            }, { merge: true });
+          }
+        });
+
+        const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
+        const updated = { ...cached, pin: cleaned, isVerified: true };
+        localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
+        window.wadiaaSyncProfile(updated);
+
+        return {
+          ok: true,
+          pin: cleaned,
+          message: wasReserved
+            ? `تم اعتماد PIN المحجوز (${cleaned}) فوراً وربطه بحسابك وحجز رقمك السابق.`
+            : `تم اعتماد PIN اليدوي (${cleaned}) فوراً وربطه بحسابك.`
+        };
+      } catch (_) {
+        return { ok: false, message: "تعذر حفظ PIN اليدوي." };
+      }
+    };
 
     window.wadiaaRegenerateBoundedPin = async () => {
       if (!currentAuthUser?.emailVerified) return { ok: false, message: "يجب تأكيد البريد الإلكتروني أولاً." };
       const uid = currentAuthUser.uid;
       try {
-        const nextPin = await allocateUniqueBoundedPin01(uid, generateBoundedPin01());
-        await setDoc(doc(db, "users", uid), { pin: nextPin, pinSource: "bounded_01_random", updatedAt: Date.now() }, { merge: true });
+        const nextPin = await allocateNextSequentialPin01(uid);
+        await setDoc(doc(db, "users", uid), { pin: nextPin, pinSource: "sequential_01", updatedAt: Date.now() }, { merge: true });
         const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
         const updated = { ...cached, pin: nextPin, isVerified: true };
         localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
         window.wadiaaSyncProfile(updated);
         return { ok: true, pin: nextPin };
       } catch (_) {
-        return { ok: false, message: "تعذر حجز PIN جديد في Firebase." };
+        return { ok: false, message: "تعذر توليد PIN متسلسل جديد." };
       }
     };
 
@@ -1524,22 +1991,23 @@
       lastName = lastName || cleanText(cached.lastName);
       section = section || cleanText(cached.section);
       role = cleanTeacherRole(draft.role || cached.role || role);
-      let displayPin = foundPin || cleanPin(draft.pin) || cleanPin(cached.pin) || previewedSignupPin;
+      let displayPin = foundPin || cleanPin(draft.pin) || cleanPin(cached.pin) || "";
 
       if (!user.emailVerified) {
         return window.wadiaaSyncProfile({ pin: displayPin, schoolNum, firstName, lastName, section, role, isVerified: false });
       }
-      if (!/^01\d{4}$/.test(foundPin)) {
-        try { foundPin = await allocateUniqueBoundedPin01(user.uid, displayPin); } catch (_) {}
+      if (!foundPin) {
+        try { foundPin = await allocateNextSequentialPin01(user.uid); } catch (_) {}
       }
       const finalProfile = { pin: foundPin || displayPin, schoolNum, firstName, lastName, section, role, isVerified: true };
       localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
       window.wadiaaSyncProfile(finalProfile);
       try {
-        await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: finalProfile.pin, pinSource: "bounded_01_random", schoolNum, firstName, lastName, section, role, appRole: "teacher", emailVerified: true, updatedAt: Date.now() }, { merge: true });
+        await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: finalProfile.pin, pinSource: foundPin ? "existing_or_manual" : "sequential_01", schoolNum, firstName, lastName, section, role, appRole: "teacher", emailVerified: true, updatedAt: Date.now() }, { merge: true });
         await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", emailVerified: true }, { merge: true });
       } catch (_) {}
       sessionStorage.removeItem("wadiaa_pending_teacher_draft_" + user.uid);
+      await renderIncomingTransferRequests(user.uid);
     }
 
     signupForm.addEventListener("submit", async (e) => {
@@ -1555,14 +2023,14 @@
       if (password !== document.getElementById("signup-password-confirm").value) return showAuthMsg("كلمتا المرور غير متطابقتين.", true);
       signupSubmitBtn.disabled = true;
       try {
+        clearLocalSessionCache();
         const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const reservedPin = /^01\d{4}$/.test(previewedSignupPin) ? previewedSignupPin : generateBoundedPin01();
-        sessionStorage.setItem("wadiaa_pending_teacher_draft_" + cred.user.uid, JSON.stringify({ firstName, lastName, section, schoolNum, role, pin: reservedPin }));
+        sessionStorage.setItem("wadiaa_pending_teacher_draft_" + cred.user.uid, JSON.stringify({ firstName, lastName, section, schoolNum, role }));
         setAccountStatusUI(true, false, "بانتظار التفعيل");
         try { await sendEmailVerification(cred.user); } catch (_) {}
-        await syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role, pin: reservedPin });
+        await syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role });
         verifyAlertBox.style.display = "block";
-        showAuthMsg("تم إنشاء الحساب وإرسال رابط التفعيل.", false);
+        showAuthMsg("تم إنشاء الحساب وإرسال رابط التفعيل. سيتم توليد PIN التسلسلي بعد التفعيل.", false);
       } catch (err) {
         showAuthMsg("تعذر إنشاء الحساب: " + (err.code || err.message), true);
       } finally { signupSubmitBtn.disabled = false; }
@@ -1573,6 +2041,7 @@
       window.__wadiaaRoleBlocked = false;
       loginSubmitBtn.disabled = true;
       try {
+        clearLocalSessionCache();
         const cred = await signInWithEmailAndPassword(auth, normalizeEmailKey(document.getElementById("login-email").value), document.getElementById("login-password").value);
         const verified = Boolean(cred.user.emailVerified);
         setAccountStatusUI(true, verified, verified ? "متصل" : "بانتظار التفعيل");
@@ -1593,10 +2062,7 @@
 
     logoutBtn.addEventListener("click", async () => {
       manualLogoutInProgress = true;
-      localStorage.removeItem("wadiaa_frozen_pin_v2");
-      localStorage.removeItem("wadiaa_fixed_pin_v1");
-      localStorage.removeItem("wadiaa_fixed_school_num_v1");
-      localStorage.removeItem("wadiaa_profile_v1");
+      clearLocalSessionCache();
       window.wadiaaSyncProfile(null);
       await signOut(auth);
       manualLogoutInProgress = false;
@@ -1606,19 +2072,37 @@
     });
 
     deleteBtn.addEventListener("click", async () => {
-      if (!currentAuthUser || !confirm("هل أنت متأكد من حذف الحساب نهائياً؟")) return;
+      if (!currentAuthUser || !confirm("هل أنت متأكد من حذف الحساب نهائياً وحرق رقم PIN لمنع إعادة توليده تلقائياً؟")) return;
       try {
-        const uid = currentAuthUser.uid, emailKey = normalizeEmailKey(currentAuthUser.email);
-        const savedPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2"));
+        const uid = currentAuthUser.uid;
+        const emailKey = normalizeEmailKey(currentAuthUser.email);
+        let savedPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
+        try {
+          const userSnap = await getDoc(doc(db, "users", uid));
+          if (userSnap.exists()) savedPin = cleanPin((userSnap.data() || {}).pin) || savedPin;
+        } catch (_) {}
+
         const batch = writeBatch(db);
         batch.delete(doc(db, "users", uid));
         if (emailKey) batch.delete(doc(db, DIRECTORY_COLLECTION, emailKey));
-        if (savedPin) batch.delete(doc(db, "pins", savedPin));
+        if (savedPin) {
+          batch.delete(doc(db, "pins", savedPin));
+          batch.set(doc(db, BURNED_PINS_COLLECTION, savedPin), {
+            pin: savedPin,
+            burnedFromUid: uid,
+            burnedEmail: emailKey,
+            status: "burned_manual_only",
+            deletedAt: Date.now()
+          });
+        }
         await batch.commit();
+
         await deleteUser(currentAuthUser);
+        clearLocalSessionCache();
+        try { localStorage.removeItem("wadiaa_user_profile_" + uid); } catch (_) {}
         window.wadiaaSyncProfile(null);
         setAccountStatusUI(false, false, "الحساب");
-        showAuthMsg("تم حذف الحساب نهائياً.", false);
+        showAuthMsg("تم حذف الحساب وحرق PIN نهائياً (لا يُعاد توليده تلقائياً).", false);
       } catch (err) { showAuthMsg("تعذر الحذف: " + (err.code || err.message), true); }
     });
 
@@ -1636,8 +2120,13 @@
     });
 
     onAuthStateChanged(auth, async (user) => {
+      const prevUid = currentAuthUser?.uid || "";
       currentAuthUser = user || null;
       if (user) {
+        if (prevUid && prevUid !== user.uid) {
+          clearLocalSessionCache();
+          securityUnlockGranted = false;
+        }
         userEmailSpan.textContent = user.email || user.uid;
         sessionBox.classList.remove("hidden-view");
         window.wadiaaSetAuthFormsVisible(false);
@@ -1648,6 +2137,7 @@
         if (!verified) verifyAlertBox.style.display = "block";
         else { verifyAlertBox.style.display = "none"; window.wadiaaShowVerifiedOnce(user.uid); window.wadiaaSetAuthModalOpen(false); }
       } else {
+        if (!manualLogoutInProgress) clearLocalSessionCache();
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
