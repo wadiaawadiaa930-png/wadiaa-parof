@@ -410,8 +410,8 @@
           </div>
           <div class="auth-field"><label for="signup-section">القسم</label><input id="signup-section" type="text" /></div>
           <div class="auth-field">
-            <label for="signup-pin-preview">PIN (متبوع برقم المدرسة)</label>
-            <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="تلقائي بعد التفعيل (مدرسة-PIN)" style="font-family:'Inter',monospace; font-weight:700;" />
+            <label for="signup-pin-preview">PIN</label>
+            <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="تلقائي بعد التفعيل" style="font-family:'Inter',monospace; font-weight:700;" />
           </div>
           <div class="auth-field">
             <label for="signup-school-num">رقم المدرسة (مجمد بعد الإنشاء)</label>
@@ -474,7 +474,6 @@
       });
     })();
 
-    // إعدادات فك التشفير الموحّدة مع المولد (PIN + رقم المدرسة + البريد المعتمد للمولد)
     const WADIAA_PROTOCOL = Object.freeze({
       SIGNED_PREFIX: "WADIAA_SIGNED:",
       PREFIX: "WADIAA_ENC:",
@@ -494,13 +493,6 @@
     function formatSequentialPin01(seqNumber) {
       const safeNum = Math.max(WADIAA_PROTOCOL.PIN_SEQ_START, Number(seqNumber) || WADIAA_PROTOCOL.PIN_SEQ_START);
       return `${WADIAA_PROTOCOL.PIN_PREFIX_DIGITS}${String(safeNum).padStart(2, "0")}`;
-    }
-
-    function formatSchoolBoundPin(schoolNum, pin) {
-      const s = String(schoolNum || "").replace(/[^0-9]/g, "").trim();
-      const p = String(pin || "").replace(/[^0-9]/g, "").trim();
-      if (!p) return "";
-      return s ? `${s}-${p}` : p;
     }
 
     const SIGNED_PREFIX = WADIAA_PROTOCOL.SIGNED_PREFIX;
@@ -624,18 +616,18 @@
         closeGearPanels();
       }
 
-      const boundPinText = formatSchoolBoundPin(schoolNum, cleanPin);
+      // خانة PIN تعرض رقم PIN فقط دون رقم المدرسة
       document.getElementById("profile-first-name").textContent = firstName || "—";
       document.getElementById("profile-last-name").textContent = lastName || "—";
       document.getElementById("profile-section").textContent = section || "غير محدد";
       document.getElementById("profile-role").textContent = (profile && (firstName || lastName || cleanPin)) ? (role === "female" ? "معلمة" : "معلم") : "—";
-      document.getElementById("profile-pin").textContent = boundPinText || "—";
+      document.getElementById("profile-pin").textContent = cleanPin || "—";
       document.getElementById("profile-school-num").textContent = schoolNum || "—";
 
       if (fileTopbarSub) {
         const parts = [];
-        if (cleanPin && isVerified) parts.push(`PIN: ${boundPinText}`);
-        else if (schoolNum) parts.push(`#${schoolNum}`);
+        if (cleanPin && isVerified) parts.push(`PIN: ${cleanPin}`);
+        if (schoolNum) parts.push(`#${schoolNum}`);
         fileTopbarSub.textContent = parts.join(" | ");
       }
     };
@@ -679,7 +671,6 @@
       return false;
     }
 
-    // فك التشفير والتحقق الثلاثي: PIN + رقم المدرسة + إيميل المولد المعتمد
     async function decryptPayloadAsync(rawText, sourceLabel = "") {
       if (typeof rawText !== "string") return null;
       const trimmed = extractEncryptedToken(rawText);
@@ -947,8 +938,8 @@
         const sch = getActiveSchoolNum();
         const parts = [];
         if (refNum) parts.push(refNum);
-        if (pin) parts.push(`PIN: ${formatSchoolBoundPin(sch, pin)}`);
-        else if (sch) parts.push(`#${sch}`);
+        if (pin) parts.push(`PIN: ${pin}`);
+        if (sch) parts.push(`#${sch}`);
         fileTopbarSub.textContent = parts.join(" | ");
       }
       fileFrame.onload = () => fileStatusMsg.classList.remove("visible");
@@ -1327,9 +1318,9 @@
           }, { merge: true });
 
           const approveUrl = `${window.location.origin}${window.location.pathname}?approvePinTransfer=${encodeURIComponent(reqId)}&token=${encodeURIComponent(emailToken)}`;
-          const subject = encodeURIComponent(`طلب موافقة نقل PIN (${schoolNum}-${cleaned}) — وديعة`);
+          const subject = encodeURIComponent(`طلب موافقة نقل PIN (${cleaned}) — وديعة`);
           const body = encodeURIComponent(
-            `مرحباً،\n\nطلب المعلم (${currentAuthUser.email}) من المدرسة رقم (${schoolNum}) نقل رقم PIN (${schoolNum}-${cleaned}) إليه.\n\nللموافقة على النقل (وسيتم حجز رقمه السابق تلقائياً)، اضغط على الرابط التالي وسجّل دخولك:\n${approveUrl}\n`
+            `مرحباً،\n\nطلب المعلم (${currentAuthUser.email}) من المدرسة رقم (${schoolNum}) نقل رقم PIN (${cleaned}) إليه.\n\nللموافقة على النقل (وسيتم حجز رقمه السابق تلقائياً)، اضغط على الرابط التالي وسجّل دخولك:\n${approveUrl}\n`
           );
 
           if (ownerEmail) {
@@ -1338,8 +1329,8 @@
           return {
             ok: false,
             message: ownerEmail
-              ? `الرقم (${schoolNum}-${cleaned}) محجوز لمعلم آخر. تم تسجيل الطلب وفتح الإيميل لإرسال رابط الموافقة إلى ${ownerEmail}.`
-              : `الرقم (${schoolNum}-${cleaned}) محجوز لمعلم آخر. تم تسجيل طلب الموافقة بنجاح.`
+              ? `الرقم (${cleaned}) محجوز لمعلم آخر. تم تسجيل الطلب وفتح الإيميل لإرسال رابط الموافقة إلى ${ownerEmail}.`
+              : `الرقم (${cleaned}) محجوز لمعلم آخر. تم تسجيل طلب الموافقة بنجاح.`
           };
         }
 
@@ -1384,7 +1375,7 @@
         window.wadiaaSyncProfile(updated);
         await syncSchoolTeacherRecord(uid, updated);
 
-        return { ok: true, pin: `${schoolNum}-${cleaned}`, message: `تم اعتماد PIN (${schoolNum}-${cleaned}) المرتبط برقم المدرسة.` };
+        return { ok: true, pin: cleaned, message: `تم اعتماد PIN (${cleaned}) المرتبط برقم المدرسة (${schoolNum}).` };
       } catch (err) { return { ok: false, message: "تعذر حفظ PIN: " + (err.code || err.message) }; }
     };
 
