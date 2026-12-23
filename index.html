@@ -1325,7 +1325,6 @@
         let chosenSeq = 0;
         let claimed = false;
 
-        // إعادة استخدام أول رقم متسلسل شاغر في المدرسة (يشمل الأرقام المحررة بعد حذف الحساب)
         for (let seq = 1; seq <= 500; seq++) {
           const testPin = formatSequentialPin01(seq);
           const key = pinDocKey(cleanedSchool, testPin);
@@ -1507,7 +1506,11 @@
         return window.wadiaaSyncProfile({ pin: displayPin, schoolNum, firstName, lastName, section, role, isVerified: false });
       }
       if (!releasedAfterTransfer && (!foundPin || isLegacyLongPin(foundPin)) && schoolNum) {
-        try { foundPin = await allocateNextSequentialPin01(user.uid, schoolNum); } catch (_) {}
+        try {
+          foundPin = await allocateNextSequentialPin01(user.uid, schoolNum);
+        } catch (err) {
+          showAuthMsg("تعذر تخصيص PIN تسلسلي: " + (err.code || err.message), true);
+        }
       }
       const finalPin = releasedAfterTransfer ? "" : (foundPin || displayPin);
       const finalProfile = { pin: finalPin, schoolNum, firstName, lastName, section, role, isVerified: true };
@@ -1520,7 +1523,14 @@
         }, { merge: true });
         await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", emailVerified: true }, { merge: true });
         await syncSchoolTeacherRecord(user.uid, finalProfile);
-      } catch (_) {}
+        if (finalPin && schoolNum) {
+          await setDoc(doc(db, "pins", pinDocKey(schoolNum, finalPin)), {
+            uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now()
+          }, { merge: true });
+        }
+      } catch (err) {
+        showAuthMsg("تحذير مزامنة Firestore: " + (err.code || err.message), true);
+      }
       sessionStorage.removeItem("wadiaa_pending_teacher_draft_" + user.uid);
     }
 
@@ -1621,9 +1631,8 @@
           }
         } catch (_) {}
 
-        await deleteUser(currentAuthUser);
-
-        let firestoreCleanupWarning = false;
+        // 1. تنظيف Firestore أولاً أثناء بقاء جلسة المصادقة نشطة
+        let firestoreCleanupWarning = "";
         try {
           const batch = writeBatch(db);
           batch.delete(doc(db, "users", uid));
@@ -1636,19 +1645,30 @@
             batch.delete(doc(db, RESERVED_PINS_COLLECTION, key));
           }
           await batch.commit();
-        } catch (_) { firestoreCleanupWarning = true; }
+        } catch (err) {
+          firestoreCleanupWarning = err.code || err.message || "خطأ في التنظيف";
+        }
+
+        // 2. حذف حساب Auth بعد التنظيف
+        manualLogoutInProgress = true;
+        await deleteUser(currentAuthUser);
 
         clearLocalSessionCache();
         try { localStorage.removeItem("wadiaa_user_profile_" + uid); } catch (_) {}
         window.wadiaaSyncProfile(null);
         setAccountStatusUI(false, false, "الحساب");
+        manualLogoutInProgress = false;
+
         showAuthMsg(
           firestoreCleanupWarning
-            ? "تم حذف الحساب نهائياً، ويُنصح بمراجعة سجلات PIN في Firestore."
+            ? `تم حذف الحساب نهائياً، لكن تعذر تنظيف بعض سجلات Firestore (${firestoreCleanupWarning}).`
             : "تم حذف الحساب نهائياً وأصبح PIN متاحاً لمعلم آخر في نفس المدرسة.",
-          false
+          Boolean(firestoreCleanupWarning)
         );
-      } catch (err) { showAuthMsg("تعذر الحذف: " + (err.code || err.message), true); }
+      } catch (err) {
+        manualLogoutInProgress = false;
+        showAuthMsg("تعذر الحذف: " + (err.code || err.message), true);
+      }
       finally { confirmDeleteBtn.disabled = false; }
     });
 
