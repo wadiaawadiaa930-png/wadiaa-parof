@@ -357,7 +357,7 @@
 
     .auth-modal-card {
       width: 100%;
-      max-width: 400px;
+      max-width: 410px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
@@ -425,15 +425,21 @@
       display: flex;
       gap: 6px;
       margin-top: 6px;
+      align-items: center;
     }
     .profile-edit-row input {
       flex: 1;
+      min-width: 0;
       padding: 7px 9px;
       border-radius: 8px;
       border: 1px solid var(--border);
       font-family: inherit;
       font-size: 13px;
       font-weight: 700;
+    }
+    .nowrap-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .profile-role-switch {
       display: grid;
@@ -460,7 +466,7 @@
 
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     .auth-delete-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #7c2d12; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
-    #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; }
+    #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; word-break: break-word; }
     #auth-msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
     .hidden-view { display: none !important; }
@@ -485,7 +491,7 @@
     }
 
     .security-note {
-      display: none;
+      display: block;
       margin-top: 6px;
       font-size: 11.5px;
       font-weight: 700;
@@ -504,7 +510,7 @@
     .security-unlock-btn {
       margin-top: 8px;
       width: 100%;
-      padding: 7px 10px;
+      padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: #ffffff;
@@ -684,15 +690,35 @@
         </div>
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
 
+        <!-- خانة تغيير الإعدادات: تعديل القسم والصفة والاسم واللقب ثم الحفظ بتأكيد كلمة السر -->
         <div class="profile-edit-box">
-          <label for="edit-section-input" style="font-size:12px;font-weight:800;color:var(--navy);display:block;">تعديل القسم وتغيير الصفة (دون تغيير PIN)</label>
-          <div class="profile-edit-row">
-            <input id="edit-section-input" type="text" placeholder="مثال: 1م1 أو علوم" />
-            <button id="btn-save-section" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">حفظ القسم</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:12.5px;font-weight:800;color:var(--navy);">تغيير الإعدادات (الاسم، اللقب، القسم، الصفة)</span>
+            <button id="btn-toggle-settings-edit" type="button" class="nowrap-btn" style="padding:5px 10px;border-radius:8px;border:1px solid var(--navy);background:#ffffff;color:var(--navy);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;">تغيير الإعدادات</button>
           </div>
-          <div class="profile-role-switch">
-            <button id="btn-session-role-male" type="button" class="profile-role-btn">صفة: معلم</button>
-            <button id="btn-session-role-female" type="button" class="profile-role-btn">صفة: معلمة</button>
+
+          <div id="settings-edit-panel" style="display:none;margin-top:8px;">
+            <div class="name-row" style="margin-bottom:6px;">
+              <input id="edit-first-name-input" type="text" placeholder="الاسم" style="padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:inherit;font-size:12.5px;font-weight:700;" />
+              <input id="edit-last-name-input" type="text" placeholder="اللقب" style="padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:inherit;font-size:12.5px;font-weight:700;" />
+            </div>
+            <div class="profile-edit-row">
+              <input id="edit-section-input" type="text" placeholder="مثال: 1م1 أو علوم" />
+              <button id="btn-save-section" type="button" class="nowrap-btn" style="padding:7px 11px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">حفظ</button>
+            </div>
+            <div class="profile-role-switch">
+              <button id="btn-session-role-male" type="button" class="profile-role-btn">صفة: معلم</button>
+              <button id="btn-session-role-female" type="button" class="profile-role-btn">صفة: معلمة</button>
+            </div>
+
+            <!-- تأكيد كلمة السر عند الضغط على حفظ -->
+            <div id="settings-save-password-box" style="display:none;margin-top:8px;padding:8px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);">
+              <label for="settings-save-password" style="font-size:11.5px;font-weight:800;color:var(--navy);display:block;margin-bottom:4px;">أدخل كلمة سر الحساب لتأكيد حفظ الإعدادات:</label>
+              <div style="display:flex;gap:6px;">
+                <input id="settings-save-password" type="password" autocomplete="current-password" placeholder="كلمة سر الحساب" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:inherit;font-size:12.5px;" />
+                <button id="btn-confirm-save-settings" type="button" class="nowrap-btn" style="padding:7px 11px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تأكيد وحفظ</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -708,34 +734,34 @@
           <label for="session-pin-code">PIN (تسلسلي غير محدود يبدأ بـ 01 ويتصاعد)</label>
           <div style="display:flex; gap:6px; align-items:center;">
             <input id="session-pin-code" type="text" dir="ltr" readonly disabled placeholder="—" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
-            <button id="btn-copy-session-pin" type="button" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#ffffff; color:var(--navy); font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">نسخ</button>
-            <button id="btn-regen-session-pin" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">توليد PIN</button>
+            <button id="btn-copy-session-pin" type="button" class="nowrap-btn" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#ffffff; color:var(--navy); font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">نسخ</button>
+            <button id="btn-regen-session-pin" type="button" class="nowrap-btn" style="padding:8px 12px; border-radius:8px; border:none; background:var(--navy); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">توليد PIN</button>
           </div>
           <span id="session-pin-status-badge" class="pin-state-badge pending" style="display:none;">بانتظار تأكيد البريد</span>
 
           <div id="manual-pin-box" class="manual-pin-box">
-            <label for="manual-pin-input" style="margin-bottom:4px;">إدخال PIN يدوياً (8 خانات أو أكثر — محجوز/حر يُعتمد فوراً)</label>
+            <label for="manual-pin-input" style="margin-bottom:4px;">إدخال PIN يدوياً (4+ خانات — محجوز/حر يُعتمد فوراً)</label>
             <div style="display:flex;gap:6px;">
               <input id="manual-pin-input" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="011000001" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:'Inter',monospace;font-weight:700;background:#fff;" />
-              <button id="btn-apply-manual-pin" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">اعتماد</button>
+              <button id="btn-apply-manual-pin" type="button" class="nowrap-btn" style="padding:7px 11px;border-radius:8px;border:none;background:var(--teal);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">اعتماد</button>
             </div>
           </div>
         </div>
 
         <div class="auth-field" style="margin-top:8px; margin-bottom:0;">
-          <label for="session-school-num">رقم المدرسة (قابل للتغيير عند الانتقال)</label>
+          <label for="session-school-num">رقم المدرسة (يُسمح بتكراره بين المعلمين)</label>
           <div style="display:flex; gap:6px;">
             <input id="session-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); font-family:'Inter',monospace; font-weight:700;" />
-            <button id="btn-save-school-num" type="button" style="padding:8px 12px; border-radius:8px; border:none; background:var(--teal); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ الرقم</button>
+            <button id="btn-save-school-num" type="button" class="nowrap-btn" style="padding:8px 12px; border-radius:8px; border:none; background:var(--teal); color:#fff; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;">حفظ الرقم</button>
           </div>
 
-          <div id="security-locked-note" class="security-note">تغيير رقم المدرسة أو إعادة توليد PIN محمي بكلمة سر الحساب.</div>
+          <div id="security-locked-note" class="security-note">PIN ورقم المدرسة محميان بكلمة سر الحساب.</div>
           <button id="btn-toggle-security-unlock" class="security-unlock-btn" type="button">فتح قفل التعديل بكلمة سر الحساب</button>
 
           <div id="security-unlock-panel" class="security-unlock-panel">
             <div style="display:flex;gap:6px;">
               <input id="security-unlock-password" type="password" autocomplete="current-password" placeholder="أدخل كلمة سر الحساب" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:inherit;font-size:12.5px;" />
-              <button id="btn-confirm-security-unlock" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تأكيد</button>
+              <button id="btn-confirm-security-unlock" type="button" class="nowrap-btn" style="padding:7px 11px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تأكيد</button>
             </div>
           </div>
         </div>
@@ -743,13 +769,22 @@
         <div id="transfer-requests-box" class="transfer-requests-box">
           <div class="transfer-requests-head">
             <span>طلبات نقل / تبادل PIN الواردة</span>
-            <button id="btn-refresh-transfer-requests" type="button" style="padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;color:var(--navy);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">تحديث</button>
+            <button id="btn-refresh-transfer-requests" type="button" class="nowrap-btn" style="padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;color:var(--navy);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">تحديث</button>
           </div>
           <div id="transfer-requests-list" style="font-size:11.5px;color:var(--muted);">لا توجد طلبات معلّقة.</div>
         </div>
 
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
         <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً وحرق PIN</button>
+
+        <!-- خطوة تأكيد كلمة السر قبل حذف الحساب نهائياً -->
+        <div id="delete-password-panel" style="display:none;margin-top:8px;padding:10px;border-radius:10px;background:#fef2f2;border:1px solid #fca5a5;">
+          <label for="delete-account-password" style="font-size:12px;font-weight:800;color:#991b1b;display:block;margin-bottom:5px;">أدخل كلمة سر الحساب لتأكيد الحذف النهائي وحرق PIN:</label>
+          <div style="display:flex;gap:6px;">
+            <input id="delete-account-password" type="password" autocomplete="current-password" placeholder="كلمة سر الحساب" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid #fca5a5;font-family:inherit;font-size:12.5px;background:#fff;" />
+            <button id="btn-confirm-delete-account" type="button" class="nowrap-btn" style="padding:7px 11px;border-radius:8px;border:none;background:#7c2d12;color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تأكيد الحذف</button>
+          </div>
+        </div>
       </div>
 
       <div id="auth-forms-wrapper">
@@ -793,7 +828,7 @@
           <div class="auth-field"><label for="signup-section">القسم</label><input id="signup-section" type="text" /></div>
           <div class="auth-field">
             <label for="signup-pin-preview">رقم PIN (تسلسلي غير محدود يبدأ بـ 01)</label>
-            <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="جاري التوليد..." style="font-family:'Inter',monospace; font-weight:700;" />
+            <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="تسلسلي تلقائي (01...)" style="font-family:'Inter',monospace; font-weight:700;" />
           </div>
           <div class="auth-field"><label for="signup-school-num">رقم المدرسة (يُسمح بتكراره بين المعلمين)</label><input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required /></div>
           <div class="auth-field"><label for="signup-email">البريد الإلكتروني</label><input id="signup-email" type="email" required /></div>
@@ -899,8 +934,17 @@
     const applyManualPinBtn = document.getElementById("btn-apply-manual-pin");
     const saveSchoolBtnEl = document.getElementById("btn-save-school-num");
     const regenSessionPinBtnEl = document.getElementById("btn-regen-session-pin");
+
+    const toggleSettingsEditBtn = document.getElementById("btn-toggle-settings-edit");
+    const settingsEditPanel = document.getElementById("settings-edit-panel");
+    const editFirstNameInput = document.getElementById("edit-first-name-input");
+    const editLastNameInput = document.getElementById("edit-last-name-input");
     const editSectionInput = document.getElementById("edit-section-input");
     const saveSectionBtn = document.getElementById("btn-save-section");
+    const settingsSavePasswordBox = document.getElementById("settings-save-password-box");
+    const settingsSavePasswordInput = document.getElementById("settings-save-password");
+    const confirmSaveSettingsBtn = document.getElementById("btn-confirm-save-settings");
+
     const sessionRoleMaleBtn = document.getElementById("btn-session-role-male");
     const sessionRoleFemaleBtn = document.getElementById("btn-session-role-female");
     const securityLockedNote = document.getElementById("security-locked-note");
@@ -910,6 +954,7 @@
     const confirmSecurityUnlockBtn = document.getElementById("btn-confirm-security-unlock");
 
     let securityUnlockGranted = false;
+    let draftRoleValue = "male";
     let verifiedToastTimer = null;
 
     function getAuthorizedSourceEmail() {
@@ -959,17 +1004,15 @@
       if (manualPinBox) manualPinBox.classList.toggle("open", verified && securityUnlockGranted);
       if (securityLockedNote) {
         if (!verified) {
-          securityLockedNote.style.display = "block";
           securityLockedNote.textContent = "الحساب مجمّد حتى تأكيد البريد الإلكتروني — بعد التأكيد يمكنك فتح القفل بكلمة السر.";
         } else {
-          securityLockedNote.style.display = hasExistingSchool ? "block" : "none";
           securityLockedNote.textContent = securityUnlockGranted
             ? "تم التحقق من كلمة سر الحساب — يمكنك تعديل رقم المدرسة أو إدخال PIN يدوي أو توليد PIN جديد."
-            : "PIN ورقم المدرسة مجمّدان — افتح القفل بكلمة سر الحساب للتعديل.";
+            : "PIN ورقم المدرسة محميان بكلمة سر الحساب — افتح القفل للتعديل.";
         }
       }
-      if (toggleSecurityUnlockBtn) toggleSecurityUnlockBtn.style.display = (verified && hasExistingSchool) ? "block" : "none";
-      if ((!verified || !hasExistingSchool) && securityUnlockPanel) securityUnlockPanel.classList.remove("open");
+      if (toggleSecurityUnlockBtn) toggleSecurityUnlockBtn.style.display = verified ? "block" : "none";
+      if (!verified && securityUnlockPanel) securityUnlockPanel.classList.remove("open");
     }
 
     function bindDigitsOnlyInput(el) {
@@ -1014,6 +1057,7 @@
       const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^0-9]/g, "");
       const schoolNum = String((profile && profile.schoolNum) || getActiveSchoolNum() || "").replace(/[^0-9]/g, "");
       const role = (profile && profile.role) === "female" ? "female" : "male";
+      draftRoleValue = role;
       const isVerified = Boolean(profile && profile.isVerified !== undefined ? profile.isVerified : window.__wadiaaEmailVerified);
       syncRoleLabels(role);
 
@@ -1032,6 +1076,8 @@
       if (schoolNum) { localStorage.setItem(FIXED_SCHOOL_KEY, schoolNum); if (sessionSchoolInput) sessionSchoolInput.value = schoolNum; }
       else if (sessionSchoolInput) sessionSchoolInput.value = "";
 
+      if (editFirstNameInput) editFirstNameInput.value = firstName;
+      if (editLastNameInput) editLastNameInput.value = lastName;
       if (editSectionInput) editSectionInput.value = section;
       sessionRoleMaleBtn?.classList.toggle("active", role !== "female");
       sessionRoleFemaleBtn?.classList.toggle("active", role === "female");
@@ -1262,21 +1308,66 @@
     closeBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
     modal.addEventListener("click", (e) => { if (e.target === modal) window.wadiaaSetAuthModalOpen(false); });
 
-    saveSectionBtn?.addEventListener("click", async () => {
-      const nextSection = String((editSectionInput && editSectionInput.value) || "").trim().replace(/\s+/g, " ");
-      const res = await window.wadiaaUpdateProfileMeta?.({ section: nextSection });
-      if (res && res.ok) showScanFeedback("تم تحديث القسم بنجاح.", false);
-      else showScanFeedback((res && res.message) || "تعذر تحديث القسم.", true);
+    toggleSettingsEditBtn?.addEventListener("click", () => {
+      if (!settingsEditPanel) return;
+      const opening = settingsEditPanel.style.display === "none";
+      settingsEditPanel.style.display = opening ? "block" : "none";
+      if (settingsSavePasswordBox) settingsSavePasswordBox.style.display = "none";
     });
 
-    sessionRoleMaleBtn?.addEventListener("click", async () => {
-      const res = await window.wadiaaUpdateProfileMeta?.({ role: "male" });
-      if (res && res.ok) showScanFeedback("تم تغيير الصفة إلى معلم.", false);
+    sessionRoleMaleBtn?.addEventListener("click", () => {
+      draftRoleValue = "male";
+      sessionRoleMaleBtn.classList.add("active");
+      sessionRoleFemaleBtn?.classList.remove("active");
     });
 
-    sessionRoleFemaleBtn?.addEventListener("click", async () => {
-      const res = await window.wadiaaUpdateProfileMeta?.({ role: "female" });
-      if (res && res.ok) showScanFeedback("تم تغيير الصفة إلى معلمة.", false);
+    sessionRoleFemaleBtn?.addEventListener("click", () => {
+      draftRoleValue = "female";
+      sessionRoleFemaleBtn.classList.add("active");
+      sessionRoleMaleBtn?.classList.remove("active");
+    });
+
+    saveSectionBtn?.addEventListener("click", () => {
+      if (!settingsSavePasswordBox) return;
+      settingsSavePasswordBox.style.display = "block";
+      settingsSavePasswordInput?.focus();
+    });
+
+    confirmSaveSettingsBtn?.addEventListener("click", async () => {
+      const pwd = String(settingsSavePasswordInput?.value || "");
+      if (!pwd) {
+        const msgEl = document.getElementById("auth-msg");
+        if (msgEl) { msgEl.textContent = "أدخل كلمة سر الحساب لتأكيد الحفظ."; msgEl.className = "error"; }
+        return;
+      }
+      confirmSaveSettingsBtn.disabled = true;
+      try {
+        const ok = await window.wadiaaVerifyAccountPassword?.(pwd);
+        if (!ok) {
+          const msgEl = document.getElementById("auth-msg");
+          if (msgEl) { msgEl.textContent = "كلمة سر الحساب غير صحيحة."; msgEl.className = "error"; }
+          return;
+        }
+        const res = await window.wadiaaUpdateProfileMeta?.({
+          firstName: String(editFirstNameInput?.value || "").trim(),
+          lastName: String(editLastNameInput?.value || "").trim(),
+          section: String(editSectionInput?.value || "").trim(),
+          role: draftRoleValue
+        });
+        const msgEl = document.getElementById("auth-msg");
+        if (res && res.ok) {
+          if (settingsSavePasswordInput) settingsSavePasswordInput.value = "";
+          if (settingsSavePasswordBox) settingsSavePasswordBox.style.display = "none";
+          if (settingsEditPanel) settingsEditPanel.style.display = "none";
+          if (msgEl) { msgEl.textContent = "تم تأكيد كلمة السر وحفظ الإعدادات بنجاح."; msgEl.className = "success"; }
+          showScanFeedback("تم حفظ الإعدادات بنجاح.", false);
+        } else if (msgEl) {
+          msgEl.textContent = (res && res.message) || "تعذر حفظ الإعدادات.";
+          msgEl.className = "error";
+        }
+      } finally {
+        confirmSaveSettingsBtn.disabled = false;
+      }
     });
 
     if (toggleSecurityUnlockBtn && securityUnlockPanel) {
@@ -1299,7 +1390,7 @@
           securityUnlockGranted = true;
           securityUnlockPanel.classList.remove("open");
           securityUnlockPasswordInput.value = "";
-          setSecurityFieldsLockedUI(true, true);
+          setSecurityFieldsLockedUI(Boolean(getActiveSchoolNum()), true);
           showScanFeedback("تم التحقق من كلمة سر الحساب.", false);
         } finally { confirmSecurityUnlockBtn.disabled = false; }
       });
@@ -1610,10 +1701,6 @@
 
     loadAuthorizedSourceFromFirestore();
 
-    const signupPinPreviewEl = document.getElementById("signup-pin-preview");
-    let previewedSignupPin = formatSequentialPin01(WADIAA_PROTOCOL.PIN_SEQ_START);
-    if (signupPinPreviewEl) signupPinPreviewEl.value = "تسلسلي تلقائي (01...)";
-
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
     const accountChipLabel = document.getElementById("account-chip-label");
     const galleryDropzoneEl = document.querySelector(".gallery-dropzone");
@@ -1626,6 +1713,9 @@
     const forgotBtn = document.getElementById("btn-forgot-password");
     const logoutBtn = document.getElementById("btn-auth-logout");
     const deleteBtn = document.getElementById("btn-auth-delete");
+    const deletePasswordPanel = document.getElementById("delete-password-panel");
+    const deletePasswordInput = document.getElementById("delete-account-password");
+    const confirmDeleteBtn = document.getElementById("btn-confirm-delete-account");
     const authMsg = document.getElementById("auth-msg");
     const verifyAlertBox = document.getElementById("verify-alert-box");
     const btnResendVerify = document.getElementById("btn-resend-verify");
@@ -1672,18 +1762,22 @@
       return true;
     };
 
-    window.wadiaaUpdateProfileMeta = async ({ section, role }) => {
+    window.wadiaaUpdateProfileMeta = async ({ firstName, lastName, section, role }) => {
       if (!currentAuthUser) return { ok: false, message: "يجب تسجيل الدخول أولاً." };
       const uid = currentAuthUser.uid;
       const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
+      const nextFirst = firstName !== undefined ? cleanText(firstName) : cleanText(cached.firstName);
+      const nextLast = lastName !== undefined ? cleanText(lastName) : cleanText(cached.lastName);
       const nextSection = section !== undefined ? cleanText(section) : cleanText(cached.section);
       const nextRole = role !== undefined ? cleanTeacherRole(role) : cleanTeacherRole(cached.role);
-      const updated = { ...cached, section: nextSection, role: nextRole, isVerified: Boolean(currentAuthUser.emailVerified) };
+      const updated = { ...cached, firstName: nextFirst, lastName: nextLast, section: nextSection, role: nextRole, isVerified: Boolean(currentAuthUser.emailVerified) };
       localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
       window.wadiaaSyncProfile(updated);
       try {
-        await setDoc(doc(db, "users", uid), { section: nextSection, role: nextRole, updatedAt: Date.now() }, { merge: true });
-      } catch (_) {}
+        await setDoc(doc(db, "users", uid), { firstName: nextFirst, lastName: nextLast, section: nextSection, role: nextRole, updatedAt: Date.now() }, { merge: true });
+      } catch (err) {
+        return { ok: false, message: "تعذر الحفظ في Firestore: " + (err.code || err.message) };
+      }
       return { ok: true };
     };
 
@@ -1769,8 +1863,8 @@
           `;
           transferRequestsListEl.appendChild(item);
         });
-      } catch (_) {
-        transferRequestsListEl.textContent = "تعذر جلب الطلبات حالياً.";
+      } catch (err) {
+        transferRequestsListEl.textContent = "تعذر جلب الطلبات: " + (err.code || "permission-denied");
       }
     }
 
@@ -1840,8 +1934,8 @@
         });
         showAuthMsg(isApprove ? "تمت الموافقة ونقل PIN وحجز PIN السابق للمعلم الجديد." : "تم رفض طلب النقل.", false);
         await renderIncomingTransferRequests(currentAuthUser.uid);
-      } catch (_) {
-        showAuthMsg("تعذر معالجة طلب النقل.", true);
+      } catch (err) {
+        showAuthMsg("تعذر معالجة طلب النقل: " + (err.code || err.message), true);
       } finally {
         btn.disabled = false;
       }
@@ -1941,8 +2035,8 @@
             ? `تم اعتماد PIN المحجوز (${cleaned}) فوراً وربطه بحسابك وحجز رقمك السابق.`
             : `تم اعتماد PIN اليدوي (${cleaned}) فوراً وربطه بحسابك.`
         };
-      } catch (_) {
-        return { ok: false, message: "تعذر حفظ PIN اليدوي." };
+      } catch (err) {
+        return { ok: false, message: "تعذر حفظ PIN اليدوي: " + (err.code || err.message) };
       }
     };
 
@@ -1957,8 +2051,8 @@
         localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
         window.wadiaaSyncProfile(updated);
         return { ok: true, pin: nextPin };
-      } catch (_) {
-        return { ok: false, message: "تعذر توليد PIN متسلسل جديد." };
+      } catch (err) {
+        return { ok: false, message: "تعذر توليد PIN متسلسل: " + (err.code || err.message) };
       }
     };
 
@@ -1984,7 +2078,9 @@
           section = section || cleanText(d.section);
           role = cleanTeacherRole(d.role || role);
         }
-      } catch (_) {}
+      } catch (err) {
+        showAuthMsg("تعذر قراءة ملف المستخدم من Firestore: " + (err.code || err.message), true);
+      }
       const cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}");
       const schoolNum = cloudSchool || cleanSchoolNum(draft.schoolNum) || cleanSchoolNum(cached.schoolNum) || cleanSchoolNum(localStorage.getItem("wadiaa_fixed_school_num_v1"));
       firstName = firstName || cleanText(cached.firstName);
@@ -1996,8 +2092,13 @@
       if (!user.emailVerified) {
         return window.wadiaaSyncProfile({ pin: displayPin, schoolNum, firstName, lastName, section, role, isVerified: false });
       }
+      let pinErrCode = "";
       if (!foundPin) {
-        try { foundPin = await allocateNextSequentialPin01(user.uid); } catch (_) {}
+        try {
+          foundPin = await allocateNextSequentialPin01(user.uid);
+        } catch (err) {
+          pinErrCode = err.code || err.message || "PIN_SEQ_FAILED";
+        }
       }
       const finalProfile = { pin: foundPin || displayPin, schoolNum, firstName, lastName, section, role, isVerified: true };
       localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
@@ -2005,7 +2106,12 @@
       try {
         await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: finalProfile.pin, pinSource: foundPin ? "existing_or_manual" : "sequential_01", schoolNum, firstName, lastName, section, role, appRole: "teacher", emailVerified: true, updatedAt: Date.now() }, { merge: true });
         await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", emailVerified: true }, { merge: true });
-      } catch (_) {}
+      } catch (err) {
+        showAuthMsg("تعذر حفظ بيانات الحساب في Firestore: " + (err.code || err.message), true);
+      }
+      if (pinErrCode && !finalProfile.pin) {
+        showAuthMsg("تم تأكيد الحساب لكن تعذر توليد PIN تلقائياً (" + pinErrCode + "). راجع قواعد counters/pin_sequence و pins.", true);
+      }
       sessionStorage.removeItem("wadiaa_pending_teacher_draft_" + user.uid);
       await renderIncomingTransferRequests(user.uid);
     }
@@ -2071,9 +2177,26 @@
       window.wadiaaSetAuthFormsVisible(true);
     });
 
-    deleteBtn.addEventListener("click", async () => {
-      if (!currentAuthUser || !confirm("هل أنت متأكد من حذف الحساب نهائياً وحرق رقم PIN لمنع إعادة توليده تلقائياً؟")) return;
+    deleteBtn.addEventListener("click", () => {
+      if (!currentAuthUser || !deletePasswordPanel) return;
+      const opening = deletePasswordPanel.style.display === "none";
+      deletePasswordPanel.style.display = opening ? "block" : "none";
+      if (opening && deletePasswordInput) {
+        deletePasswordInput.value = "";
+        deletePasswordInput.focus();
+      }
+    });
+
+    confirmDeleteBtn?.addEventListener("click", async () => {
+      if (!currentAuthUser) return;
+      const pwd = String(deletePasswordInput?.value || "");
+      if (!pwd) return showAuthMsg("أدخل كلمة سر الحساب أولاً لتأكيد الحذف.", true);
+
+      confirmDeleteBtn.disabled = true;
       try {
+        const verifiedPwd = await window.wadiaaVerifyAccountPassword(pwd);
+        if (!verifiedPwd) return showAuthMsg("كلمة سر الحساب غير صحيحة — تم إلغاء الحذف.", true);
+
         const uid = currentAuthUser.uid;
         const emailKey = normalizeEmailKey(currentAuthUser.email);
         let savedPin = cleanPin(localStorage.getItem("wadiaa_frozen_pin_v2") || localStorage.getItem("wadiaa_fixed_pin_v1"));
@@ -2100,10 +2223,16 @@
         await deleteUser(currentAuthUser);
         clearLocalSessionCache();
         try { localStorage.removeItem("wadiaa_user_profile_" + uid); } catch (_) {}
+        if (deletePasswordInput) deletePasswordInput.value = "";
+        if (deletePasswordPanel) deletePasswordPanel.style.display = "none";
         window.wadiaaSyncProfile(null);
         setAccountStatusUI(false, false, "الحساب");
-        showAuthMsg("تم حذف الحساب وحرق PIN نهائياً (لا يُعاد توليده تلقائياً).", false);
-      } catch (err) { showAuthMsg("تعذر الحذف: " + (err.code || err.message), true); }
+        showAuthMsg("تم تأكيد كلمة السر وحذف الحساب وحرق PIN نهائياً.", false);
+      } catch (err) {
+        showAuthMsg("تعذر الحذف: " + (err.code || err.message), true);
+      } finally {
+        confirmDeleteBtn.disabled = false;
+      }
     });
 
     btnResendVerify.addEventListener("click", async () => { if (currentAuthUser) { await sendEmailVerification(currentAuthUser); showAuthMsg("تمت إعادة الإرسال.", false); } });
@@ -2115,7 +2244,7 @@
         setAccountStatusUI(true, true, "متصل");
         await syncUserProfileAfterVerification(currentAuthUser, null);
         window.wadiaaShowVerifiedOnce(currentAuthUser.uid);
-        window.wadiaaSetAuthModalOpen(false);
+        if (getActivePin()) window.wadiaaSetAuthModalOpen(false);
       } else showAuthMsg("لم يتم تأكيد البريد بعد.", true);
     });
 
@@ -2135,11 +2264,16 @@
         setAccountStatusUI(true, verified, verified ? "متصل" : "بانتظار التفعيل");
         await syncUserProfileAfterVerification(user, null);
         if (!verified) verifyAlertBox.style.display = "block";
-        else { verifyAlertBox.style.display = "none"; window.wadiaaShowVerifiedOnce(user.uid); window.wadiaaSetAuthModalOpen(false); }
+        else {
+          verifyAlertBox.style.display = "none";
+          window.wadiaaShowVerifiedOnce(user.uid);
+          if (getActivePin()) window.wadiaaSetAuthModalOpen(false);
+        }
       } else {
         if (!manualLogoutInProgress) clearLocalSessionCache();
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
+        if (deletePasswordPanel) deletePasswordPanel.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
         setAccountStatusUI(false, false, "الحساب");
       }
