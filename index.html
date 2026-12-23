@@ -167,6 +167,17 @@
     }
     .gear-lock-panel.open, .gear-settings-panel.open { display: block; }
 
+    .pin-status-badge {
+      display: none; margin-top: 6px; padding: 6px 10px; border-radius: 8px;
+      font-size: 12px; font-weight: 800;
+    }
+    .pin-status-badge.reserved {
+      display: block; background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5;
+    }
+    .pin-status-badge.available {
+      display: block; background: #dcfce7; color: #15803d; border: 1px solid #86efac;
+    }
+
     .pending-transfer-banner {
       display: none; margin-top: 8px; padding: 9px 11px; border-radius: 10px;
       background: #fffbeb; border: 1px solid #f59e0b; color: #92400e;
@@ -182,7 +193,7 @@
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 10px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
     .auth-delete-btn { margin-top: 10px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #7c2d12; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; word-break: break-word; }
-    #auth-msg.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    #auth-msg.error { display: block; background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }
     #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
     .hidden-view { display: none !important; }
 
@@ -345,7 +356,8 @@
               <input id="manual-pin-input" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="01" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:'Inter',monospace;font-weight:700;" />
               <button id="btn-apply-manual-pin" type="button" class="nowrap-btn" style="padding:7px 12px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تغيير</button>
             </div>
-            <div style="font-size:11px;color:var(--muted);margin-top:4px;">إذا كان PIN محجوزاً لمعلم آخر يُرسل رابط الموافقة عبر الإيميل ولا يُعتمد إلا بعد موافقته. عند الموافقة يبقى المالك القديم بلا PIN حتى يُدخل يدوياً رقماً غير محجوز.</div>
+            <div id="manual-pin-status" class="pin-status-badge" role="status" aria-live="polite"></div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;">يتم فحص PIN فوراً في نفس المدرسة؛ إذا كان محجوزاً لمعلم آخر يظهر «الرقم محجوز» باللون الأحمر ويُرسل طلب موافقة عبر الإيميل.</div>
           </div>
 
           <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً وتحرير PIN</button>
@@ -500,10 +512,15 @@
     const PROFILE_STORAGE_KEY = WADIAA_PROTOCOL.PROFILE_KEY;
     const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
 
+    const scannerScreen = document.getElementById("scanner-screen");
+    const filePage = document.getElementById("file-page");
+    const fileFrame = document.getElementById("file-frame");
+    const fileStatusMsg = document.getElementById("file-status-msg");
     const fileTopbarSub = document.getElementById("file-topbar-sub");
     const scanFeedback = document.getElementById("scan-feedback");
     const sessionSchoolInput = document.getElementById("session-school-num");
     const manualPinInput = document.getElementById("manual-pin-input");
+    const manualPinStatus = document.getElementById("manual-pin-status");
     const applyManualPinBtn = document.getElementById("btn-apply-manual-pin");
     const pendingTransferBanner = document.getElementById("pending-transfer-banner");
     const retryPinSyncBtn = document.getElementById("btn-retry-pin-sync");
@@ -525,7 +542,20 @@
     let draftRoleValue = "male";
     let verifiedToastTimer = null;
     let activeTransientSessionId = "";
+    let pinCheckTimer = null;
     window.__wadiaaProfileReady = false;
+
+    window.wadiaaSetManualPinStatus = function (text, state) {
+      if (!manualPinStatus) return;
+      manualPinStatus.className = "pin-status-badge";
+      if (!text) {
+        manualPinStatus.textContent = "";
+        return;
+      }
+      manualPinStatus.textContent = text;
+      if (state === "reserved") manualPinStatus.classList.add("reserved");
+      else if (state === "available") manualPinStatus.classList.add("available");
+    };
 
     window.wadiaaSetPendingTransferBanner = function (text) {
       if (!pendingTransferBanner) return;
@@ -570,6 +600,25 @@
     bindDigitsOnlyInput(document.getElementById("signup-school-num"));
     bindDigitsOnlyInput(manualPinInput);
 
+    manualPinInput?.addEventListener("input", () => {
+      const pinVal = normalizePinDigitsOnly(manualPinInput.value);
+      if (pinCheckTimer) clearTimeout(pinCheckTimer);
+      if (!pinVal) {
+        window.wadiaaSetManualPinStatus("", "");
+        return;
+      }
+      pinCheckTimer = setTimeout(async () => {
+        if (typeof window.wadiaaCheckPinAvailability === "function") {
+          const check = await window.wadiaaCheckPinAvailability(pinVal);
+          if (check && check.reserved) {
+            window.wadiaaSetManualPinStatus("الرقم محجوز", "reserved");
+          } else if (check && check.available) {
+            window.wadiaaSetManualPinStatus("الرقم متاح", "available");
+          }
+        }
+      }, 250);
+    });
+
     function showScanFeedback(msg, isError) {
       if (!scanFeedback) return;
       scanFeedback.textContent = msg;
@@ -591,6 +640,7 @@
       gearSettingsPanel?.classList.remove("open");
       openGearBtn?.classList.remove("active");
       if (gearUnlockPasswordInput) gearUnlockPasswordInput.value = "";
+      window.wadiaaSetManualPinStatus("", "");
     }
 
     window.wadiaaSyncProfile = function (profile) {
@@ -900,6 +950,7 @@
       const pinVal = normalizePinDigitsOnly(manualPinInput?.value);
       const msgEl = document.getElementById("auth-msg");
       if (!pinVal) {
+        window.wadiaaSetManualPinStatus("", "");
         if (msgEl) { msgEl.textContent = "أدخل رقم PIN صحيحاً."; msgEl.className = "error"; }
         return;
       }
@@ -908,7 +959,11 @@
         const res = await window.wadiaaApplyManualPin?.(pinVal);
         if (res && res.ok) {
           if (manualPinInput) manualPinInput.value = "";
+          window.wadiaaSetManualPinStatus("", "");
           if (msgEl) { msgEl.textContent = res.message || `تم اعتماد PIN: ${res.pin}`; msgEl.className = "success"; }
+        } else if (res && res.reserved) {
+          window.wadiaaSetManualPinStatus("الرقم محجوز", "reserved");
+          if (msgEl) { msgEl.textContent = "الرقم محجوز"; msgEl.className = "error"; }
         } else if (msgEl) {
           msgEl.textContent = (res && res.message) || "تعذر تغيير PIN.";
           msgEl.className = res && res.pending ? "success" : "error";
@@ -934,11 +989,8 @@
       if (inputEl) inputEl.type = inputEl.type === "password" ? "text" : "password";
     });
 
-    const scannerScreen = document.getElementById("scanner-screen");
-    const filePage = document.getElementById("file-page");
-    const fileFrame = document.getElementById("file-frame");
-    const backToScanBtn = document.getElementById("back-to-scan-btn");
     const qrMiniCanvas = document.getElementById("qr-mini-canvas");
+    const backToScanBtn = document.getElementById("back-to-scan-btn");
     const btnTabCamera = document.getElementById("btn-tab-camera");
     const btnTabGallery = document.getElementById("btn-tab-gallery");
     const panelCamera = document.getElementById("panel-camera");
@@ -950,7 +1002,6 @@
     const galleryFileInput = document.getElementById("gallery-file-input");
     const galleryCameraInput = document.getElementById("gallery-camera-input");
     const btnGalleryCapture = document.getElementById("btn-gallery-capture");
-    const fileStatusMsg = document.getElementById("file-status-msg");
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
@@ -1206,18 +1257,10 @@
 
     function formatAuthError(err, fallbackPrefix) {
       const code = String(err?.code || "");
-      if (code === "auth/email-already-in-use") {
-        return "هذا البريد مسجّل مسبقاً في مشروع Firebase. جرّب «تسجيل الدخول» أو «نسيت كلمة المرور».";
-      }
-      if (code === "auth/user-not-found") {
-        return "هذا البريد غير موجود في Firebase Auth لهذا المشروع.";
-      }
-      if (code === "auth/invalid-credential" || code === "auth/wrong-password") {
-        return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
-      }
-      if (code === "auth/invalid-email") {
-        return "صيغة البريد الإلكتروني غير صحيحة.";
-      }
+      if (code === "auth/email-already-in-use") return "هذا البريد مسجّل مسبقاً في مشروع Firebase. جرّب «تسجيل الدخول» أو «نسيت كلمة المرور».";
+      if (code === "auth/user-not-found") return "هذا البريد غير موجود في Firebase Auth لهذا المشروع.";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password") return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+      if (code === "auth/invalid-email") return "صيغة البريد الإلكتروني غير صحيحة.";
       return `${fallbackPrefix}: ${code || err?.message || "unknown"}`;
     }
 
@@ -1280,6 +1323,26 @@
         updatedAt: Date.now()
       }, { merge: true });
     }
+
+    window.wadiaaCheckPinAvailability = async (pinVal) => {
+      const cleaned = cleanPin(pinVal);
+      if (!cleaned || !currentAuthUser) return { reserved: false, available: false };
+      const schoolNum = cleanSchoolNum(localStorage.getItem("wadiaa_fixed_school_num_v1"));
+      if (!schoolNum) return { reserved: false, available: false };
+      try {
+        const key = pinDocKey(schoolNum, cleaned);
+        const pinSnap = await getDoc(doc(db, "pins", key));
+        if (pinSnap.exists()) {
+          const ownerUid = String((pinSnap.data() || {}).uid || "");
+          if (ownerUid && ownerUid !== currentAuthUser.uid) {
+            return { reserved: true, available: false, ownerUid };
+          }
+        }
+        return { reserved: false, available: true };
+      } catch (_) {
+        return { reserved: false, available: false };
+      }
+    };
 
     async function processEmailApprovalLinkIfPresent(user) {
       if (!user) return;
@@ -1478,7 +1541,7 @@
             updatedAt: Date.now()
           }, { merge: true });
 
-          window.wadiaaSetPendingTransferBanner(`انتظر موافقة مالك PIN (${cleaned}) عبر الإيميل (${ownerEmail || "المالك"}). يبقى رقمك الحالي كما هو حتى الموافقة.`);
+          window.wadiaaSetPendingTransferBanner(`الرقم محجوز لمعلم آخر (${ownerEmail || "المالك"}). تم إرسال طلب موافقة عبر الإيميل ويبقى رقمك الحالي كما هو.`);
 
           const approveUrl = `${window.location.origin}${window.location.pathname}?approvePinTransfer=${encodeURIComponent(reqId)}&token=${encodeURIComponent(emailToken)}`;
           const subject = encodeURIComponent(`طلب موافقة نقل PIN (${cleaned}) — وديعة`);
@@ -1488,8 +1551,9 @@
           if (ownerEmail) window.open(`mailto:${ownerEmail}?subject=${subject}&body=${body}`, "_blank");
           return {
             ok: false,
+            reserved: true,
             pending: true,
-            message: `انتظر موافقة مالك PIN (${cleaned}) عبر الإيميل. تم إرسال طلب الموافقة ولم يتغير PIN الحالي.`
+            message: "الرقم محجوز"
           };
         }
 
@@ -1577,7 +1641,7 @@
       const displayPin = releasedAfterTransfer ? "" : (foundPin || cleanPin(draft.pin) || cleanPin(cached.pin) || "");
 
       if (pendingTransfer) {
-        window.wadiaaSetPendingTransferBanner(`انتظر موافقة مالك PIN (${pendingTransfer.requestedPin}) عبر الإيميل (${pendingTransfer.ownerEmail || "المالك"}).`);
+        window.wadiaaSetPendingTransferBanner(`الرقم محجوز لمعلم آخر (${pendingTransfer.ownerEmail || "المالك"}). بانتظار موافقة نقل PIN (${pendingTransfer.requestedPin}).`);
       } else {
         window.wadiaaSetPendingTransferBanner("");
       }
