@@ -735,10 +735,19 @@
     }
 
     function extractDriveFileId(rawCandidate) {
-      const fileMatch = rawCandidate.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-      if (fileMatch && fileMatch[1]) return fileMatch[1];
+      const s = String(rawCandidate || "").trim();
+      const patterns = [
+        /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/,
+        /drive\.google\.com\/open\?.*?id=([a-zA-Z0-9_-]+)/,
+        /drive\.google\.com\/uc\?.*?id=([a-zA-Z0-9_-]+)/,
+        /docs\.google\.com\/(?:document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/
+      ];
+      for (const re of patterns) {
+        const m = s.match(re);
+        if (m && m[1]) return m[1];
+      }
       try {
-        const u = new URL(rawCandidate);
+        const u = new URL(s);
         const idParam = u.searchParams.get("id");
         if (u.hostname.includes("drive.google.com") && idParam) return idParam;
       } catch (_) {}
@@ -753,7 +762,10 @@
 
       const u = new URL(proxyBase);
       const driveId = extractDriveFileId(rawCandidate);
-      if (driveId) u.searchParams.set("id", driveId);
+      if (driveId) {
+        u.searchParams.set("id", driveId);
+        u.searchParams.set("fileId", driveId);
+      }
       u.searchParams.set("src", rawCandidate);
       u.searchParams.set("school", decrypted.schoolNum);
       u.searchParams.set("pin", decrypted.pin);
