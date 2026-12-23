@@ -346,7 +346,7 @@
             <div style="font-size:11px;color:var(--muted);margin-top:4px;">إذا كان PIN محجوزاً لمعلم آخر يُرسل رابط الموافقة عبر الإيميل ولا يُعتمد إلا بعد موافقته. عند الموافقة يبقى المالك القديم بلا PIN حتى يُدخل يدوياً رقماً غير محجوز.</div>
           </div>
 
-          <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً وحرق PIN</button>
+          <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً وتحرير PIN</button>
           <div id="delete-password-panel" style="display:none;margin-top:8px;padding:10px;border-radius:10px;background:#fef2f2;border:1px solid #fca5a5;">
             <label for="delete-account-password" style="font-size:11.5px;font-weight:800;color:#991b1b;display:block;margin-bottom:5px;">تأكيد كلمة سر الحساب للحذف النهائي:</label>
             <div style="display:flex;gap:6px;">
@@ -1238,7 +1238,6 @@
           const requesterPrevPin = cleanPin(r.requesterPreviousPin);
           const requesterSchool = cleanSchoolNum(r.requesterSchoolNum);
           const targetKey = pinDocKey(requesterSchool, targetPin);
-          const ownerPinKey = pinDocKey(requesterSchool, targetPin);
 
           transferredPin = targetPin;
           schoolNum = requesterSchool;
@@ -1253,16 +1252,8 @@
             pendingPinTransfer: null, updatedAt: Date.now()
           }, { merge: true });
 
-          const ownerPinSnap = await tx.get(doc(db, "pins", ownerPinKey));
-          if (ownerPinSnap.exists() && String((ownerPinSnap.data() || {}).uid || "") === user.uid) {
-            tx.delete(doc(db, "pins", ownerPinKey));
-          }
-          tx.set(doc(db, RESERVED_PINS_COLLECTION, ownerPinKey), {
-            pin: targetPin, schoolNum: requesterSchool,
-            previousOwnerUid: user.uid,
-            status: "reserved_for_replacement_manual",
-            autoReallocateBlocked: true, reservedAt: Date.now()
-          }, { merge: true });
+          tx.delete(doc(db, RESERVED_PINS_COLLECTION, targetKey));
+          tx.delete(doc(db, BURNED_PINS_COLLECTION, targetKey));
 
           tx.set(doc(db, "users", user.uid), {
             pin: "", pinSource: "released_after_transfer_approval",
@@ -1275,12 +1266,8 @@
             if (prevPinSnap.exists() && String((prevPinSnap.data() || {}).uid || "") === requesterUid) {
               tx.delete(doc(db, "pins", prevKey));
             }
-            tx.set(doc(db, RESERVED_PINS_COLLECTION, prevKey), {
-              pin: requesterPrevPin, schoolNum: requesterSchool,
-              previousOwnerUid: requesterUid,
-              status: "reserved_for_replacement_manual",
-              autoReallocateBlocked: true, reservedAt: Date.now()
-            }, { merge: true });
+            tx.delete(doc(db, RESERVED_PINS_COLLECTION, prevKey));
+            tx.delete(doc(db, BURNED_PINS_COLLECTION, prevKey));
           }
 
           tx.update(reqRef, { status: "approved", resolvedAt: Date.now() });
@@ -1334,42 +1321,56 @@
       return runTransaction(db, async (tx) => {
         const counterSnap = await tx.get(counterRef);
         const rawLastSeq = counterSnap.exists() ? Number((counterSnap.data() || {}).lastSeq || 0) : 0;
-        let nextSeq = rawLastSeq >= 1000000 ? 1 : Math.max(0, rawLastSeq) + 1;
-        let candidate = "", claimed = false;
+        let candidate = "";
+        let chosenSeq = 0;
+        let claimed = false;
 
-        for (let attempt = 0; attempt < 500; attempt++) {
-          candidate = formatSequentialPin01(nextSeq);
-          const usedSeq = nextSeq;
-          nextSeq += 1;
-          const key = pinDocKey(cleanedSchool, candidate);
-
-          let blocked = false;
-          try { if ((await tx.get(doc(db, BURNED_PINS_COLLECTION, key))).exists()) blocked = true; } catch (_) {}
-          if (!blocked) {
-            try {
-              const reservedSnap = await tx.get(doc(db, RESERVED_PINS_COLLECTION, key));
-              if (reservedSnap.exists() && ((reservedSnap.data() || {}).status === "reserved_for_replacement_manual" || (reservedSnap.data() || {}).autoReallocateBlocked)) blocked = true;
-            } catch (_) {}
-          }
-          if (blocked) continue;
+        // إعادة استخدام أول رقم متسلسل شاغر في المدرسة (يشمل الأرقام المحررة بعد حذف الحساب)
+        for (let seq = 1; seq <= 500; seq++) {
+          const testPin = formatSequentialPin01(seq);
+          const key = pinDocKey(cleanedSchool, testPin);
 
           const pinRef = doc(db, "pins", key);
           const pinSnap = await tx.get(pinRef);
-          if (!pinSnap.exists() || String((pinSnap.data() || {}).uid || "") === uid) {
-            if (currentPin && currentPin !== candidate) {
-              const oldRef = doc(db, "pins", pinDocKey(cleanedSchool, currentPin));
-              const oldSnap = await tx.get(oldRef);
-              if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) tx.delete(oldRef);
-            }
-            tx.set(pinRef, {
-              uid, pin: candidate, schoolNum: cleanedSchool,
-              seq: usedSeq, mode: "sequential_school_bound", allocatedAt: Date.now()
-            });
-            tx.set(counterRef, { schoolNum: cleanedSchool, lastSeq: usedSeq, updatedAt: Date.now() }, { merge: true });
-            claimed = true;
-            break;
+          if (pinSnap.exists() && String((pinSnap.data() || {}).uid || "") !== uid) {
+            continue;
           }
+
+          let manuallyReserved = false;
+          try {
+            const reservedSnap = await tx.get(doc(db, RESERVED_PINS_COLLECTION, key));
+            if (reservedSnap.exists()) {
+              const rd = reservedSnap.data() || {};
+              if (rd.status === "reserved_for_replacement_manual" || rd.autoReallocateBlocked) {
+                manuallyReserved = true;
+              }
+            }
+          } catch (_) {}
+          if (manuallyReserved) continue;
+
+          candidate = testPin;
+          chosenSeq = seq;
+
+          if (currentPin && currentPin !== candidate) {
+            const oldRef = doc(db, "pins", pinDocKey(cleanedSchool, currentPin));
+            const oldSnap = await tx.get(oldRef);
+            if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) tx.delete(oldRef);
+          }
+
+          tx.set(pinRef, {
+            uid, pin: candidate, schoolNum: cleanedSchool,
+            seq: chosenSeq, mode: "sequential_school_bound_recycled", allocatedAt: Date.now()
+          });
+          tx.delete(doc(db, BURNED_PINS_COLLECTION, key));
+          tx.set(counterRef, {
+            schoolNum: cleanedSchool,
+            lastSeq: Math.max(rawLastSeq >= 1000000 ? 0 : rawLastSeq, chosenSeq),
+            updatedAt: Date.now()
+          }, { merge: true });
+          claimed = true;
+          break;
         }
+
         if (!claimed || !candidate) throw new Error("PIN_SEQ_FAILED");
         return candidate;
       });
@@ -1425,39 +1426,29 @@
           };
         }
 
-        const reservedSnap = await getDoc(doc(db, RESERVED_PINS_COLLECTION, targetKey));
-        const wasReserved = reservedSnap.exists();
-
         await runTransaction(db, async (tx) => {
           if (prevPin && prevPin !== cleaned) {
             const oldKey = pinDocKey(schoolNum, prevPin);
             const oldPinRef = doc(db, "pins", oldKey);
             const oldPinSnap = await tx.get(oldPinRef);
             if (oldPinSnap.exists() && String((oldPinSnap.data() || {}).uid || "") === uid) tx.delete(oldPinRef);
-            tx.set(doc(db, RESERVED_PINS_COLLECTION, oldKey), {
-              pin: prevPin, schoolNum, previousOwnerUid: uid,
-              status: "reserved_for_replacement_manual", autoReallocateBlocked: true, reservedAt: Date.now()
-            }, { merge: true });
+            tx.delete(doc(db, RESERVED_PINS_COLLECTION, oldKey));
+            tx.delete(doc(db, BURNED_PINS_COLLECTION, oldKey));
           }
 
           tx.set(doc(db, "pins", targetKey), {
             uid, pin: cleaned, schoolNum,
-            mode: wasReserved ? "claimed_reserved_manual" : "manual_override", updatedAt: Date.now()
+            mode: "manual_override", updatedAt: Date.now()
           }, { merge: true });
 
           tx.set(doc(db, "users", uid), {
             pin: cleaned,
-            pinSource: wasReserved ? "claimed_reserved_manual" : "manual_override",
-            previousPinReserved: prevPin && prevPin !== cleaned ? prevPin : "",
+            pinSource: "manual_override",
             pendingPinTransfer: null, updatedAt: Date.now()
           }, { merge: true });
 
-          if (wasReserved) {
-            tx.set(doc(db, RESERVED_PINS_COLLECTION, targetKey), {
-              status: "claimed_manual", claimedByUid: uid, claimedSchoolNum: schoolNum,
-              autoReallocateBlocked: false, claimedAt: Date.now()
-            }, { merge: true });
-          }
+          tx.delete(doc(db, RESERVED_PINS_COLLECTION, targetKey));
+          tx.delete(doc(db, BURNED_PINS_COLLECTION, targetKey));
         });
 
         window.wadiaaSetPendingTransferBanner("");
@@ -1641,14 +1632,8 @@
           if (savedPin && savedSchool) {
             const key = pinDocKey(savedSchool, savedPin);
             batch.delete(doc(db, "pins", key));
-            batch.set(doc(db, BURNED_PINS_COLLECTION, key), {
-              pin: savedPin, schoolNum: savedSchool,
-              burnedFromUid: uid, burnedEmail: emailKey, status: "burned_manual_only", deletedAt: Date.now()
-            });
-            batch.set(doc(db, RESERVED_PINS_COLLECTION, key), {
-              pin: savedPin, schoolNum: savedSchool, previousOwnerUid: uid,
-              status: "reserved_for_replacement_manual", autoReallocateBlocked: true, reservedAt: Date.now()
-            }, { merge: true });
+            batch.delete(doc(db, BURNED_PINS_COLLECTION, key));
+            batch.delete(doc(db, RESERVED_PINS_COLLECTION, key));
           }
           await batch.commit();
         } catch (_) { firestoreCleanupWarning = true; }
@@ -1660,7 +1645,7 @@
         showAuthMsg(
           firestoreCleanupWarning
             ? "تم حذف الحساب نهائياً، ويُنصح بمراجعة سجلات PIN في Firestore."
-            : "تم حذف الحساب نهائياً وحجز/حرق PIN.",
+            : "تم حذف الحساب نهائياً وأصبح PIN متاحاً لمعلم آخر في نفس المدرسة.",
           false
         );
       } catch (err) { showAuthMsg("تعذر الحذف: " + (err.code || err.message), true); }
