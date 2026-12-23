@@ -307,7 +307,6 @@
           </div>
         </div>
 
-        <!-- نافذة قفل الترس بكلمة السر -->
         <div id="gear-lock-panel" class="gear-lock-panel">
           <label for="gear-unlock-password" style="display:block;font-size:12.5px;font-weight:800;color:var(--navy);margin-bottom:6px;">أدخل كلمة سر الحساب لفتح الإعدادات:</label>
           <div style="display:flex;gap:6px;">
@@ -316,7 +315,6 @@
           </div>
         </div>
 
-        <!-- لوحة الإعدادات داخل الترس (بعد إدخال كلمة السر) -->
         <div id="gear-settings-panel" class="gear-settings-panel">
           <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:6px;">إعدادات الحساب</div>
 
@@ -349,9 +347,9 @@
           </div>
 
           <div style="margin-bottom:6px;padding-top:8px;border-top:1px solid var(--border);">
-            <label for="manual-pin-input" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:4px;">تغيير PIN (مرتبط برقم المدرسة)</label>
+            <label for="manual-pin-input" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:4px;">تغيير PIN (كما هو في Firebase، مثال: 01 أو 02)</label>
             <div style="display:flex;gap:6px;">
-              <input id="manual-pin-input" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="01" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:'Inter',monospace;font-weight:700;" />
+              <input id="manual-pin-input" type="text" dir="ltr" placeholder="01" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:'Inter',monospace;font-weight:700;" />
               <button id="btn-apply-manual-pin" type="button" class="nowrap-btn" style="padding:7px 12px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تغيير</button>
             </div>
             <div style="font-size:11px;color:var(--muted);margin-top:4px;">إذا كان PIN محجوزاً لمعلم آخر سيُفتح الإيميل لإرسال رابط الموافقة، وإن كان متاحاً يُعتمد فوراً ويُربط برقم المدرسة.</div>
@@ -481,7 +479,7 @@
       SOURCE_EMAIL_KEY: "wadiaa_authorized_source_email_v1",
       SOURCE_VERIFIED_KEY: "wadiaa_authorized_source_verified_v1",
       SERVER_PUBLIC_KEY_JWK: null,
-      DEV_HMAC_SECRET: "",
+      DEV_HMAC_SECRET: "WADIAA_DEV_SECRET_2026",
       PIN_PREFIX_DIGITS: "",
       PIN_SEQ_START: 1,
       SHARED_PIN_KEY: "wadiaa_frozen_pin_v3",
@@ -555,7 +553,6 @@
         if (el.value !== cleaned) el.value = cleaned;
       });
     }
-    bindDigitsOnlyInput(manualPinInput);
     bindDigitsOnlyInput(document.getElementById("signup-school-num"));
 
     function showScanFeedback(msg, isError) {
@@ -564,9 +561,13 @@
       scanFeedback.className = "scan-feedback " + (isError ? "error" : "info");
     }
 
+    function normalizePinExact(val) {
+      return String(val || "").trim();
+    }
+
     function getActivePin() {
       if (!window.__wadiaaEmailVerified) return "";
-      return (localStorage.getItem(PIN_STORAGE_KEY) || localStorage.getItem(FIXED_PIN_KEY) || "").trim();
+      return normalizePinExact(localStorage.getItem(PIN_STORAGE_KEY) || localStorage.getItem(FIXED_PIN_KEY) || "");
     }
 
     function getActiveSchoolNum() {
@@ -585,7 +586,7 @@
       const firstName = String((profile && profile.firstName) || "").trim();
       const lastName = String((profile && profile.lastName) || "").trim();
       const section = String((profile && profile.section) || "").trim();
-      const cleanPin = String((profile && profile.pin) || "").trim().replace(/[^0-9]/g, "");
+      const cleanPin = normalizePinExact((profile && profile.pin) || "");
       const schoolNum = String((profile && profile.schoolNum) || getActiveSchoolNum() || "").replace(/[^0-9]/g, "");
       const role = (profile && profile.role) === "female" ? "female" : "male";
       draftRoleValue = role;
@@ -616,7 +617,6 @@
         closeGearPanels();
       }
 
-      // خانة PIN تعرض رقم PIN فقط دون رقم المدرسة
       document.getElementById("profile-first-name").textContent = firstName || "—";
       document.getElementById("profile-last-name").textContent = lastName || "—";
       document.getElementById("profile-section").textContent = section || "غير محدد";
@@ -671,6 +671,7 @@
       return false;
     }
 
+    // فك التشفير والتحقق من: البريد المعتمد + رقم المدرسة + PIN (دون فحص الرقم المرجعي ref)
     async function decryptPayloadAsync(rawText, sourceLabel = "") {
       if (typeof rawText !== "string") return null;
       const trimmed = extractEncryptedToken(rawText);
@@ -699,21 +700,24 @@
       catch (_) { showScanFeedback(`${prefixTag}تعذر قراءة بيانات الرمز الموقّع.`, true); return null; }
       if (!parsed || !parsed.url) { showScanFeedback(`${prefixTag}بيانات الرمز الموقّع ناقصة.`, true); return null; }
 
-      const sourceEmail = String(parsed.sourceEmail || parsed.email || "").trim().toLowerCase();
+      // 1) البريد الإلكتروني المعتمد
+      const sourceEmail = String(parsed.sourceEmail || parsed.authorizedEmail || parsed.email || "").trim().toLowerCase();
       if (!sourceEmail || sourceEmail !== authorizedEmail) {
-        showScanFeedback(`${prefixTag}تم رفض الملف: البريد المضمن لا يطابق إيميل المولد (${authorizedEmail}).`, true);
+        showScanFeedback(`${prefixTag}تم رفض الملف: البريد المضمن غير معتمد.`, true);
         return null;
       }
 
+      // 2) رقم المدرسة
       const payloadSchool = String(parsed.schoolNum || parsed.school || "").replace(/[^0-9]/g, "").trim();
       if (!payloadSchool || payloadSchool !== activeSchoolNum) {
         showScanFeedback(`${prefixTag}تم رفض الملف: رقم المدرسة غير مطابق.`, true);
         return null;
       }
 
+      // 3) رقم PIN كما هو مكتوب في Firebase (مثال: 01 أو 02)
       const allowedPins = Array.isArray(parsed.pins)
-        ? parsed.pins.map((p) => String(p || "").replace(/[^0-9]/g, "").trim()).filter(Boolean)
-        : [String(parsed.pin || "").replace(/[^0-9]/g, "").trim()].filter(Boolean);
+        ? parsed.pins.map((p) => normalizePinExact(p)).filter(Boolean)
+        : [normalizePinExact(parsed.pin)].filter(Boolean);
       if (!allowedPins.includes(activePin)) {
         showScanFeedback(`${prefixTag}تم رفض الملف: رقم PIN غير مطابق.`, true);
         return null;
@@ -848,7 +852,7 @@
 
     applyManualPinBtn?.addEventListener("click", async () => {
       if (!window.__wadiaaEmailVerified || !securityUnlockGranted) return;
-      const pinVal = String(manualPinInput?.value || "").replace(/[^0-9]/g, "").trim();
+      const pinVal = normalizePinExact(manualPinInput?.value);
       const msgEl = document.getElementById("auth-msg");
       if (!pinVal) {
         if (msgEl) { msgEl.textContent = "أدخل رقم PIN صحيحاً."; msgEl.className = "error"; }
@@ -1110,7 +1114,7 @@
 
     function showAuthMsg(text, isError) { authMsg.textContent = text; authMsg.className = isError ? "error" : "success"; }
     function normalizeEmailKey(email) { return String(email || "").trim().toLowerCase(); }
-    function cleanPin(val) { return String(val || "").trim().replace(/[^0-9]/g, ""); }
+    function cleanPin(val) { return String(val || "").trim(); }
     function cleanSchoolNum(val) { return String(val || "").replace(/[^0-9]/g, ""); }
     function cleanText(val) { return String(val || "").trim().replace(/\s+/g, " "); }
     function cleanTeacherRole(val) { return val === "female" ? "female" : "male"; }
@@ -1283,7 +1287,7 @@
     window.wadiaaApplyManualPin = async (manualPin) => {
       if (!currentAuthUser?.emailVerified) return { ok: false, message: "يجب تأكيد البريد الإلكتروني أولاً." };
       const cleaned = cleanPin(manualPin);
-      if (!cleaned || cleaned.length < 2) return { ok: false, message: "أدخل رقم PIN صحيحاً." };
+      if (!cleaned) return { ok: false, message: "أدخل رقم PIN صحيحاً." };
       const uid = currentAuthUser.uid;
       try {
         const userSnap = await getDoc(doc(db, "users", uid));
