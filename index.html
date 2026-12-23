@@ -464,6 +464,39 @@
       color: var(--teal);
     }
 
+    .school-search-box {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+    .school-search-results {
+      margin-top: 8px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .school-teacher-btn {
+      width: 100%;
+      text-align: right;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--navy);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .school-teacher-btn:hover {
+      border-color: var(--teal);
+      background: #e8f5f2;
+    }
+
     .auth-logout-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #b91c1c; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     .auth-delete-btn { margin-top: 8px; width: 100%; padding: 9px; border: none; border-radius: 9px; background: #7c2d12; color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
     #auth-msg { margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; text-align: center; display: none; word-break: break-word; }
@@ -690,7 +723,7 @@
         </div>
         <div style="margin-top:4px;">الحساب: <span id="auth-user-email"></span></div>
 
-        <!-- خانة تغيير الإعدادات: تعديل القسم والصفة والاسم واللقب ثم الحفظ بتأكيد كلمة السر -->
+        <!-- خانة تغيير الإعدادات -->
         <div class="profile-edit-box">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <span style="font-size:12.5px;font-weight:800;color:var(--navy);">تغيير الإعدادات (الاسم، اللقب، القسم، الصفة)</span>
@@ -711,7 +744,6 @@
               <button id="btn-session-role-female" type="button" class="profile-role-btn">صفة: معلمة</button>
             </div>
 
-            <!-- تأكيد كلمة السر عند الضغط على حفظ -->
             <div id="settings-save-password-box" style="display:none;margin-top:8px;padding:8px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);">
               <label for="settings-save-password" style="font-size:11.5px;font-weight:800;color:var(--navy);display:block;margin-bottom:4px;">أدخل كلمة سر الحساب لتأكيد حفظ الإعدادات:</label>
               <div style="display:flex;gap:6px;">
@@ -766,6 +798,16 @@
           </div>
         </div>
 
+        <!-- البحث عن أسماء المعلمين برقم المدرسة -->
+        <div class="school-search-box">
+          <label for="school-search-input" style="display:block;font-size:12.5px;font-weight:800;color:var(--navy);margin-bottom:5px;">بحث عن المعلمين برقم المدرسة</label>
+          <div style="display:flex;gap:6px;">
+            <input id="school-search-input" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="أدخل رقم المدرسة" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:'Inter',monospace;font-weight:700;" />
+            <button id="btn-search-school-teachers" type="button" class="nowrap-btn" style="padding:7px 12px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">بحث</button>
+          </div>
+          <div id="school-search-results" class="school-search-results"></div>
+        </div>
+
         <div id="transfer-requests-box" class="transfer-requests-box">
           <div class="transfer-requests-head">
             <span>طلبات نقل / تبادل PIN الواردة</span>
@@ -777,7 +819,6 @@
         <button id="btn-auth-logout" class="auth-logout-btn" type="button">تسجيل الخروج</button>
         <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً وحرق PIN</button>
 
-        <!-- خطوة تأكيد كلمة السر قبل حذف الحساب نهائياً -->
         <div id="delete-password-panel" style="display:none;margin-top:8px;padding:10px;border-radius:10px;background:#fef2f2;border:1px solid #fca5a5;">
           <label for="delete-account-password" style="font-size:12px;font-weight:800;color:#991b1b;display:block;margin-bottom:5px;">أدخل كلمة سر الحساب لتأكيد الحذف النهائي وحرق PIN:</label>
           <div style="display:flex;gap:6px;">
@@ -1025,6 +1066,7 @@
     bindDigitsOnlyInput(sessionSchoolInput);
     bindDigitsOnlyInput(manualPinInput);
     bindDigitsOnlyInput(document.getElementById("signup-school-num"));
+    bindDigitsOnlyInput(document.getElementById("school-search-input"));
 
     function showScanFeedback(msg, isError) {
       if (!scanFeedback) return;
@@ -1073,8 +1115,14 @@
         updatePinBadgeUI(false, false);
       }
 
-      if (schoolNum) { localStorage.setItem(FIXED_SCHOOL_KEY, schoolNum); if (sessionSchoolInput) sessionSchoolInput.value = schoolNum; }
-      else if (sessionSchoolInput) sessionSchoolInput.value = "";
+      if (schoolNum) {
+        localStorage.setItem(FIXED_SCHOOL_KEY, schoolNum);
+        if (sessionSchoolInput) sessionSchoolInput.value = schoolNum;
+        const searchInp = document.getElementById("school-search-input");
+        if (searchInp && !searchInp.value) searchInp.value = schoolNum;
+      } else if (sessionSchoolInput) {
+        sessionSchoolInput.value = "";
+      }
 
       if (editFirstNameInput) editFirstNameInput.value = firstName;
       if (editLastNameInput) editLastNameInput.value = lastName;
@@ -1304,6 +1352,7 @@
     openBtn.addEventListener("click", () => {
       window.wadiaaSetAuthModalOpen(true);
       window.wadiaaRefreshTransferRequests?.();
+      window.wadiaaRunSchoolSearch?.();
     });
     closeBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
     modal.addEventListener("click", (e) => { if (e.target === modal) window.wadiaaSetAuthModalOpen(false); });
@@ -1674,6 +1723,7 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
     const DIRECTORY_COLLECTION = "account_directory";
+    const SCHOOL_TEACHERS_COLLECTION = "school_teachers";
     const BURNED_PINS_COLLECTION = "burned_pins";
     const RESERVED_PINS_COLLECTION = "reserved_pins";
     const TRANSFER_REQUESTS_COLLECTION = "pin_transfer_requests";
@@ -1722,6 +1772,9 @@
     const btnCheckVerify = document.getElementById("btn-check-verify");
     const transferRequestsListEl = document.getElementById("transfer-requests-list");
     const btnRefreshTransferRequests = document.getElementById("btn-refresh-transfer-requests");
+    const schoolSearchInput = document.getElementById("school-search-input");
+    const btnSearchSchoolTeachers = document.getElementById("btn-search-school-teachers");
+    const schoolSearchResultsEl = document.getElementById("school-search-results");
 
     let currentAuthUser = null;
     let manualLogoutInProgress = false;
@@ -1750,6 +1803,99 @@
       galleryDropzoneEl?.classList.toggle("locked", !Boolean(isSignedIn && isVerified));
     }
 
+    async function syncSchoolTeacherRecord(uid, profile = {}) {
+      if (!uid) return;
+      const schoolNum = cleanSchoolNum(profile.schoolNum);
+      if (!schoolNum) return;
+      await setDoc(
+        doc(db, SCHOOL_TEACHERS_COLLECTION, uid),
+        {
+          uid,
+          schoolNum,
+          firstName: cleanText(profile.firstName),
+          lastName: cleanText(profile.lastName),
+          section: cleanText(profile.section),
+          role: cleanTeacherRole(profile.role),
+          pin: cleanPin(profile.pin),
+          updatedAt: Date.now()
+        },
+        { merge: true }
+      );
+    }
+
+    async function searchTeachersBySchoolNum(schoolNumInput) {
+      const schoolNum = cleanSchoolNum(schoolNumInput);
+      if (!schoolNum) return [];
+      const qRef = query(
+        collection(db, SCHOOL_TEACHERS_COLLECTION),
+        where("schoolNum", "==", schoolNum)
+      );
+      const snap = await getDocs(qRef);
+      const list = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() || {};
+        list.push({
+          uid: d.uid || docSnap.id,
+          schoolNum: d.schoolNum || schoolNum,
+          firstName: d.firstName || "",
+          lastName: d.lastName || "",
+          fullName: `${d.firstName || ""} ${d.lastName || ""}`.trim() || "معلم بدون اسم",
+          section: d.section || "",
+          role: d.role === "female" ? "معلمة" : "معلم",
+          pin: d.pin || ""
+        });
+      });
+      list.sort((a, b) => a.fullName.localeCompare(b.fullName, "ar"));
+      return list;
+    }
+
+    function renderSchoolTeachersList(teachers) {
+      if (!schoolSearchResultsEl) return;
+      schoolSearchResultsEl.innerHTML = "";
+      if (!teachers.length) {
+        schoolSearchResultsEl.innerHTML = `<div style="padding:8px;font-size:12px;color:var(--muted);font-weight:700;">لا يوجد معلمون مسجلون برقم المدرسة هذا.</div>`;
+        return;
+      }
+      teachers.forEach((t) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "school-teacher-btn";
+        btn.innerHTML = `
+          <div>
+            <strong style="font-size:13px;display:block;">${t.fullName}</strong>
+            <span style="font-size:11px;color:var(--muted);">${t.role}${t.section ? ` — القسم: ${t.section}` : ""}${t.pin ? ` — PIN: ${t.pin}` : ""}</span>
+          </div>
+          <span style="font-size:11px;font-weight:800;color:var(--teal);">#${t.schoolNum}</span>
+        `;
+        btn.addEventListener("click", () => {
+          showAuthMsg(`المعلم: ${t.fullName} (${t.role}) — القسم: ${t.section || "—"}`, false);
+        });
+        schoolSearchResultsEl.appendChild(btn);
+      });
+    }
+
+    window.wadiaaRunSchoolSearch = async () => {
+      const schoolNum = cleanSchoolNum(schoolSearchInput?.value || localStorage.getItem("wadiaa_fixed_school_num_v1") || "");
+      if (!schoolNum) {
+        if (schoolSearchResultsEl) schoolSearchResultsEl.innerHTML = "";
+        return;
+      }
+      if (schoolSearchInput && !schoolSearchInput.value) schoolSearchInput.value = schoolNum;
+      try {
+        const teachers = await searchTeachersBySchoolNum(schoolNum);
+        renderSchoolTeachersList(teachers);
+      } catch (err) {
+        if (schoolSearchResultsEl) {
+          schoolSearchResultsEl.innerHTML = `<div style="padding:8px;font-size:12px;color:#991b1b;font-weight:700;">تعذر البحث: ${err.code || err.message}</div>`;
+        }
+      }
+    };
+
+    btnSearchSchoolTeachers?.addEventListener("click", () => window.wadiaaRunSchoolSearch?.());
+    schoolSearchInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); window.wadiaaRunSchoolSearch?.(); }
+    });
+
     window.wadiaaVerifyAccountPassword = async (password) => {
       if (!currentAuthUser?.email || !password) return false;
       try { await reauthenticateWithCredential(currentAuthUser, EmailAuthProvider.credential(currentAuthUser.email, password)); return true; }
@@ -1758,7 +1904,11 @@
 
     window.wadiaaPersistSchoolNum = async (schoolNum) => {
       if (!currentAuthUser?.emailVerified) return false;
-      await setDoc(doc(db, "users", currentAuthUser.uid), { schoolNum: cleanSchoolNum(schoolNum), appRole: "teacher", updatedAt: Date.now() }, { merge: true });
+      const cleaned = cleanSchoolNum(schoolNum);
+      await setDoc(doc(db, "users", currentAuthUser.uid), { schoolNum: cleaned, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
+      const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + currentAuthUser.uid) || "{}");
+      await syncSchoolTeacherRecord(currentAuthUser.uid, { ...cached, schoolNum: cleaned });
+      await window.wadiaaRunSchoolSearch?.();
       return true;
     };
 
@@ -1775,6 +1925,10 @@
       window.wadiaaSyncProfile(updated);
       try {
         await setDoc(doc(db, "users", uid), { firstName: nextFirst, lastName: nextLast, section: nextSection, role: nextRole, updatedAt: Date.now() }, { merge: true });
+        if (currentAuthUser.emailVerified) {
+          await syncSchoolTeacherRecord(uid, updated);
+          await window.wadiaaRunSchoolSearch?.();
+        }
       } catch (err) {
         return { ok: false, message: "تعذر الحفظ في Firestore: " + (err.code || err.message) };
       }
@@ -2027,6 +2181,7 @@
         const updated = { ...cached, pin: cleaned, isVerified: true };
         localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
         window.wadiaaSyncProfile(updated);
+        await syncSchoolTeacherRecord(uid, updated);
 
         return {
           ok: true,
@@ -2050,6 +2205,7 @@
         const updated = { ...cached, pin: nextPin, isVerified: true };
         localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
         window.wadiaaSyncProfile(updated);
+        await syncSchoolTeacherRecord(uid, updated);
         return { ok: true, pin: nextPin };
       } catch (err) {
         return { ok: false, message: "تعذر توليد PIN متسلسل: " + (err.code || err.message) };
@@ -2106,6 +2262,7 @@
       try {
         await setDoc(doc(db, "users", user.uid), { uid: user.uid, email: emailKey, pin: finalProfile.pin, pinSource: foundPin ? "existing_or_manual" : "sequential_01", schoolNum, firstName, lastName, section, role, appRole: "teacher", emailVerified: true, updatedAt: Date.now() }, { merge: true });
         await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", emailVerified: true }, { merge: true });
+        await syncSchoolTeacherRecord(user.uid, finalProfile);
       } catch (err) {
         showAuthMsg("تعذر حفظ بيانات الحساب في Firestore: " + (err.code || err.message), true);
       }
@@ -2114,6 +2271,7 @@
       }
       sessionStorage.removeItem("wadiaa_pending_teacher_draft_" + user.uid);
       await renderIncomingTransferRequests(user.uid);
+      await window.wadiaaRunSchoolSearch?.();
     }
 
     signupForm.addEventListener("submit", async (e) => {
@@ -2207,6 +2365,7 @@
 
         const batch = writeBatch(db);
         batch.delete(doc(db, "users", uid));
+        batch.delete(doc(db, SCHOOL_TEACHERS_COLLECTION, uid));
         if (emailKey) batch.delete(doc(db, DIRECTORY_COLLECTION, emailKey));
         if (savedPin) {
           batch.delete(doc(db, "pins", savedPin));
