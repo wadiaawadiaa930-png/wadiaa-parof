@@ -167,6 +167,13 @@
     }
     .gear-lock-panel.open, .gear-settings-panel.open { display: block; }
 
+    .pending-transfer-banner {
+      display: none; margin-top: 8px; padding: 9px 11px; border-radius: 10px;
+      background: #fffbeb; border: 1px solid #f59e0b; color: #92400e;
+      font-size: 12px; font-weight: 800; line-height: 1.45;
+    }
+    .pending-transfer-banner.show { display: block; }
+
     .profile-role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
     .profile-role-btn { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; color: var(--navy); font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
     .profile-role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
@@ -276,10 +283,12 @@
           <div class="profile-item"><span class="profile-label">اللقب</span><strong id="profile-last-name" class="profile-value">—</strong></div>
           <div class="profile-item"><span class="profile-label">القسم</span><strong id="profile-section" class="profile-value">—</strong></div>
           <div class="profile-item"><span class="profile-label">الصفة</span><strong id="profile-role" class="profile-value">—</strong></div>
-          <div class="profile-item"><span class="profile-label">PIN</span><strong id="profile-pin" class="profile-value" dir="ltr">—</strong></div>
+          <div class="profile-item"><span class="profile-label">PIN</span><strong id="profile-pin" class="profile-value" dir="ltr">بدون PIN</strong></div>
           <div class="profile-item"><span class="profile-label">رقم المدرسة (مجمد)</span><strong id="profile-school-num" class="profile-value" dir="ltr">—</strong></div>
           <div class="profile-item full-width"><span class="profile-label">حساب الإيميل</span><strong id="auth-user-email" class="profile-value" dir="ltr">—</strong></div>
         </div>
+
+        <div id="pending-transfer-banner" class="pending-transfer-banner"></div>
 
         <div id="verify-alert-box" style="display:none; margin-top:8px; padding:8px; background:#fff3cd; border:1px solid #ffeeba; border-radius:8px; color:#856404; font-size:12px;">
           لم يتم تأكيد بريدك الإلكتروني بعد.<br />
@@ -334,7 +343,7 @@
               <input id="manual-pin-input" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="01" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:'Inter',monospace;font-weight:700;" />
               <button id="btn-apply-manual-pin" type="button" class="nowrap-btn" style="padding:7px 12px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">تغيير</button>
             </div>
-            <div style="font-size:11px;color:var(--muted);margin-top:4px;">إذا كان PIN محجوزاً لمعلم آخر سيُفتح الإيميل لإرسال رابط الموافقة، وإن كان متاحاً يُعتمد فوراً.</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;">إذا كان PIN محجوزاً لمعلم آخر يُرسل رابط الموافقة عبر الإيميل ولا يُعتمد إلا بعد موافقته. عند الموافقة يبقى المالك القديم بلا PIN حتى يُدخل يدوياً رقماً غير محجوز.</div>
           </div>
 
           <button id="btn-auth-delete" class="auth-delete-btn" type="button">حذف الحساب نهائياً وحرق PIN</button>
@@ -492,6 +501,7 @@
     const sessionSchoolInput = document.getElementById("session-school-num");
     const manualPinInput = document.getElementById("manual-pin-input");
     const applyManualPinBtn = document.getElementById("btn-apply-manual-pin");
+    const pendingTransferBanner = document.getElementById("pending-transfer-banner");
 
     const openGearBtn = document.getElementById("btn-open-gear");
     const gearLockPanel = document.getElementById("gear-lock-panel");
@@ -510,6 +520,17 @@
     let draftRoleValue = "male";
     let verifiedToastTimer = null;
     window.__wadiaaProfileReady = false;
+
+    window.wadiaaSetPendingTransferBanner = function (text) {
+      if (!pendingTransferBanner) return;
+      if (text) {
+        pendingTransferBanner.textContent = text;
+        pendingTransferBanner.classList.add("show");
+      } else {
+        pendingTransferBanner.textContent = "";
+        pendingTransferBanner.classList.remove("show");
+      }
+    };
 
     function getAuthorizedSourceEmail() {
       const cached = String(localStorage.getItem(WADIAA_PROTOCOL.SOURCE_EMAIL_KEY) || "").trim().toLowerCase();
@@ -599,18 +620,20 @@
       } else if (!profile) {
         localStorage.removeItem(PROFILE_STORAGE_KEY);
         closeGearPanels();
+        window.wadiaaSetPendingTransferBanner("");
       }
 
       document.getElementById("profile-first-name").textContent = firstName || "—";
       document.getElementById("profile-last-name").textContent = lastName || "—";
       document.getElementById("profile-section").textContent = section || "غير محدد";
-      document.getElementById("profile-role").textContent = (profile && (firstName || lastName || cleanPin)) ? (role === "female" ? "معلمة" : "معلم") : "—";
-      document.getElementById("profile-pin").textContent = cleanPin || "—";
+      document.getElementById("profile-role").textContent = (profile && (firstName || lastName || cleanPin || schoolNum)) ? (role === "female" ? "معلمة" : "معلم") : "—";
+      document.getElementById("profile-pin").textContent = cleanPin || "بدون PIN";
       document.getElementById("profile-school-num").textContent = schoolNum || "—";
 
       if (fileTopbarSub) {
         const parts = [];
         if (cleanPin && isVerified) parts.push(`PIN: ${cleanPin}`);
+        else if (isVerified) parts.push("بدون PIN");
         if (schoolNum) parts.push(`#${schoolNum}`);
         fileTopbarSub.textContent = parts.join(" | ");
       }
@@ -665,7 +688,7 @@
       const prefixTag = sourceLabel ? `[${sourceLabel}] ` : "";
 
       if (!activeSchoolNum) { showScanFeedback(`${prefixTag}يجب ضبط رقم المدرسة في حساب المعلم قبل فتح أي ملف.`, true); return null; }
-      if (!activePin) { showScanFeedback(`${prefixTag}يجب تأكيد البريد الإلكتروني وتفعيل رقم PIN.`, true); return null; }
+      if (!activePin) { showScanFeedback(`${prefixTag}حسابك بدون PIN حالياً. أدخل رقم PIN غير محجوز من الإعدادات أولاً.`, true); return null; }
       if (trimmed.startsWith(PREFIX)) { showScanFeedback(`${prefixTag}هذا الرمز مخصّص لتطبيق المدير فقط.`, true); return null; }
       if (!trimmed.startsWith(SIGNED_PREFIX)) { showScanFeedback(`${prefixTag}الرمز غير موقّع رقمياً من المولد المعتمد.`, true); return null; }
 
@@ -845,7 +868,7 @@
           if (msgEl) { msgEl.textContent = res.message || `تم اعتماد PIN: ${res.pin}`; msgEl.className = "success"; }
         } else if (msgEl) {
           msgEl.textContent = (res && res.message) || "تعذر تغيير PIN.";
-          msgEl.className = "error";
+          msgEl.className = res && res.pending ? "success" : "error";
         }
       } finally { applyManualPinBtn.disabled = false; }
     });
@@ -1157,6 +1180,8 @@
       if (!reqId || !token) return;
 
       try {
+        let transferredPin = "";
+        let schoolNum = "";
         await runTransaction(db, async (tx) => {
           const reqRef = doc(db, TRANSFER_REQUESTS_COLLECTION, reqId);
           const reqSnap = await tx.get(reqRef);
@@ -1171,18 +1196,46 @@
           const requesterPrevPin = cleanPin(r.requesterPreviousPin);
           const requesterSchool = cleanSchoolNum(r.requesterSchoolNum);
           const targetKey = pinDocKey(requesterSchool, targetPin);
+          const ownerPinKey = pinDocKey(requesterSchool, targetPin);
 
+          transferredPin = targetPin;
+          schoolNum = requesterSchool;
+
+          // 1) نقل PIN إلى المعلم الطالب
           tx.set(doc(db, "pins", targetKey), {
             uid: requesterUid, pin: targetPin, schoolNum: requesterSchool,
             mode: "transferred_via_email", transferredFromUid: user.uid, updatedAt: Date.now()
           }, { merge: true });
 
           tx.set(doc(db, "users", requesterUid), {
-            pin: targetPin, pinSource: "transferred_via_email", updatedAt: Date.now()
+            pin: targetPin, pinSource: "transferred_via_email",
+            pendingPinTransfer: null, updatedAt: Date.now()
           }, { merge: true });
 
+          // 2) المعلم القديم (المالك السابق) يبقى بلا PIN بعد الموافقة
+          const ownerPinSnap = await tx.get(doc(db, "pins", ownerPinKey));
+          if (ownerPinSnap.exists() && String((ownerPinSnap.data() || {}).uid || "") === user.uid) {
+            tx.delete(doc(db, "pins", ownerPinKey));
+          }
+          tx.set(doc(db, RESERVED_PINS_COLLECTION, ownerPinKey), {
+            pin: targetPin, schoolNum: requesterSchool,
+            previousOwnerUid: user.uid,
+            status: "reserved_for_replacement_manual",
+            autoReallocateBlocked: true, reservedAt: Date.now()
+          }, { merge: true });
+
+          tx.set(doc(db, "users", user.uid), {
+            pin: "", pinSource: "released_after_transfer_approval",
+            releasedPin: targetPin, updatedAt: Date.now()
+          }, { merge: true });
+
+          // 3) إذا كان للمعلم الطالب PIN سابق، يُحجز يدوياً ولا يُعاد توزيعه تلقائياً
           if (requesterPrevPin && requesterPrevPin !== targetPin) {
             const prevKey = pinDocKey(requesterSchool, requesterPrevPin);
+            const prevPinSnap = await tx.get(doc(db, "pins", prevKey));
+            if (prevPinSnap.exists() && String((prevPinSnap.data() || {}).uid || "") === requesterUid) {
+              tx.delete(doc(db, "pins", prevKey));
+            }
             tx.set(doc(db, RESERVED_PINS_COLLECTION, prevKey), {
               pin: requesterPrevPin, schoolNum: requesterSchool,
               previousOwnerUid: requesterUid,
@@ -1193,8 +1246,16 @@
 
           tx.update(reqRef, { status: "approved", resolvedAt: Date.now() });
         });
+
+        const uidLocalKey = "wadiaa_user_profile_" + user.uid;
+        const cached = JSON.parse(localStorage.getItem(uidLocalKey) || "{}");
+        const clearedOwnerProfile = { ...cached, pin: "", schoolNum: schoolNum || cached.schoolNum || "", isVerified: true };
+        localStorage.setItem(uidLocalKey, JSON.stringify(clearedOwnerProfile));
+        window.wadiaaSyncProfile(clearedOwnerProfile);
+        await syncSchoolTeacherRecord(user.uid, clearedOwnerProfile);
+
         window.wadiaaSetAuthModalOpen(true);
-        showAuthMsg("تمت الموافقة عبر رابط الإيميل ونقل PIN بنجاح.", false);
+        showAuthMsg(`تمت الموافقة ونقل PIN (${transferredPin}). حسابك الآن بلا PIN — أدخل يدوياً رقماً غير محجوز لمدرستك الجديدة.`, false);
         window.history.replaceState({}, document.title, window.location.pathname);
       } catch (err) {
         window.wadiaaSetAuthModalOpen(true);
@@ -1291,6 +1352,7 @@
         const pinSnap = await getDoc(doc(db, "pins", targetKey));
         const pinOwnerUid = pinSnap.exists() ? String((pinSnap.data() || {}).uid || "") : "";
 
+        // إذا كان PIN محجوزاً لمعلم آخر: إرسال رابط الموافقة عبر الإيميل والبقاء على PIN الحالي حتى الموافقة
         if (pinOwnerUid && pinOwnerUid !== uid) {
           const ownerSnap = await getDoc(doc(db, "users", pinOwnerUid));
           const ownerEmail = ownerSnap.exists() ? normalizeEmailKey((ownerSnap.data() || {}).email) : "";
@@ -1305,17 +1367,23 @@
             emailToken, status: "pending", createdAt: Date.now()
           }, { merge: true });
 
+          await setDoc(doc(db, "users", uid), {
+            pendingPinTransfer: { reqId, requestedPin: cleaned, ownerEmail, status: "pending", updatedAt: Date.now() },
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          window.wadiaaSetPendingTransferBanner(`انتظر موافقة مالك PIN (${cleaned}) عبر الإيميل (${ownerEmail || "المالك"}). يبقى رقمك الحالي كما هو حتى الموافقة.`);
+
           const approveUrl = `${window.location.origin}${window.location.pathname}?approvePinTransfer=${encodeURIComponent(reqId)}&token=${encodeURIComponent(emailToken)}`;
           const subject = encodeURIComponent(`طلب موافقة نقل PIN (${cleaned}) — وديعة`);
           const body = encodeURIComponent(
-            `مرحباً،\n\nطلب المعلم (${currentAuthUser.email}) من المدرسة رقم (${schoolNum}) نقل رقم PIN (${cleaned}) إليه.\n\nللموافقة على النقل، اضغط على الرابط التالي:\n${approveUrl}\n`
+            `مرحباً،\n\nطلب المعلم (${currentAuthUser.email}) نقل رقم PIN (${cleaned}) إليه.\nعند الموافقة، سيصبح حسابك بلا PIN حتى تدخل يدوياً رقماً غير محجوز.\n\nللموافقة، اضغط على الرابط التالي:\n${approveUrl}\n`
           );
           if (ownerEmail) window.open(`mailto:${ownerEmail}?subject=${subject}&body=${body}`, "_blank");
           return {
             ok: false,
-            message: ownerEmail
-              ? `الرقم (${cleaned}) محجوز لمعلم آخر. تم تسجيل الطلب وفتح الإيميل لإرسال رابط الموافقة إلى ${ownerEmail}.`
-              : `الرقم (${cleaned}) محجوز لمعلم آخر. تم تسجيل طلب الموافقة بنجاح.`
+            pending: true,
+            message: `انتظر موافقة مالك PIN (${cleaned}) عبر الإيميل. تم إرسال طلب الموافقة ولم يتغير PIN الحالي.`
           };
         }
 
@@ -1342,7 +1410,8 @@
           tx.set(doc(db, "users", uid), {
             pin: cleaned,
             pinSource: wasReserved ? "claimed_reserved_manual" : "manual_override",
-            previousPinReserved: prevPin && prevPin !== cleaned ? prevPin : "", updatedAt: Date.now()
+            previousPinReserved: prevPin && prevPin !== cleaned ? prevPin : "",
+            pendingPinTransfer: null, updatedAt: Date.now()
           }, { merge: true });
 
           if (wasReserved) {
@@ -1353,6 +1422,7 @@
           }
         });
 
+        window.wadiaaSetPendingTransferBanner("");
         const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
         const updated = { ...cached, pin: cleaned, schoolNum, isVerified: true };
         localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
@@ -1368,7 +1438,7 @@
       const emailKey = normalizeEmailKey(user.email);
       const uidLocalKey = "wadiaa_user_profile_" + user.uid;
       const draft = preferredProfile || JSON.parse(sessionStorage.getItem("wadiaa_pending_teacher_draft_" + user.uid) || "{}");
-      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanText(draft.section), role = cleanTeacherRole(draft.role);
+      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanText(draft.section), role = cleanTeacherRole(draft.role), releasedAfterTransfer = false, pendingTransfer = null;
       try {
         const snap = await getDoc(doc(db, "users", user.uid));
         if (snap.exists()) {
@@ -1380,6 +1450,8 @@
             return showAuthMsg("هذا الحساب مخصّص للإدارة.", true);
           }
           foundPin = cleanPin(d.pin);
+          releasedAfterTransfer = d.pinSource === "released_after_transfer_approval";
+          pendingTransfer = d.pendingPinTransfer && d.pendingPinTransfer.status === "pending" ? d.pendingPinTransfer : null;
           cloudSchool = cleanSchoolNum(d.schoolNum);
           firstName = firstName || cleanText(d.firstName);
           lastName = lastName || cleanText(d.lastName);
@@ -1394,15 +1466,21 @@
       lastName = lastName || cleanText(cached.lastName);
       section = section || cleanText(cached.section);
       role = cleanTeacherRole(draft.role || cached.role || role);
-      let displayPin = foundPin || cleanPin(draft.pin) || cleanPin(cached.pin) || "";
+      let displayPin = releasedAfterTransfer ? "" : (foundPin || cleanPin(draft.pin) || cleanPin(cached.pin) || "");
+
+      if (pendingTransfer) {
+        window.wadiaaSetPendingTransferBanner(`انتظر موافقة مالك PIN (${pendingTransfer.requestedPin}) عبر الإيميل (${pendingTransfer.ownerEmail || "المالك"}).`);
+      } else {
+        window.wadiaaSetPendingTransferBanner("");
+      }
 
       if (!user.emailVerified) {
         return window.wadiaaSyncProfile({ pin: displayPin, schoolNum, firstName, lastName, section, role, isVerified: false });
       }
-      if ((!foundPin || isLegacyLongPin(foundPin)) && schoolNum) {
+      if (!releasedAfterTransfer && (!foundPin || isLegacyLongPin(foundPin)) && schoolNum) {
         try { foundPin = await allocateNextSequentialPin01(user.uid, schoolNum); } catch (_) {}
       }
-      const finalPin = foundPin || displayPin;
+      const finalPin = releasedAfterTransfer ? "" : (foundPin || displayPin);
       const finalProfile = { pin: finalPin, schoolNum, firstName, lastName, section, role, isVerified: true };
       localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
       window.wadiaaSyncProfile(finalProfile);
