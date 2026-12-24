@@ -494,6 +494,15 @@
       TRANSIENT_VIEW_ONLY: true
     });
 
+    // إعدادات التشفير المشتركة مع المولد (AES-GCM 256-bit + PBKDF2)
+    const WADIAA_QR_CRYPTO = Object.freeze({
+      PREFIX: "WADIAA_AES_V1:",
+      SECRET_PASSPHRASE: "WADIAA_ULTRA_SECURE_2026_KEY",
+      SALT: "WADIAA_SALT_V1"
+    });
+
+    const GH_PAGES_BASE = "https://wadiaawadiaa930-png.github.io/wadiaa-server-files/pdfs";
+
     function formatSequentialPin01(seqNumber) {
       const safeNum = Math.max(WADIAA_PROTOCOL.PIN_SEQ_START, Number(seqNumber) || WADIAA_PROTOCOL.PIN_SEQ_START);
       return String(safeNum).padStart(2, "0");
@@ -740,6 +749,70 @@
       return bytes;
     }
 
+    async function deriveAesDecryptionKey(schoolNum, authorizedEmail) {
+      const enc = new TextEncoder();
+      const material = `${WADIAA_QR_CRYPTO.SECRET_PASSPHRASE}|${String(schoolNum || "").replace(/[^0-9]/g, "")}|${String(authorizedEmail || "").trim().toLowerCase()}`;
+      const baseKey = await crypto.subtle.importKey("raw", enc.encode(material), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: enc.encode(WADIAA_QR_CRYPTO.SALT), iterations: 120000, hash: "SHA-256" },
+        baseKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["decrypt"]
+      );
+    }
+
+    async function decryptWadiaaAesV1(token, activeSchoolNum, authorizedEmail) {
+      if (!window.crypto?.subtle) return null;
+      const body = token.slice(WADIAA_QR_CRYPTO.PREFIX.length).trim();
+      const dotIdx = body.indexOf(".");
+      if (dotIdx <= 0) return null;
+
+      const iv = base64UrlToBytes(body.slice(0, dotIdx));
+      const cipherBytes = base64UrlToBytes(body.slice(dotIdx + 1));
+
+      const candidateSchools = Array.from(new Set([
+        String(activeSchoolNum || "").replace(/[^0-9]/g, ""),
+        ""
+      ]));
+      const candidateEmails = Array.from(new Set([
+        String(authorizedEmail || "").trim().toLowerCase(),
+        WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL
+      ]));
+
+      for (const s of candidateSchools) {
+        for (const em of candidateEmails) {
+          try {
+            const key = await deriveAesDecryptionKey(s, em);
+            const plainBuf = await crypto.subtle.decrypt(
+              { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(body.slice(0, dotIdx)) },
+              key,
+              cipherBytes
+            );
+            const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
+            if (parsed && (parsed.schoolNum || parsed.studentNum)) {
+              return parsed;
+            }
+          } catch (_) {
+            // محاولة فك التشفير مع additionalData القياسي (schoolNum:pin:studentNum)
+            try {
+              const key = await deriveAesDecryptionKey(s, em);
+              const plainBuf = await crypto.subtle.decrypt(
+                { name: "AES-GCM", iv },
+                key,
+                cipherBytes
+              );
+              const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
+              if (parsed && (parsed.schoolNum || parsed.studentNum)) {
+                return parsed;
+              }
+            } catch (_) {}
+          }
+        }
+      }
+      return null;
+    }
+
     async function verifyCardSig(payload, signature, secretKey) {
       if (!payload || !signature || !secretKey || !window.crypto?.subtle) return false;
       const enc = new TextEncoder();
@@ -790,7 +863,6 @@
       return false;
     }
 
-    // فك التشفير والتحقق فقط: تطابق (البريد المعتمد + رقم المدرسة + PIN) دون أي إشعارات أو بريد تلقائي
     async function decryptPayloadAsync(rawText, sourceLabel = "") {
       if (typeof rawText !== "string") return null;
       const trimmed = rawText.trim();
@@ -816,6 +888,44 @@
         return null;
       }
 
+      // 1) فك تشفير WADIAA_AES_V1: الصادر من المولد المشفر
+      if (trimmed.startsWith(WADIAA_QR_CRYPTO.PREFIX)) {
+        const payload = await decryptWadiaaAesV1(trimmed, activeSchoolNum, authorizedEmail);
+        if (!payload) {
+          showScanFeedback(`${prefixTag}تعذر فك تشفير الرمز أو المفتاح غير مطابق.`, true);
+          return null;
+        }
+
+        const qrEmail = String(payload.authorizedEmail || "").trim().toLowerCase();
+        const qrSchool = String(payload.schoolNum || "").replace(/[^0-9]/g, "").trim();
+        const qrPin = normalizePinDigitsOnly(payload.pin || "");
+        const qrStudent = String(payload.studentNum || "").replace(/[^0-9]/g, "").trim();
+
+        if (!qrEmail || qrEmail !== authorizedEmail) {
+          showScanFeedback(`${prefixTag}البريد المعتمد في الرمز غير مطابق.`, true);
+          return null;
+        }
+        if (!qrSchool || qrSchool !== activeSchoolNum) {
+          showScanFeedback(`${prefixTag}رقم المدرسة في الرمز لا يطابق حسابك.`, true);
+          return null;
+        }
+        if (!qrPin || qrPin !== activePin) {
+          showScanFeedback(`${prefixTag}رقم PIN في الرمز لا يطابق حسابك.`, true);
+          return null;
+        }
+
+        const studentId = payload.studentId || `${qrSchool}_${qrPin}_${qrStudent}`;
+        return {
+          url: `${GH_PAGES_BASE}/${encodeURIComponent(studentId)}.pdf`,
+          ref: payload.studentName ? `${payload.studentName} (#${qrStudent})` : (qrStudent ? `تلميذ #${qrStudent}` : ""),
+          pin: qrPin,
+          schoolNum: qrSchool,
+          studentNum: qrStudent,
+          sourceEmail: qrEmail
+        };
+      }
+
+      // 2) روابط QR القديمة الموقعة (إن وجدت)
       if (/^https?:\/\//i.test(trimmed)) {
         try {
           const u = new URL(trimmed);
@@ -857,6 +967,7 @@
         } catch (_) {}
       }
 
+      // 3) WADIAA_SIGNED:
       if (!trimmed.startsWith(SIGNED_PREFIX)) { showScanFeedback(`${prefixTag}تم رفض الرمز`, true); return null; }
 
       const tokenBody = trimmed.slice(SIGNED_PREFIX.length).trim();
@@ -1132,7 +1243,7 @@
       const ctx = qrMiniCanvas.getContext("2d");
       ctx.clearRect(0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
       const holder = document.createElement("div");
-      new QRCode(holder, { text: qrData, width: qrMiniCanvas.width, height: qrMiniCanvas.height, colorDark: "#0c3559", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+      new QRCode(holder, { text: qrData, width: qrMiniCanvas.width, height: qrMiniCanvas.height, colorDark: "#0c3559", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
       const c = holder.querySelector("canvas");
       if (c) ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
     }
