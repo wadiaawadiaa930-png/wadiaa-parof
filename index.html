@@ -494,9 +494,9 @@
       TRANSIENT_VIEW_ONLY: true
     });
 
-    // إعدادات التشفير المشتركة مع المولد (AES-GCM 256-bit + PBKDF2)
     const WADIAA_QR_CRYPTO = Object.freeze({
       PREFIX: "WADIAA_AES_V1:",
+      NUMERIC_HEADER: "9",
       SECRET_PASSPHRASE: "WADIAA_ULTRA_SECURE_2026_KEY",
       SALT: "WADIAA_SALT_V1"
     });
@@ -741,6 +741,20 @@
       return bytes;
     }
 
+    function digitsToBytes(digitsStr) {
+      const cleaned = String(digitsStr || "").replace(/[^0-9]/g, "");
+      if (!cleaned.startsWith(WADIAA_QR_CRYPTO.NUMERIC_HEADER)) return null;
+      const body = cleaned.slice(WADIAA_QR_CRYPTO.NUMERIC_HEADER.length);
+      if (body.length < 3 || body.length % 3 !== 0) return null;
+      const out = new Uint8Array(body.length / 3);
+      for (let i = 0; i < out.length; i++) {
+        const val = parseInt(body.slice(i * 3, i * 3 + 3), 10);
+        if (!Number.isFinite(val) || val < 0 || val > 255) return null;
+        out[i] = val;
+      }
+      return out;
+    }
+
     function hexToBytes(hex) {
       const clean = String(hex || "").trim().toLowerCase();
       if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2 !== 0) return new Uint8Array(0);
@@ -760,6 +774,53 @@
         false,
         ["decrypt"]
       );
+    }
+
+    async function decryptNumericAesPayload(digitsStr, activeSchoolNum, authorizedEmail) {
+      if (!window.crypto?.subtle) return null;
+      const packed = digitsToBytes(digitsStr);
+      if (!packed || packed.length < 14) return null;
+
+      const ivLen = packed[0];
+      if (ivLen < 8 || ivLen > 24 || 1 + ivLen >= packed.length) return null;
+      const iv = packed.slice(1, 1 + ivLen);
+      const cipherBytes = packed.slice(1 + ivLen);
+
+      const candidateSchools = Array.from(new Set([
+        String(activeSchoolNum || "").replace(/[^0-9]/g, ""),
+        ""
+      ]));
+      const candidateEmails = Array.from(new Set([
+        String(authorizedEmail || "").trim().toLowerCase(),
+        WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL
+      ]));
+
+      for (const s of candidateSchools) {
+        for (const em of candidateEmails) {
+          try {
+            const key = await deriveAesDecryptionKey(s, em);
+            const plainBuf = await crypto.subtle.decrypt(
+              { name: "AES-GCM", iv, additionalData: iv },
+              key,
+              cipherBytes
+            );
+            const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
+            if (parsed && typeof parsed === "object") return parsed;
+          } catch (_) {
+            try {
+              const key = await deriveAesDecryptionKey(s, em);
+              const plainBuf = await crypto.subtle.decrypt(
+                { name: "AES-GCM", iv },
+                key,
+                cipherBytes
+              );
+              const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
+              if (parsed && typeof parsed === "object") return parsed;
+            } catch (_) {}
+          }
+        }
+      }
+      return null;
     }
 
     async function decryptWadiaaAesV1(token, activeSchoolNum, authorizedEmail) {
@@ -790,11 +851,10 @@
               cipherBytes
             );
             const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
-            if (parsed && (parsed.schoolNum || parsed.studentNum)) {
+            if (parsed && (parsed.schoolNum || parsed.studentNum || parsed.s || parsed.n)) {
               return parsed;
             }
           } catch (_) {
-            // محاولة فك التشفير مع additionalData القياسي (schoolNum:pin:studentNum)
             try {
               const key = await deriveAesDecryptionKey(s, em);
               const plainBuf = await crypto.subtle.decrypt(
@@ -803,7 +863,7 @@
                 cipherBytes
               );
               const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
-              if (parsed && (parsed.schoolNum || parsed.studentNum)) {
+              if (parsed && (parsed.schoolNum || parsed.studentNum || parsed.s || parsed.n)) {
                 return parsed;
               }
             } catch (_) {}
@@ -888,7 +948,46 @@
         return null;
       }
 
-      // 1) فك تشفير WADIAA_AES_V1: الصادر من المولد المشفر
+      // 1) فك تشفير الشيفرة الرقمية البحتة (تبدأ بالرقم 9) من المولد المحدّث
+      if (/^9[0-9]{15,}$/.test(trimmed)) {
+        const payload = await decryptNumericAesPayload(trimmed, activeSchoolNum, authorizedEmail);
+        if (!payload) {
+          showScanFeedback(`${prefixTag}تعذر فك تشفير الرمز الرقمي أو المفتاح غير مطابق.`, true);
+          return null;
+        }
+
+        const qrEmail = String(payload.authorizedEmail || payload.e || authorizedEmail).trim().toLowerCase();
+        const qrSchool = String(payload.schoolNum || payload.s || "").replace(/[^0-9]/g, "").trim();
+        const qrPin = normalizePinDigitsOnly(payload.pin || payload.p || "");
+        const qrStudent = String(payload.studentNum || payload.n || "").replace(/[^0-9]/g, "").trim();
+        const qrName = String(payload.studentName || payload.t || "").trim();
+        const qrDocId = String(payload.docId || payload.i || "").trim();
+
+        if (qrEmail && qrEmail !== authorizedEmail) {
+          showScanFeedback(`${prefixTag}البريد المعتمد في الرمز غير مطابق.`, true);
+          return null;
+        }
+        if (!qrSchool || qrSchool !== activeSchoolNum) {
+          showScanFeedback(`${prefixTag}رقم المدرسة في الرمز (${qrSchool || "—"}) لا يطابق حسابك (${activeSchoolNum}).`, true);
+          return null;
+        }
+        if (qrPin && qrPin !== activePin) {
+          showScanFeedback(`${prefixTag}رقم PIN في الرمز (${qrPin}) لا يطابق حسابك (${activePin}).`, true);
+          return null;
+        }
+
+        const studentId = payload.studentId || qrDocId || `${qrSchool}_${qrPin || "0"}_${qrStudent}`;
+        return {
+          url: `${GH_PAGES_BASE}/${encodeURIComponent(studentId)}.pdf`,
+          ref: qrName ? `${qrName}${qrStudent ? ` (#${qrStudent})` : ""}` : (qrStudent ? `تلميذ #${qrStudent}` : ""),
+          pin: qrPin || activePin,
+          schoolNum: qrSchool,
+          studentNum: qrStudent,
+          sourceEmail: qrEmail || authorizedEmail
+        };
+      }
+
+      // 2) فك تشفير WADIAA_AES_V1:
       if (trimmed.startsWith(WADIAA_QR_CRYPTO.PREFIX)) {
         const payload = await decryptWadiaaAesV1(trimmed, activeSchoolNum, authorizedEmail);
         if (!payload) {
@@ -896,12 +995,13 @@
           return null;
         }
 
-        const qrEmail = String(payload.authorizedEmail || "").trim().toLowerCase();
-        const qrSchool = String(payload.schoolNum || "").replace(/[^0-9]/g, "").trim();
-        const qrPin = normalizePinDigitsOnly(payload.pin || "");
-        const qrStudent = String(payload.studentNum || "").replace(/[^0-9]/g, "").trim();
+        const qrEmail = String(payload.authorizedEmail || payload.e || "").trim().toLowerCase();
+        const qrSchool = String(payload.schoolNum || payload.s || "").replace(/[^0-9]/g, "").trim();
+        const qrPin = normalizePinDigitsOnly(payload.pin || payload.p || "");
+        const qrStudent = String(payload.studentNum || payload.n || "").replace(/[^0-9]/g, "").trim();
+        const qrName = String(payload.studentName || payload.t || "").trim();
 
-        if (!qrEmail || qrEmail !== authorizedEmail) {
+        if (qrEmail && qrEmail !== authorizedEmail) {
           showScanFeedback(`${prefixTag}البريد المعتمد في الرمز غير مطابق.`, true);
           return null;
         }
@@ -909,23 +1009,23 @@
           showScanFeedback(`${prefixTag}رقم المدرسة في الرمز لا يطابق حسابك.`, true);
           return null;
         }
-        if (!qrPin || qrPin !== activePin) {
+        if (qrPin && qrPin !== activePin) {
           showScanFeedback(`${prefixTag}رقم PIN في الرمز لا يطابق حسابك.`, true);
           return null;
         }
 
-        const studentId = payload.studentId || `${qrSchool}_${qrPin}_${qrStudent}`;
+        const studentId = payload.studentId || `${qrSchool}_${qrPin || "0"}_${qrStudent}`;
         return {
           url: `${GH_PAGES_BASE}/${encodeURIComponent(studentId)}.pdf`,
-          ref: payload.studentName ? `${payload.studentName} (#${qrStudent})` : (qrStudent ? `تلميذ #${qrStudent}` : ""),
-          pin: qrPin,
+          ref: qrName ? `${qrName}${qrStudent ? ` (#${qrStudent})` : ""}` : (qrStudent ? `تلميذ #${qrStudent}` : ""),
+          pin: qrPin || activePin,
           schoolNum: qrSchool,
           studentNum: qrStudent,
-          sourceEmail: qrEmail
+          sourceEmail: qrEmail || authorizedEmail
         };
       }
 
-      // 2) روابط QR القديمة الموقعة (إن وجدت)
+      // 3) روابط QR القديمة الموقعة (إن وجدت)
       if (/^https?:\/\//i.test(trimmed)) {
         try {
           const u = new URL(trimmed);
@@ -967,7 +1067,7 @@
         } catch (_) {}
       }
 
-      // 3) WADIAA_SIGNED:
+      // 4) WADIAA_SIGNED:
       if (!trimmed.startsWith(SIGNED_PREFIX)) { showScanFeedback(`${prefixTag}تم رفض الرمز`, true); return null; }
 
       const tokenBody = trimmed.slice(SIGNED_PREFIX.length).trim();
