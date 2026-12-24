@@ -483,6 +483,7 @@
       SOURCE_VERIFIED_KEY: "wadiaa_authorized_source_verified_v1",
       SERVER_PUBLIC_KEY_JWK: null,
       DEV_HMAC_SECRET: "WADIAA_DEV_SECRET_2026",
+      GENERATOR_QR_SECRET: "wadiaa-qr-secret-2026",
       PIN_PREFIX_DIGITS: "",
       PIN_SEQ_START: 1,
       SHARED_PIN_KEY: "wadiaa_frozen_pin_v3",
@@ -499,7 +500,10 @@
     }
 
     function normalizePinDigitsOnly(val) {
-      return String(val || "").replace(/[^0-9]/g, "").trim();
+      const d = String(val || "").replace(/[^0-9]/g, "").trim();
+      if (!d) return "";
+      const n = parseInt(d, 10);
+      return Number.isFinite(n) && n >= 1 ? String(n) : "";
     }
 
     const SIGNED_PREFIX = WADIAA_PROTOCOL.SIGNED_PREFIX;
@@ -584,6 +588,10 @@
     function getAuthorizedSourceEmail() {
       const cached = String(localStorage.getItem(WADIAA_PROTOCOL.SOURCE_EMAIL_KEY) || "").trim().toLowerCase();
       return cached || WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL;
+    }
+
+    function isAuthorizedSourceVerified() {
+      return localStorage.getItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY) === "1";
     }
 
     window.wadiaaSetAuthorizedSourceConfig = function (email, verified) {
@@ -723,18 +731,63 @@
       return bytes;
     }
 
-    function extractEncryptedToken(rawText) {
-      const trimmed = String(rawText || "").trim();
-      if (!trimmed) return "";
-      if (/^https?:\/\//i.test(trimmed)) {
-        try {
-          const u = new URL(trimmed);
-          const q = u.searchParams.get("d") || u.searchParams.get("payload") || u.searchParams.get("qr") || "";
-          if (q) return decodeURIComponent(q).trim();
-          if (u.hash && u.hash.length > 1) return decodeURIComponent(u.hash.slice(1)).trim();
-        } catch (_) {}
+    function hexToBytes(hex) {
+      const clean = String(hex || "").trim().toLowerCase();
+      if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2 !== 0) return new Uint8Array(0);
+      const bytes = new Uint8Array(clean.length / 2);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+      return bytes;
+    }
+
+    async function computeGeneratorSigHex(item) {
+      const payload = `${item.roleKey}|${item.schoolNum}|${item.pin || ""}|${item.studentNum || ""}|${item.docId || ""}`;
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(WADIAA_PROTOCOL.GENERATOR_QR_SECRET),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const sigBuf = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+      return Array.from(new Uint8Array(sigBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("")
+        .slice(0, 16);
+    }
+
+    async function verifyCardSig(payload, signature, secretKey) {
+      if (!payload || !signature || !secretKey || !window.crypto?.subtle) return false;
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(secretKey),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const sigBuf = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+      const computedHex = Array.from(new Uint8Array(sigBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      const cleanSig = String(signature).trim().toLowerCase();
+      if (/^[0-9a-f]{16,64}$/.test(cleanSig)) {
+        const prefixExpected = computedHex.slice(0, cleanSig.length);
+        const a = hexToBytes(cleanSig);
+        const b = hexToBytes(prefixExpected);
+        if (a.length === 0 || a.length !== b.length) return false;
+        let diff = 0;
+        for (let i = 0; i < a.length; i++) diff |= (a[i] ^ b[i]);
+        return diff === 0;
       }
-      return trimmed;
+
+      const sigBytes = base64UrlToBytes(signature);
+      const expectedBytes = new Uint8Array(sigBuf);
+      if (sigBytes.length !== expectedBytes.length) return false;
+      let diff = 0;
+      for (let i = 0; i < sigBytes.length; i++) diff |= (sigBytes[i] ^ expectedBytes[i]);
+      return diff === 0;
     }
 
     async function verifyServerSignature(payloadPart, sigPart) {
@@ -748,23 +801,79 @@
         return crypto.subtle.verify(algParams, key, sigBytes, payloadBytes);
       }
       if (WADIAA_PROTOCOL.DEV_HMAC_SECRET && window.crypto?.subtle) {
-        const key = await crypto.subtle.importKey("raw", encoder.encode(WADIAA_PROTOCOL.DEV_HMAC_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-        return crypto.subtle.verify("HMAC", key, sigBytes, payloadBytes);
+        return verifyCardSig(payloadPart, sigPart, WADIAA_PROTOCOL.DEV_HMAC_SECRET);
       }
       return false;
     }
 
     async function decryptPayloadAsync(rawText, sourceLabel = "") {
       if (typeof rawText !== "string") return null;
-      const trimmed = extractEncryptedToken(rawText);
+      const trimmed = rawText.trim();
       const activePin = getActivePin();
       const activeSchoolNum = getActiveSchoolNum();
       const authorizedEmail = getAuthorizedSourceEmail();
       const prefixTag = sourceLabel ? `[${sourceLabel}] ` : "";
 
-      if (!activeSchoolNum) { showScanFeedback(`${prefixTag}يجب ضبط رقم المدرسة في حساب المعلم قبل فتح أي ملف.`, true); return null; }
-      if (!activePin) { showScanFeedback(`${prefixTag}حسابك بدون PIN حالياً.`, true); return null; }
-      if (trimmed.startsWith(PREFIX)) { showScanFeedback(`${prefixTag}هذا التطبيق مخصص للمعلمين`, true); return null; }
+      if (!activeSchoolNum) {
+        showScanFeedback(`${prefixTag}يجب ضبط رقم المدرسة في حساب المعلم قبل فتح أي ملف.`, true);
+        return null;
+      }
+      if (!activePin) {
+        showScanFeedback(`${prefixTag}حسابك بدون PIN حالياً.`, true);
+        return null;
+      }
+      if (!isAuthorizedSourceVerified() || !authorizedEmail) {
+        showScanFeedback(`${prefixTag}تعذر التحقق من الحساب المعتمد للمصدر.`, true);
+        return null;
+      }
+      if (trimmed.startsWith(PREFIX)) {
+        showScanFeedback(`${prefixTag}هذا التطبيق مخصص للمعلمين`, true);
+        return null;
+      }
+
+      // 1) فك وتوثيق روابط المولّد الموقعة بـ HMAC-SHA256 + تحقق (الحساب المعتمد + المدرسة + PIN)
+      if (/^https?:\/\//i.test(trimmed)) {
+        try {
+          const u = new URL(trimmed);
+          const qrSchool = String(u.searchParams.get("school") || "").replace(/[^0-9]/g, "").trim();
+          const qrPin = normalizePinDigitsOnly(u.searchParams.get("pin") || "");
+          const qrStudent = normalizePinDigitsOnly(u.searchParams.get("student") || "");
+          const qrRole = String(u.searchParams.get("role") || "student").trim();
+          const qrDocId = String(u.searchParams.get("id") || "").trim();
+          const qrSig = String(u.searchParams.get("sig") || "").trim().toLowerCase();
+          const qrEmail = String(u.searchParams.get("email") || u.searchParams.get("sourceEmail") || "").trim().toLowerCase();
+
+          if (qrSchool && qrSig) {
+            if (qrEmail && qrEmail !== authorizedEmail) {
+              showScanFeedback(`${prefixTag}البريد الإلكتروني في الرمز لا يطابق الحساب المعتمد.`, true);
+              return null;
+            }
+            if (qrSchool !== activeSchoolNum) {
+              showScanFeedback(`${prefixTag}رقم المدرسة في الرمز لا يطابق حسابك.`, true);
+              return null;
+            }
+            if (!qrPin || qrPin !== activePin) {
+              showScanFeedback(`${prefixTag}رقم PIN في الرمز لا يطابق حسابك.`, true);
+              return null;
+            }
+            const payload = `${qrRole}|${qrSchool}|${qrPin}|${qrStudent}|${qrDocId}`;
+            const isValidSig = await verifyCardSig(payload, qrSig, WADIAA_PROTOCOL.GENERATOR_QR_SECRET);
+            if (!isValidSig) {
+              showScanFeedback(`${prefixTag}فشل التحقق من تشفير الرمز.`, true);
+              return null;
+            }
+            return {
+              url: trimmed,
+              ref: qrStudent ? `تلميذ #${qrStudent}` : "",
+              pin: qrPin,
+              schoolNum: qrSchool,
+              sourceEmail: authorizedEmail
+            };
+          }
+        } catch (_) {}
+      }
+
+      // 2) التوافق الخلفي مع صيغة WADIAA_SIGNED:
       if (!trimmed.startsWith(SIGNED_PREFIX)) { showScanFeedback(`${prefixTag}تم رفض الرمز`, true); return null; }
 
       const tokenBody = trimmed.slice(SIGNED_PREFIX.length).trim();
@@ -1218,8 +1327,10 @@
     async function loadAuthorizedSourceFromFirestore() {
       try {
         const snap = await getDoc(SOURCE_CONFIG_DOC);
-        const email = snap.exists() ? String((snap.data() || {}).authorizedEmail || "wadiaawadiaa930@gmail.com").trim().toLowerCase() : "wadiaawadiaa930@gmail.com";
-        window.wadiaaSetAuthorizedSourceConfig(email, true);
+        const data = snap.exists() ? (snap.data() || {}) : {};
+        const email = String(data.authorizedEmail || "wadiaawadiaa930@gmail.com").trim().toLowerCase();
+        const verified = snap.exists() ? (data.verified !== false) : true;
+        window.wadiaaSetAuthorizedSourceConfig(email, verified);
       } catch (_) { window.wadiaaSetAuthorizedSourceConfig("wadiaawadiaa930@gmail.com", true); }
     }
 
@@ -1306,12 +1417,6 @@
       sessionBox.classList.add("hidden-view");
       window.wadiaaSetAuthFormsVisible(true);
       showAuthMsg(message || "هذا التطبيق مخصص للمعلمين", true);
-    }
-
-    function makeEmailToken() {
-      const arr = new Uint8Array(16);
-      crypto.getRandomValues(arr);
-      return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
     }
 
     function setAccountStatusUI(isSignedIn, isVerified, labelText) {
@@ -1538,15 +1643,9 @@
         const pinSnap = await getDoc(doc(db, "pins", targetKey));
         const pinOwnerUid = pinSnap.exists() ? String((pinSnap.data() || {}).uid || "") : "";
 
-        // إذا كان PIN محجوزاً لمعلم آخر: يُمنع التغيير اليدوي ولا يُرسل طلب نقل، ويبقى مقفلاً حتى يحذفه المالك السابق.
         if (pinOwnerUid && pinOwnerUid !== uid) {
           window.wadiaaSetManualPinStatus("الرقم محجوز", "reserved");
-          return {
-            ok: false,
-            reserved: true,
-            pending: false,
-            message: "الرقم محجوز"
-          };
+          return { ok: false, reserved: true, pending: false, message: "الرقم محجوز" };
         }
 
         await runTransaction(db, async (tx) => {
@@ -1565,8 +1664,7 @@
           }, { merge: true });
 
           tx.set(doc(db, "users", uid), {
-            pin: cleaned,
-            pinSource: "manual_override",
+            pin: cleaned, pinSource: "manual_override",
             pendingPinTransfer: null, updatedAt: Date.now()
           }, { merge: true });
 
@@ -1595,7 +1693,7 @@
       const emailKey = normalizeEmailKey(user.email);
       const uidLocalKey = "wadiaa_user_profile_" + user.uid;
       const draft = preferredProfile || JSON.parse(sessionStorage.getItem("wadiaa_pending_teacher_draft_" + user.uid) || "{}");
-      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanText(draft.section), role = cleanTeacherRole(draft.role), releasedAfterTransfer = false, pendingTransfer = null;
+      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanText(draft.section), role = cleanTeacherRole(draft.role), releasedAfterTransfer = false;
 
       if (await isAccountRegisteredAsDirector(user.uid)) {
         return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
@@ -1610,7 +1708,6 @@
           }
           foundPin = cleanPin(d.pin);
           releasedAfterTransfer = d.pinSource === "released_after_transfer_approval";
-          pendingTransfer = d.pendingPinTransfer && d.pendingPinTransfer.status === "pending" ? d.pendingPinTransfer : null;
           cloudSchool = cleanSchoolNum(d.schoolNum);
           firstName = firstName || cleanText(d.firstName);
           lastName = lastName || cleanText(d.lastName);
@@ -1682,16 +1779,12 @@
       btnRetryPinSync.disabled = true;
       try {
         await currentAuthUser.reload();
-        if (!currentAuthUser.emailVerified) {
-          return showAuthMsg("يجب تأكيد البريد الإلكتروني أولاً.", true);
-        }
+        if (!currentAuthUser.emailVerified) return showAuthMsg("يجب تأكيد البريد الإلكتروني أولاً.", true);
         await currentAuthUser.getIdToken(true);
         const syncPromise = syncUserProfileAfterVerification(currentAuthUser, null, true);
         window.__wadiaaAuthSyncPromise = syncPromise;
         await syncPromise;
-        if (getActivePin()) {
-          showAuthMsg(`تم تخصيص PIN: ${getActivePin()}`, false);
-        }
+        if (getActivePin()) showAuthMsg(`تم تخصيص PIN: ${getActivePin()}`, false);
       } finally { btnRetryPinSync.disabled = false; }
     });
 
@@ -1732,9 +1825,7 @@
         const cred = await signInWithEmailAndPassword(auth, normalizeEmailKey(document.getElementById("login-email").value), document.getElementById("login-password").value);
         try { await cred.user.reload(); } catch (_) {}
         const verified = Boolean(cred.user.emailVerified);
-        if (verified) {
-          try { await cred.user.getIdToken(true); } catch (_) {}
-        }
+        if (verified) try { await cred.user.getIdToken(true); } catch (_) {}
         setAccountStatusUI(true, verified, verified ? "متصل" : "بانتظار التفعيل");
         const syncPromise = (async () => {
           await syncUserProfileAfterVerification(cred.user, null);
