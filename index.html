@@ -258,14 +258,19 @@
       text-align: right; word-break: break-word; user-select: none;
     }
     .frozen-field.ltr { direction: ltr; justify-content: flex-end; font-family: 'Inter', 'Tajawal', sans-serif; }
-    .frozen-field.age-field {
-      background: #eef8f5; border-color: #bfe6dc; color: #0b6b5a;
-      justify-content: flex-start; text-align: right; direction: rtl;
+    .frozen-field.dob-inline-field {
+      direction: rtl; justify-content: space-between; align-items: center; gap: 8px;
+      font-family: 'Tajawal', 'Inter', sans-serif;
+    }
+    .dob-date-part { direction: ltr; font-family: 'Inter', 'Tajawal', sans-serif; font-weight: 800; color: #0f2235; white-space: nowrap; }
+    .dob-age-part {
+      direction: rtl; font-size: 11.5px; font-weight: 800;
+      color: #0b6b5a; background: #e6f6f2; border: 1px solid #bfe6dc;
+      padding: 3px 9px; border-radius: 999px; white-space: nowrap;
     }
     .frozen-field.pill-half { width: 52%; margin-right: auto; justify-content: center; text-align: center; }
     .dossier-card.medical .frozen-field { background: #ffffff; border-color: #efd4dc; color: #1f2937; }
     .identity-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .identity-span-2 { grid-column: 1 / -1; }
     @media (max-width: 440px) { .identity-grid-2 { grid-template-columns: 1fr; } }
 
     .authorized-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -607,15 +612,14 @@
             </div>
             <div>
               <div class="dossier-field-label">تاريخ الميلاد</div>
-              <div id="val-student-dob" class="frozen-field ltr">—</div>
+              <div id="val-student-dob" class="frozen-field dob-inline-field">
+                <span id="dob-date-part" class="dob-date-part">—</span>
+                <span id="dob-age-part" class="dob-age-part" style="display:none;"></span>
+              </div>
             </div>
             <div>
               <div class="dossier-field-label">مكان الولادة</div>
               <div id="val-student-birthplace" class="frozen-field">—</div>
-            </div>
-            <div class="identity-span-2">
-              <div class="dossier-field-label">العمر التلقائي</div>
-              <div id="val-student-age" class="frozen-field age-field">—</div>
             </div>
           </div>
           <div id="val-student-identity" class="hidden-view">—</div>
@@ -826,7 +830,6 @@
       const raw = String(dobStr || "").trim();
       if (!raw || raw === "—") return null;
 
-      // YYYY-MM-DD أو YYYY/MM/DD
       let m = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
       if (m) {
         const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
@@ -834,7 +837,6 @@
         if (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d) return dt;
       }
 
-      // DD/MM/YYYY أو DD-MM-YYYY
       m = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
       if (m) {
         const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
@@ -848,11 +850,11 @@
 
     function calculateAgeFromDob(dobStr, referenceDate = new Date()) {
       const birth = parseDobDate(dobStr);
-      if (!birth) return "—";
+      if (!birth) return "";
 
       const ref = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
       const dob = new Date(birth.getFullYear(), birth.getMonth(), birth.getDate());
-      if (dob > ref) return "—";
+      if (dob > ref) return "";
 
       let years = ref.getFullYear() - dob.getFullYear();
       let months = ref.getMonth() - dob.getMonth();
@@ -860,10 +862,8 @@
 
       if (days < 0) {
         months -= 1;
-        const daysInPrevMonth = new Date(ref.getFullYear(), ref.getMonth(), 0).getDate();
-        days += daysInPrevMonth;
+        days += new Date(ref.getFullYear(), ref.getMonth(), 0).getDate();
       }
-
       if (months < 0) {
         years -= 1;
         months += 12;
@@ -1064,6 +1064,19 @@
       return derived;
     }
 
+    let lastSuccessfulScope = "";
+    let lastSuccessfulIter = 60000;
+
+    async function tryDecryptWithKey(key, iv, cipherBytes) {
+      try {
+        const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: iv }, key, cipherBytes);
+        const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
+        return (parsed && typeof parsed === "object") ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
     async function decryptNumericAesPayload(digitsStr, activeSchoolNum, activePin, authorizedEmail) {
       if (!window.crypto?.subtle) return null;
       const packed = digitsToBytes(digitsStr);
@@ -1076,32 +1089,59 @@
 
       const sClean = String(activeSchoolNum || "").replace(/[^0-9]/g, "");
       const pClean = normalizePinDigitsOnly(activePin);
-      const scopes = [];
 
-      if (sClean && pClean) {
-        scopes.push(`${sClean}:${pClean}`, `${sClean}:${pClean}:`);
-        for (let n = 1; n <= 60; n++) scopes.push(`${sClean}:${pClean}:${n}`);
+      // مسار سريع: آخر نطاق نجح سابقاً
+      if (lastSuccessfulScope) {
+        const fastKey = await deriveAesKeyByScope(sClean, lastSuccessfulScope, lastSuccessfulIter);
+        const fastRes = await tryDecryptWithKey(fastKey, iv, cipherBytes);
+        if (fastRes) return fastRes;
       }
-      scopes.push(
+
+      const primaryScopes = [];
+      if (sClean && pClean) {
+        primaryScopes.push(`${sClean}:${pClean}`, `${sClean}:${pClean}:`);
+        for (let n = 1; n <= 12; n++) primaryScopes.push(`${sClean}:${pClean}:${n}`);
+      }
+      primaryScopes.push(
         String(authorizedEmail || "").trim().toLowerCase(),
         WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL,
         "admin"
       );
 
-      const schoolsToTry = Array.from(new Set([sClean, ""]));
-      const iterationSets = [60000, 120000];
-      for (const iter of iterationSets) {
-        for (const s of schoolsToTry) {
-          for (const sc of scopes) {
-            try {
-              const key = await deriveAesKeyByScope(s, sc, iter);
-              const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: iv }, key, cipherBytes);
-              const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
-              if (parsed && typeof parsed === "object") return parsed;
-            } catch (_) {}
+      for (const sc of primaryScopes) {
+        const key = await deriveAesKeyByScope(sClean, sc, 60000);
+        const res = await tryDecryptWithKey(key, iv, cipherBytes);
+        if (res) {
+          lastSuccessfulScope = sc;
+          lastSuccessfulIter = 60000;
+          return res;
+        }
+      }
+
+      // نطاقات إضافية عند الحاجة
+      if (sClean && pClean) {
+        for (let n = 13; n <= 60; n++) {
+          const sc = `${sClean}:${pClean}:${n}`;
+          const key = await deriveAesKeyByScope(sClean, sc, 60000);
+          const res = await tryDecryptWithKey(key, iv, cipherBytes);
+          if (res) {
+            lastSuccessfulScope = sc;
+            lastSuccessfulIter = 60000;
+            return res;
           }
         }
       }
+
+      for (const sc of primaryScopes) {
+        const key = await deriveAesKeyByScope(sClean, sc, 120000);
+        const res = await tryDecryptWithKey(key, iv, cipherBytes);
+        if (res) {
+          lastSuccessfulScope = sc;
+          lastSuccessfulIter = 120000;
+          return res;
+        }
+      }
+
       return null;
     }
 
@@ -1261,19 +1301,31 @@
     function renderChildDossierReader(rec) {
       const fullName = rec.studentName && rec.studentName !== "—" ? rec.studentName : "ملف التلميذ";
       const nameParts = splitStudentName(rec.studentName, rec.studentFirstName, rec.studentLastName);
-      const dobText = rec.dob ? String(rec.dob) : "—";
+      const dobText = rec.dob ? String(rec.dob).trim() : "—";
       const placeText = rec.birthplace && rec.birthplace !== "—" ? String(rec.birthplace) : "—";
       const ageText = calculateAgeFromDob(dobText);
 
       document.getElementById("val-student-first-name").textContent = nameParts.first;
       document.getElementById("val-student-last-name").textContent = nameParts.last;
-      document.getElementById("val-student-dob").textContent = dobText;
+
+      const dobDateEl = document.getElementById("dob-date-part");
+      const dobAgeEl = document.getElementById("dob-age-part");
+      if (dobDateEl) dobDateEl.textContent = dobText;
+      if (dobAgeEl) {
+        if (ageText) {
+          dobAgeEl.textContent = ageText;
+          dobAgeEl.style.display = "inline-flex";
+        } else {
+          dobAgeEl.textContent = "";
+          dobAgeEl.style.display = "none";
+        }
+      }
+
       document.getElementById("val-student-birthplace").textContent = placeText;
-      document.getElementById("val-student-age").textContent = ageText;
 
       const identityEl = document.getElementById("val-student-identity");
       if (identityEl) {
-        identityEl.textContent = `${fullName} — تاريخ الميلاد: ${dobText} — العمر: ${ageText} — مكان الولادة: ${placeText}`;
+        identityEl.textContent = `${fullName} — تاريخ الميلاد: ${dobText}${ageText ? ` (${ageText})` : ""} — مكان الولادة: ${placeText}`;
       }
 
       applyIdentityBoxPreference();
@@ -1502,6 +1554,11 @@
     const offscreenCanvas = document.createElement("canvas");
     const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
 
+    let nativeBarcodeDetector = null;
+    if ("BarcodeDetector" in window) {
+      try { nativeBarcodeDetector = new BarcodeDetector({ formats: ["qr_code"] }); } catch (_) {}
+    }
+
     let activeStream = null, isScanning = false, isStarting = false, scanTimerId = null, isVerifyingScan = false;
 
     function setCameraPrompt(text) { cameraPromptText.textContent = text; cameraPrompt.classList.remove("hidden"); }
@@ -1576,38 +1633,27 @@
       } finally { isVerifyingScan = false; }
     }
 
-    function decodeImageWithJsQr(img, maxDim = 1280) {
-      const natW = img.naturalWidth || img.width;
-      const natH = img.naturalHeight || img.height;
+    async function decodeSourceFast(source, natW, natH, maxDim = 1024) {
+      if (nativeBarcodeDetector) {
+        try {
+          const codes = await nativeBarcodeDetector.detect(source);
+          if (codes && codes.length && codes[0].rawValue) return codes[0].rawValue;
+        } catch (_) {}
+      }
+
       const scale = Math.min(1, maxDim / Math.max(natW, natH));
       const w = Math.max(1, Math.floor(natW * scale));
       const h = Math.max(1, Math.floor(natH * scale));
       offscreenCanvas.width = w;
       offscreenCanvas.height = h;
-      offscreenCtx.drawImage(img, 0, 0, w, h);
+      offscreenCtx.drawImage(source, 0, 0, w, h);
+      const data = offscreenCtx.getImageData(0, 0, w, h);
 
-      for (const mode of ["dontInvert", "attemptBoth"]) {
-        const data = offscreenCtx.getImageData(0, 0, w, h);
-        const res = jsQR(data.data, w, h, { inversionAttempts: mode });
-        if (res && res.data) return res.data;
-      }
+      let res = jsQR(data.data, w, h, { inversionAttempts: "dontInvert" });
+      if (res && res.data) return res.data;
 
-      const cropCanvas = document.createElement("canvas");
-      const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
-      const crops = [
-        { sx: 0, sy: 0, sw: natW, sh: Math.floor(natH * 0.78) },
-        { sx: Math.floor(natW * 0.08), sy: Math.floor(natH * 0.08), sw: Math.floor(natW * 0.84), sh: Math.floor(natH * 0.84) }
-      ];
-      for (const c of crops) {
-        const cScale = Math.min(1.5, 1200 / Math.max(c.sw, c.sh));
-        cropCanvas.width = Math.max(1, Math.floor(c.sw * cScale));
-        cropCanvas.height = Math.max(1, Math.floor(c.sh * cScale));
-        cropCtx.drawImage(img, c.sx, c.sy, c.sw, c.sh, 0, 0, cropCanvas.width, cropCanvas.height);
-        const cData = cropCtx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
-        const res = jsQR(cData.data, cropCanvas.width, cropCanvas.height, { inversionAttempts: "attemptBoth" });
-        if (res && res.data) return res.data;
-      }
-      return null;
+      res = jsQR(data.data, w, h, { inversionAttempts: "attemptBoth" });
+      return (res && res.data) ? res.data : null;
     }
 
     async function launchCamera() {
@@ -1626,40 +1672,45 @@
         cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
-        let tick = 0;
+
         const scanStep = async () => {
           if (!isScanning) return;
-          if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
-            const maxDim = 768;
-            const scale = Math.min(1, maxDim / Math.max(videoPreview.videoWidth, videoPreview.videoHeight));
-            offscreenCanvas.width = Math.max(1, Math.floor(videoPreview.videoWidth * scale));
-            offscreenCanvas.height = Math.max(1, Math.floor(videoPreview.videoHeight * scale));
-            offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-            const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
-            const mode = (tick++ % 4 === 0) ? "attemptBoth" : "dontInvert";
-            const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: mode });
-            if (code && code.data && await handleScannedDataAsync(code.data, "الكاميرا")) return;
+          if (videoPreview.readyState >= videoPreview.HAVE_CURRENT_DATA && videoPreview.videoWidth > 0 && !isVerifyingScan) {
+            const raw = await decodeSourceFast(videoPreview, videoPreview.videoWidth, videoPreview.videoHeight, 960);
+            if (raw && await handleScannedDataAsync(raw, "الكاميرا")) return;
           }
-          scanTimerId = setTimeout(scanStep, 120);
+          scanTimerId = setTimeout(scanStep, 35);
         };
-        scanTimerId = setTimeout(scanStep, 120);
+        scanTimerId = setTimeout(scanStep, 10);
       } catch (_) { stopCameraTracks(); setCameraPrompt(DEFAULT_CAMERA_LABEL); }
       finally { isStarting = false; }
     }
 
-    function scanGalleryFile(file, sourceLabel = "المعرض") {
-      showScanFeedback("جاري قراءة الرمز تلقائياً...", false);
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = async () => {
-          const decoded = decodeImageWithJsQr(img, 1280);
+    async function scanGalleryFile(file, sourceLabel = "المعرض") {
+      if (typeof createImageBitmap === "function") {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const decoded = await decodeSourceFast(bitmap, bitmap.width, bitmap.height, 1024);
+          bitmap.close?.();
+          if (decoded) {
+            await handleScannedDataAsync(decoded, sourceLabel);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const decoded = await decodeSourceFast(img, img.naturalWidth || img.width, img.naturalHeight || img.height, 1024);
           if (decoded) await handleScannedDataAsync(decoded, sourceLabel);
           else showScanFeedback("لم يتم العثور على رمز QR في الصورة.", true);
-        };
-        img.src = reader.result;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
       };
-      reader.readAsDataURL(file);
+      img.src = url;
     }
 
     btnTabCamera.addEventListener("click", () => { btnTabCamera.classList.add("active"); btnTabGallery.classList.remove("active"); panelCamera.classList.add("active"); panelGallery.classList.remove("active"); setCameraPrompt(DEFAULT_CAMERA_LABEL); });
@@ -1667,7 +1718,7 @@
     cameraViewport.addEventListener("click", async () => { if (!(await ensureAuthReadyForAction())) return; launchCamera(); });
     btnGalleryCapture.addEventListener("click", async () => { if (!(await ensureAuthReadyForAction())) return; galleryCameraInput.value = ""; galleryCameraInput.click(); });
     galleryFileInput.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) scanGalleryFile(f, "المعرض"); });
-    galleryCameraInput.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) scanGalleryFile(f, "كاميرا المعرض"); });
+    galleryCameraInput.addEventListener("change", (e) => { const f = e.target.files?.[0]; if (f) scanGalleryFile(f, "كاميرا الهاتف"); });
     backToScanBtn.addEventListener("click", () => { purgeTransientSession(); scannerScreen.style.display = "flex"; setCameraPrompt(DEFAULT_CAMERA_LABEL); });
     window.addEventListener("pagehide", () => purgeTransientSession());
     window.addEventListener("beforeunload", () => purgeTransientSession());
