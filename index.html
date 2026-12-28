@@ -197,11 +197,9 @@
     #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
     .hidden-view { display: none !important; }
 
-    /* وضع القراءة الكامل */
     .file-page { display: none; position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 50; background-color: var(--bg); flex-direction: column; overflow: hidden; }
     .file-page.active { display: flex; }
 
-    /* شعار وديعة على اليمين، وبطاقة وديعة المصغرة على اليسار، بدون ترس أو نقطة خضراء */
     .file-topbar {
       height: 64px; padding: 0 16px;
       background: linear-gradient(90deg, var(--navy), var(--navy-2));
@@ -222,7 +220,6 @@
     .wadiaa-mini-label { font-size: 12px; font-weight: 800; color: #ffffff; }
     .top-btn { padding: 8px 13px; border-radius: var(--radius-sm); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; border: none; background-color: #ffffff; color: var(--navy); }
 
-    /* بطاقة التلميذ/التلميذة الديناميكية وأيقونات التواصل */
     .reader-shell {
       flex: 1; min-height: 0; overflow-y: auto; padding: 16px;
       display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px;
@@ -593,7 +590,7 @@
       <div class="file-stage">
         <div id="file-status-msg" class="file-status-msg"></div>
         <div id="reader-fallback-card" class="reader-fallback-card">
-          <h3>البيانات المستخرجة من الكود المشفر</h3>
+          <h3>ملف الحساب المستخرج من وديعة (Firestore)</h3>
           <div id="reader-grid" class="reader-grid"></div>
         </div>
         <iframe
@@ -620,7 +617,6 @@
       DEFAULT_SOURCE_EMAIL: "wadiaawadiaa930@gmail.com",
       SOURCE_EMAIL_KEY: "wadiaa_authorized_source_email_v1",
       SOURCE_VERIFIED_KEY: "wadiaa_authorized_source_verified_v1",
-      PIN_SEQ_START: 1,
       SHARED_PIN_KEY: "wadiaa_frozen_pin_v3",
       FIXED_PIN_KEY: "wadiaa_fixed_pin_v2",
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
@@ -967,9 +963,8 @@
           return null;
         }
 
-        const studentId = qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`;
-        return {
-          url: `${GH_PAGES_BASE}/${encodeURIComponent(studentId)}.pdf`,
+        let record = {
+          url: `${GH_PAGES_BASE}/${encodeURIComponent(qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`)}.pdf`,
           ref: qrName ? `${qrName}${qrStudent ? ` (#${qrStudent})` : ""}` : (qrStudent ? `تلميذ #${qrStudent}` : ""),
           studentName: qrName || "—",
           studentNum: qrStudent || "—",
@@ -977,8 +972,28 @@
           pin: qrPin || activePin,
           schoolNum: qrSchool || activeSchoolNum,
           email: qrEmail || "—",
-          docId: studentId
+          phone: "",
+          authorizedPersons: [],
+          docId: qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`,
+          source: "QR"
         };
+
+        if (typeof window.wadiaaLookupStudentAccount === "function") {
+          const remote = await window.wadiaaLookupStudentAccount(record);
+          if (remote) {
+            record = {
+              ...record,
+              studentName: remote.name || record.studentName,
+              grade: remote.section || record.grade,
+              email: remote.email || record.email,
+              phone: remote.phone || "",
+              authorizedPersons: Array.isArray(remote.authorizedPersons) ? remote.authorizedPersons : [],
+              ref: `${remote.name || record.studentName}${record.studentNum !== "—" ? ` (#${record.studentNum})` : ""}`,
+              source: "Firestore"
+            };
+          }
+        }
+        return record;
       }
 
       showScanFeedback(`${prefixTag}صيغة الرمز غير متوافقة مع المولّد.`, true);
@@ -987,17 +1002,28 @@
 
     function applyContactLinks(decrypted, enabled) {
       const email = String(decrypted.email || "").trim();
+      const phoneDigits = String(decrypted.phone || "").replace(/[^0-9+]/g, "");
       const subject = encodeURIComponent(`وديعة — متابعة التلميذ: ${decrypted.studentName}`);
       const body = encodeURIComponent(`رقم المدرسة: ${decrypted.schoolNum} | PIN: ${decrypted.pin} | رقم التلميذ: ${decrypted.studentNum}`);
 
       btnContactEmail.href = email && email !== "—" ? `mailto:${email}?subject=${subject}&body=${body}` : "#";
-      btnContactWhatsapp.href = `https://wa.me/?text=${subject}%20-%20${body}`;
-      btnContactCall.href = "tel:";
+      btnContactWhatsapp.href = phoneDigits
+        ? `https://wa.me/${phoneDigits.replace(/^\+/, "")}?text=${subject}%20-%20${body}`
+        : `https://wa.me/?text=${subject}%20-%20${body}`;
+      btnContactCall.href = phoneDigits ? `tel:${phoneDigits}` : "tel:";
 
       [btnContactEmail, btnContactWhatsapp, btnContactCall].forEach((el) => {
         el.setAttribute("aria-disabled", enabled ? "false" : "true");
       });
-      authorizedStatusNote.style.display = enabled ? "block" : "none";
+      if (enabled) {
+        const authList = Array.isArray(decrypted.authorizedPersons) && decrypted.authorizedPersons.length
+          ? `المخولون: ${decrypted.authorizedPersons.join("، ")}`
+          : "تم تفعيل أيقونات المخولين والتواصل للأهل لهذا الملف.";
+        authorizedStatusNote.textContent = authList;
+        authorizedStatusNote.style.display = "block";
+      } else {
+        authorizedStatusNote.style.display = "none";
+      }
       btnToggleAuthorized.textContent = enabled ? "المخولون مفعّلون" : "تفعيل المخولين";
     }
 
@@ -1016,7 +1042,11 @@
       readerMetaGrid.innerHTML = items.map(([k, v]) =>
         `<div class="student-meta-box"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v || "—")}</strong></div>`
       ).join("");
-      readerGrid.innerHTML = items.map(([k, v]) =>
+      readerGrid.innerHTML = [
+        ...items,
+        ["الهاتف", decrypted.phone || "غير مسجل"],
+        ["المصدر", decrypted.source || "QR"]
+      ].map(([k, v]) =>
         `<div class="reader-box"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v || "—")}</strong></div>`
       ).join("");
 
@@ -1177,7 +1207,7 @@
       if (c) ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
     }
 
-    function openReaderMode(rawQrValue, decrypted) {
+    async function openReaderMode(rawQrValue, decrypted) {
       stopCameraTracks();
       renderMiniQr(rawQrValue);
       renderReaderFields(decrypted);
@@ -1187,11 +1217,21 @@
       readerFallbackCard.classList.remove("visible");
       fileTopbarSub.textContent = decrypted.ref || "وضع القراءة";
 
-      fileFrame.style.display = "block";
-      fileFrame.onerror = () => {
+      let pdfExists = false;
+      try {
+        const res = await fetch(decrypted.url, { method: "HEAD", cache: "no-store" });
+        pdfExists = res.ok;
+      } catch (_) {
+        pdfExists = false;
+      }
+
+      if (!pdfExists) {
         fileFrame.style.display = "none";
         readerFallbackCard.classList.add("visible");
-      };
+        return;
+      }
+
+      fileFrame.style.display = "block";
       fileFrame.src = decrypted.url;
     }
 
@@ -1221,7 +1261,7 @@
         if (!(await ensureAuthReadyForAction())) return false;
         const decrypted = await decryptPayloadAsync(rawQrValue, sourceLabel);
         if (!decrypted) return false;
-        openReaderMode(rawQrValue, decrypted);
+        await openReaderMode(rawQrValue, decrypted);
         return true;
       } finally { isVerifyingScan = false; }
     }
@@ -1293,7 +1333,7 @@
   </script>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
       sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged,
@@ -1301,7 +1341,7 @@
       EmailAuthProvider
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import {
-      getFirestore, doc, getDoc, setDoc
+      getFirestore, doc, getDoc, setDoc, collection, query, where, getDocs, limit
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1314,10 +1354,48 @@
       measurementId: "G-JP83NJ1CK3"
     };
 
-    const app = initializeApp(firebaseConfig, "wadiaa-files-teacher-app");
+    const existingApp = getApps().find((a) => a.name === "wadiaa-files-teacher-app");
+    const app = existingApp || initializeApp(firebaseConfig, "wadiaa-files-teacher-app");
     const auth = getAuth(app);
     const db = getFirestore(app);
     setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+    window.wadiaaLookupStudentAccount = async (record) => {
+      if (!record) return null;
+      const cols = ["students", "profiles", "parent_cards"];
+      for (const colName of cols) {
+        try {
+          if (record.docId) {
+            const snap = await getDoc(doc(db, colName, record.docId));
+            if (snap.exists()) {
+              const d = snap.data() || {};
+              return {
+                name: d.fullName || d.name || d.studentName || "",
+                section: d.section || d.gradeLevel || d.level || "",
+                email: d.guardianEmail || d.email || "",
+                phone: d.guardianPhone || d.phone || d.whatsapp || "",
+                authorizedPersons: Array.isArray(d.authorizedPersons) ? d.authorizedPersons : []
+              };
+            }
+          }
+          if (record.studentNum && record.studentNum !== "—") {
+            const q = query(collection(db, colName), where("studentNum", "==", String(record.studentNum)), limit(1));
+            const qSnap = await getDocs(q);
+            if (!qSnap.empty) {
+              const d = qSnap.docs[0].data() || {};
+              return {
+                name: d.fullName || d.name || d.studentName || "",
+                section: d.section || d.gradeLevel || d.level || "",
+                email: d.guardianEmail || d.email || "",
+                phone: d.guardianPhone || d.phone || d.whatsapp || "",
+                authorizedPersons: Array.isArray(d.authorizedPersons) ? d.authorizedPersons : []
+              };
+            }
+          }
+        } catch (_) {}
+      }
+      return null;
+    };
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
     const openGearBtn = document.getElementById("btn-open-gear");
