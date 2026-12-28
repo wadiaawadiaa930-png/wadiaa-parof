@@ -370,7 +370,7 @@
           <button id="btn-save-settings-meta" type="button" class="auth-submit-btn" style="margin-bottom:10px;padding:9px;font-size:13px;">حفظ بيانات الحساب</button>
 
           <div style="margin-bottom:10px;padding-top:8px;border-top:1px solid var(--border);">
-            <label for="session-school-num" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:4px;">رقم المدرسة (مشترك بين معلمي المدرسة)</label>
+            <label for="session-school-num" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:4px;">رقم المدرسة</label>
             <input id="session-school-num" type="text" dir="ltr" readonly disabled style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:#e9eff5;color:var(--muted);cursor:not-allowed;font-family:'Inter',monospace;font-weight:700;" />
           </div>
 
@@ -452,7 +452,7 @@
             <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="01" style="font-family:'Inter',monospace; font-weight:700;" />
           </div>
           <div class="auth-field">
-            <label for="signup-school-num">رقم المدرسة (يمكن مشاركته بين معلمي المدرسة)</label>
+            <label for="signup-school-num">رقم المدرسة</label>
             <input id="signup-school-num" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" placeholder="123456" required />
           </div>
           <div class="auth-field"><label for="signup-email">البريد الإلكتروني</label><input id="signup-email" type="email" required /></div>
@@ -875,7 +875,7 @@
 
     function hexToBytes(hex) {
       const clean = String(hex || "").trim().toLowerCase();
-      if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2 !== 0) return new Uint8Array(0);
+      if (!/^[0-9a-f]{16,64}$/.test(clean) || clean.length % 2 !== 0) return new Uint8Array(0);
       const bytes = new Uint8Array(clean.length / 2);
       for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
       return bytes;
@@ -1053,7 +1053,7 @@
         const payload = await decryptWadiaaAesV1(trimmed, activeSchoolNum, authorizedEmail);
         if (!payload) { showScanFeedback(`${prefixTag}تعذر فك تشفير الرمز أو المفتاح غير مطابق.`, true); return null; }
 
-        const qrEmail = String(payload.authorizedEmail || payload.e || "").trim().toLowerCase();
+        const qrEmail = String(payload.authorizedEmail || payload.e || authorizedEmail).trim().toLowerCase();
         const qrSchool = String(payload.schoolNum || payload.s || "").replace(/[^0-9]/g, "").trim();
         const qrPin = normalizePinDigitsOnly(payload.pin || payload.p || "");
         const qrStudent = String(payload.studentNum || payload.n || "").replace(/[^0-9]/g, "").trim();
@@ -1793,16 +1793,12 @@
 
           tx.set(doc(db, "pins", targetKey), { uid: requesterUid, pin: targetPin, schoolNum: requesterSchool, mode: "transferred_via_email", transferredFromUid: user.uid, updatedAt: Date.now() }, { merge: true });
           tx.set(doc(db, "users", requesterUid), { pin: targetPin, pinSource: "transferred_via_email", pendingPinTransfer: null, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
-          tx.delete(doc(db, RESERVED_PINS_COLLECTION, targetKey));
-          tx.delete(doc(db, BURNED_PINS_COLLECTION, targetKey));
           tx.set(doc(db, "users", user.uid), { pin: "", pinSource: "released_after_transfer_approval", releasedPin: targetPin, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
 
           if (requesterPrevPin && requesterPrevPin !== targetPin) {
             const prevKey = pinDocKey(requesterSchool, requesterPrevPin);
             const prevPinSnap = await tx.get(doc(db, "pins", prevKey));
             if (prevPinSnap.exists() && String((prevPinSnap.data() || {}).uid || "") === requesterUid) tx.delete(doc(db, "pins", prevKey));
-            tx.delete(doc(db, RESERVED_PINS_COLLECTION, prevKey));
-            tx.delete(doc(db, BURNED_PINS_COLLECTION, prevKey));
           }
           tx.update(reqRef, { status: "approved", resolvedAt: Date.now() });
         });
@@ -1888,7 +1884,6 @@
             if (oldSnap.exists() && String((oldSnap.data() || {}).uid || "") === uid) tx.delete(oldRef);
           }
           tx.set(pinRef, { uid, pin: candidate, schoolNum: cleanedSchool, seq: chosenSeq, mode: "sequential_school_bound_recycled", allocatedAt: Date.now() });
-          tx.delete(doc(db, BURNED_PINS_COLLECTION, key));
           tx.set(counterRef, { schoolNum: cleanedSchool, lastSeq: Math.max(rawLastSeq >= 1000000 ? 0 : rawLastSeq, chosenSeq), updatedAt: Date.now() }, { merge: true });
           claimed = true;
           break;
@@ -1930,13 +1925,13 @@
             const oldPinRef = doc(db, "pins", oldKey);
             const oldPinSnap = await tx.get(oldPinRef);
             if (oldPinSnap.exists() && String((oldPinSnap.data() || {}).uid || "") === uid) tx.delete(oldPinRef);
-            tx.delete(doc(db, RESERVED_PINS_COLLECTION, oldKey));
-            tx.delete(doc(db, BURNED_PINS_COLLECTION, oldKey));
           }
-          tx.set(doc(db, "pins", targetKey), { uid, pin: cleaned, schoolNum, mode: "manual_override", updatedAt: Date.now() }, { merge: true });
+          if (pinOwnerUid === uid) {
+            tx.update(doc(db, "pins", targetKey), { uid, pin: cleaned, schoolNum, mode: "manual_override", updatedAt: Date.now() });
+          } else {
+            tx.set(doc(db, "pins", targetKey), { uid, pin: cleaned, schoolNum, mode: "manual_override", updatedAt: Date.now() });
+          }
           tx.set(doc(db, "users", uid), { pin: cleaned, pinSource: "manual_override", pendingPinTransfer: null, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
-          tx.delete(doc(db, RESERVED_PINS_COLLECTION, targetKey));
-          tx.delete(doc(db, BURNED_PINS_COLLECTION, targetKey));
         });
 
         window.wadiaaSetPendingTransferBanner("");
@@ -2035,7 +2030,15 @@
         await setDoc(doc(db, "users", user.uid), userPayload, { merge: true });
         await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", role, emailVerified: true }, { merge: true });
         await syncSchoolTeacherRecord(user.uid, finalProfile, user.email);
-        if (finalPin && schoolNum) await setDoc(doc(db, "pins", pinDocKey(schoolNum, finalPin)), { uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now() }, { merge: true });
+        if (finalPin && schoolNum) {
+          const pKey = pinDocKey(schoolNum, finalPin);
+          const pSnap = await getDoc(doc(db, "pins", pKey));
+          if (!pSnap.exists()) {
+            await setDoc(doc(db, "pins", pKey), { uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now() });
+          } else if (String((pSnap.data() || {}).uid || "") === user.uid) {
+            await setDoc(doc(db, "pins", pKey), { uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now() }, { merge: true });
+          }
+        }
       } catch (err) {
         if (err && err.code === "permission-denied") return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
         showAuthMsg("تحذير مزامنة السجلات السحابية: " + (err.code || err.message), true);
@@ -2164,11 +2167,6 @@
 
         const primaryResults = await Promise.allSettled(primaryTargets.map((ref) => writeBatch(db).delete(ref).commit()));
         const primaryFailed = primaryResults.some((r) => r.status === "rejected");
-
-        if (savedPin && savedSchool) {
-          const key = pinDocKey(savedSchool, savedPin);
-          await Promise.allSettled([writeBatch(db).delete(doc(db, BURNED_PINS_COLLECTION, key)).commit(), writeBatch(db).delete(doc(db, RESERVED_PINS_COLLECTION, key)).commit()]);
-        }
 
         manualLogoutInProgress = true;
         await deleteUser(user);
