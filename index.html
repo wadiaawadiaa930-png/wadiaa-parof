@@ -306,12 +306,10 @@
         <div class="profile-grid">
           <div class="profile-item"><span class="profile-label">الاسم</span><strong id="profile-first-name" class="profile-value">—</strong></div>
           <div class="profile-item"><span class="profile-label">اللقب</span><strong id="profile-last-name" class="profile-value">—</strong></div>
-          <div class="profile-item"><span class="profile-label">القسم (المستوى الدراسي)</span><strong id="profile-section" class="profile-value">—</strong></div>
-          <div class="profile-item"><span class="profile-label">الصفة</span><strong id="profile-role" class="profile-value">—</strong></div>
+          <div class="profile-item"><span class="profile-label">المستوى الدراسي</span><strong id="profile-section" class="profile-value">—</strong></div>
+          <div class="profile-item"><span class="profile-label">الصفة</span><strong id="profile-role" class="profile-value">معلم</strong></div>
           <div class="profile-item"><span class="profile-label">PIN</span><strong id="profile-pin" class="profile-value" dir="ltr">بدون PIN</strong></div>
           <div class="profile-item"><span class="profile-label">رقم المدرسة</span><strong id="profile-school-num" class="profile-value" dir="ltr">—</strong></div>
-          <div class="profile-item"><span class="profile-label">الاشتراك السنوي</span><strong id="profile-subscription" class="profile-value">نشط</strong></div>
-          <div class="profile-item"><span class="profile-label">العداد (المسحة الأولى)</span><strong id="profile-scan-count" class="profile-value" dir="ltr">0</strong></div>
           <div class="profile-item full-width"><span class="profile-label">حساب الإيميل</span><strong id="auth-user-email" class="profile-value" dir="ltr">—</strong></div>
         </div>
 
@@ -324,8 +322,6 @@
             <button id="btn-check-verify" type="button" style="padding:4px 8px; font-size:11px; background:#fff; border:1px solid #ccc; border-radius:4px; cursor:pointer;">تم التأكيد؟ تحقّق</button>
           </div>
         </div>
-
-        <button id="btn-retry-pin-sync" type="button" class="auth-link-btn" style="display:none; margin-top:8px;">مزامنة / تخصيص PIN الآن</button>
 
         <div id="gear-lock-panel" class="gear-lock-panel">
           <label for="gear-unlock-password" style="display:block;font-size:12.5px;font-weight:800;color:var(--navy);margin-bottom:6px;">أدخل كلمة سر الحساب لفتح الإعدادات:</label>
@@ -350,7 +346,7 @@
           </div>
 
           <div style="margin-bottom:8px;">
-            <label for="edit-section-input" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:3px;">القسم (المستوى الدراسي)</label>
+            <label for="edit-section-input" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:3px;">المستوى الدراسي</label>
             <select id="edit-section-input" class="gear-select">
               <option value="">اختر المستوى الدراسي</option>
               <option value="تحضيري">تحضيري</option>
@@ -363,8 +359,7 @@
           </div>
 
           <div class="profile-role-switch">
-            <button id="btn-session-role-male" type="button" class="profile-role-btn">صفة: معلم</button>
-            <button id="btn-session-role-female" type="button" class="profile-role-btn">صفة: معلمة</button>
+            <button id="btn-session-role-male" type="button" class="profile-role-btn active">الصفة: معلم</button>
           </div>
 
           <button id="btn-save-settings-meta" type="button" class="auth-submit-btn" style="margin-bottom:10px;padding:9px;font-size:13px;">حفظ بيانات الحساب</button>
@@ -424,7 +419,6 @@
             <label>الصفة</label>
             <div class="role-toggle-group">
               <button id="btn-role-male" type="button" class="role-btn active" data-role="male">معلم</button>
-              <button id="btn-role-female" type="button" class="role-btn" data-role="female">معلمة</button>
             </div>
             <input id="signup-role" type="hidden" value="male" />
           </div>
@@ -436,7 +430,7 @@
             </div>
           </div>
           <div class="auth-field">
-            <label for="signup-section">القسم (المستوى الدراسي)</label>
+            <label for="signup-section">المستوى الدراسي</label>
             <select id="signup-section" required>
               <option value="" disabled selected>اختر المستوى الدراسي</option>
               <option value="تحضيري">تحضيري</option>
@@ -583,14 +577,11 @@
     const fileTopbarSub = document.getElementById("file-topbar-sub");
     const scanFeedback = document.getElementById("scan-feedback");
     const subscriptionBanner = document.getElementById("subscription-banner");
-    const profileSubscriptionEl = document.getElementById("profile-subscription");
-    const profileScanCountEl = document.getElementById("profile-scan-count");
     const sessionSchoolInput = document.getElementById("session-school-num");
     const manualPinInput = document.getElementById("manual-pin-input");
     const manualPinStatus = document.getElementById("manual-pin-status");
     const applyManualPinBtn = document.getElementById("btn-apply-manual-pin");
     const pendingTransferBanner = document.getElementById("pending-transfer-banner");
-    const retryPinSyncBtn = document.getElementById("btn-retry-pin-sync");
 
     const openGearBtn = document.getElementById("btn-open-gear");
     const gearLockPanel = document.getElementById("gear-lock-panel");
@@ -603,7 +594,6 @@
     const editSectionInput = document.getElementById("edit-section-input");
     const saveSettingsMetaBtn = document.getElementById("btn-save-settings-meta");
     const sessionRoleMaleBtn = document.getElementById("btn-session-role-male");
-    const sessionRoleFemaleBtn = document.getElementById("btn-session-role-female");
 
     let securityUnlockGranted = false;
     let draftRoleValue = "male";
@@ -621,10 +611,6 @@
       else localStorage.removeItem(WADIAA_PROTOCOL.SUBSCRIPTION_SUSPENDED_KEY);
 
       subscriptionBanner?.classList.toggle("show", suspended);
-      if (profileSubscriptionEl) {
-        profileSubscriptionEl.textContent = suspended ? "متوقف (اشتراك سنوي)" : "نشط";
-        profileSubscriptionEl.style.color = suspended ? "#dc2626" : "#15803d";
-      }
       const openAuthBtnEl = document.getElementById("open-auth-modal-btn");
       if (openAuthBtnEl && window.__wadiaaSignedIn) {
         openAuthBtnEl.classList.toggle("suspended", suspended);
@@ -657,12 +643,7 @@
       }
     }
 
-    function updateScanCounterUI(uid) {
-      if (!profileScanCountEl) return;
-      const map = getLocalFirstScanMap(uid);
-      const count = Object.keys(map).length;
-      profileScanCountEl.textContent = String(count);
-    }
+    function updateScanCounterUI() {}
     window.wadiaaUpdateScanCounterUI = updateScanCounterUI;
 
     function setManualPinInputLocked(locked) {
@@ -789,7 +770,7 @@
       const section = normalizeGradeLevel((profile && profile.section) || "");
       const cleanPin = normalizePinDigitsOnly((profile && profile.pin) || "");
       const schoolNum = String((profile && profile.schoolNum) || getActiveSchoolNum() || "").replace(/[^0-9]/g, "");
-      const role = (profile && profile.role) === "female" ? "female" : "male";
+      const role = "male";
       draftRoleValue = role;
       const isVerified = Boolean(profile && profile.isVerified !== undefined ? profile.isVerified : window.__wadiaaEmailVerified);
       const isSuspended = Boolean(profile && profile.subscriptionSuspended);
@@ -810,8 +791,7 @@
       if (editLastNameInput) editLastNameInput.value = lastName;
       if (editSectionInput) editSectionInput.value = section;
       if (sessionSchoolInput) sessionSchoolInput.value = schoolNum;
-      sessionRoleMaleBtn?.classList.toggle("active", role !== "female");
-      sessionRoleFemaleBtn?.classList.toggle("active", role === "female");
+      sessionRoleMaleBtn?.classList.add("active");
 
       if (profile && (firstName || lastName || cleanPin || schoolNum || section)) {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({
@@ -830,15 +810,9 @@
       document.getElementById("profile-first-name").textContent = firstName || "—";
       document.getElementById("profile-last-name").textContent = lastName || "—";
       document.getElementById("profile-section").textContent = section || "غير محدد";
-      document.getElementById("profile-role").textContent = (profile && (firstName || lastName || cleanPin || schoolNum)) ? (role === "female" ? "معلمة" : "معلم") : "—";
+      document.getElementById("profile-role").textContent = "معلم";
       document.getElementById("profile-pin").textContent = cleanPin || "بدون PIN";
       document.getElementById("profile-school-num").textContent = schoolNum || "—";
-      updateScanCounterUI(window.__wadiaaCurrentUid || "");
-
-      if (retryPinSyncBtn) {
-        const showRetry = Boolean(profile && isVerified && !cleanPin && schoolNum);
-        retryPinSyncBtn.style.display = showRetry ? "block" : "none";
-      }
 
       if (fileTopbarSub) {
         const parts = [];
@@ -1175,7 +1149,6 @@
     const signupForm = document.getElementById("auth-signup-form");
     const formsWrapper = document.getElementById("auth-forms-wrapper");
     const roleMaleBtn = document.getElementById("btn-role-male");
-    const roleFemaleBtn = document.getElementById("btn-role-female");
     const roleInput = document.getElementById("signup-role");
 
     window.wadiaaSetAuthModalOpen = (isOpen) => {
@@ -1185,24 +1158,17 @@
     };
     window.wadiaaSetAuthFormsVisible = (isVisible) => formsWrapper && formsWrapper.classList.toggle("hidden-view", !isVisible);
 
-    function syncRoleLabels(role) {
-      const isFemale = role === "female";
-      const word = isFemale ? "معلمة" : "معلم";
+    function syncRoleLabels() {
       const modalTitleEl = document.getElementById("auth-modal-title");
-      if (modalTitleEl) modalTitleEl.textContent = `حساب ${word} — وديعة`;
-      document.title = `وديعة | WADIAA — عارض الملفات الذكي (${word})`;
+      if (modalTitleEl) modalTitleEl.textContent = "حساب معلم — وديعة";
+      document.title = "وديعة | WADIAA — عارض الملفات الذكي (معلم)";
     }
 
-    function setRole(role) {
-      const isFemale = role === "female";
-      roleInput.value = isFemale ? "female" : "male";
-      roleMaleBtn.classList.toggle("active", !isFemale);
-      roleFemaleBtn.classList.toggle("active", isFemale);
-      syncRoleLabels(isFemale ? "female" : "male");
-    }
-
-    roleMaleBtn.addEventListener("click", () => setRole("male"));
-    roleFemaleBtn.addEventListener("click", () => setRole("female"));
+    roleMaleBtn?.addEventListener("click", () => {
+      roleInput.value = "male";
+      roleMaleBtn.classList.add("active");
+      syncRoleLabels();
+    });
     openBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(true));
     closeBtn.addEventListener("click", () => window.wadiaaSetAuthModalOpen(false));
     modal.addEventListener("click", (e) => { if (e.target === modal) window.wadiaaSetAuthModalOpen(false); });
@@ -1234,8 +1200,7 @@
       } finally { confirmGearUnlockBtn.disabled = false; }
     });
 
-    sessionRoleMaleBtn?.addEventListener("click", () => { draftRoleValue = "male"; sessionRoleMaleBtn.classList.add("active"); sessionRoleFemaleBtn?.classList.remove("active"); });
-    sessionRoleFemaleBtn?.addEventListener("click", () => { draftRoleValue = "female"; sessionRoleFemaleBtn.classList.add("active"); sessionRoleMaleBtn?.classList.remove("active"); });
+    sessionRoleMaleBtn?.addEventListener("click", () => { draftRoleValue = "male"; sessionRoleMaleBtn.classList.add("active"); });
 
     saveSettingsMetaBtn?.addEventListener("click", async () => {
       if (!securityUnlockGranted) return;
@@ -1251,7 +1216,7 @@
           firstName: String(editFirstNameInput?.value || "").trim(),
           lastName: String(editLastNameInput?.value || "").trim(),
           section: chosenSection,
-          role: draftRoleValue
+          role: "male"
         });
         if (res && res.ok) { if (msgEl) { msgEl.textContent = "تم حفظ بيانات الحساب بنجاح."; msgEl.className = "success"; } }
         else if (msgEl) { msgEl.textContent = (res && res.message) || "تعذر حفظ البيانات."; msgEl.className = "error"; }
@@ -1344,7 +1309,7 @@
       filePage.classList.add("active");
       fileStatusMsg.classList.remove("visible");
       if (fileTopbarSub) {
-        const parts = [isFirstScan ? "المسحة الأولى (محتسبة)" : "مسحة سابقة (غير محتسبة)"];
+        const parts = [isFirstScan ? "المسحة الأولى" : "مسحة سابقة"];
         if (decrypted.ref) parts.push(decrypted.ref);
         if (decrypted.pin) parts.push(`PIN: ${decrypted.pin}`);
         if (decrypted.schoolNum) parts.push(`#${decrypted.schoolNum}`);
@@ -1412,11 +1377,6 @@
             localStorage.setItem("wadiaa_first_scans_" + uid, JSON.stringify(localMap));
             isFirstScan = true;
           }
-          updateScanCounterUI(uid);
-        }
-
-        if (!isFirstScan) {
-          showScanFeedback("تم تسجيل المسحة الأولى لهذا الرمز مسبقاً — لم يُحتسب في العداد.", false);
         }
 
         const sessionId = createTransientSessionId();
@@ -1581,10 +1541,7 @@
       let localMap = {};
       try { localMap = JSON.parse(localStorage.getItem(localKey) || "{}"); } catch (_) { localMap = {}; }
 
-      if (localMap[qrKey]) {
-        window.wadiaaUpdateScanCounterUI(uid);
-        return { counted: false, alreadyScanned: true };
-      }
+      if (localMap[qrKey]) return { counted: false, alreadyScanned: true };
 
       if (currentAuthUser) {
         try {
@@ -1605,14 +1562,12 @@
           });
           localMap[qrKey] = Date.now();
           localStorage.setItem(localKey, JSON.stringify(localMap));
-          window.wadiaaUpdateScanCounterUI(uid);
           return { counted, alreadyScanned: !counted };
         } catch (_) {}
       }
 
       localMap[qrKey] = Date.now();
       localStorage.setItem(localKey, JSON.stringify(localMap));
-      window.wadiaaUpdateScanCounterUI(uid);
       return { counted: true, alreadyScanned: false };
     };
 
@@ -1636,7 +1591,6 @@
     const verifyAlertBox = document.getElementById("verify-alert-box");
     const btnResendVerify = document.getElementById("btn-resend-verify");
     const btnCheckVerify = document.getElementById("btn-check-verify");
-    const btnRetryPinSync = document.getElementById("btn-retry-pin-sync");
 
     let currentAuthUser = null;
     let manualLogoutInProgress = false;
@@ -1662,7 +1616,7 @@
     function cleanSchoolNum(val) { return String(val || "").replace(/[^0-9]/g, ""); }
     function cleanText(val) { return String(val || "").trim().replace(/\s+/g, " "); }
     function cleanGradeLevel(val) { return normalizeGradeLevel(val); }
-    function cleanTeacherRole(val) { return val === "female" ? "female" : "male"; }
+    function cleanTeacherRole() { return "male"; }
     function isDirectorRole(val) { return ["director", "principal", "admin"].includes(String(val || "").trim().toLowerCase()); }
     function isDisallowedAppRole(val) {
       const v = String(val || "").trim().toLowerCase();
@@ -1755,7 +1709,7 @@
         firstName: cleanText(profile.firstName),
         lastName: cleanText(profile.lastName),
         section: cleanGradeLevel(profile.section),
-        role: cleanTeacherRole(profile.role),
+        role: "male",
         appRole: "teacher",
         pin,
         updatedAt: Date.now()
@@ -1840,14 +1794,14 @@
       catch (_) { return false; }
     };
 
-    window.wadiaaUpdateProfileMeta = async ({ firstName, lastName, section, role }) => {
+    window.wadiaaUpdateProfileMeta = async ({ firstName, lastName, section }) => {
       if (!currentAuthUser) return { ok: false, message: "يرجى تسجيل الدخول أولاً." };
       const uid = currentAuthUser.uid;
       const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
       const nextFirst = firstName !== undefined ? cleanText(firstName) : cleanText(cached.firstName);
       const nextLast = lastName !== undefined ? cleanText(lastName) : cleanText(cached.lastName);
       const nextSection = section !== undefined ? cleanGradeLevel(section) : cleanGradeLevel(cached.section);
-      const nextRole = role !== undefined ? cleanTeacherRole(role) : cleanTeacherRole(cached.role);
+      const nextRole = "male";
       const updated = { ...cached, firstName: nextFirst, lastName: nextLast, section: nextSection, role: nextRole, appRole: "teacher", isVerified: Boolean(currentAuthUser.emailVerified) };
       localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
       window.wadiaaSyncProfile(updated);
@@ -1967,7 +1921,7 @@
       const emailKey = normalizeEmailKey(user.email);
       const uidLocalKey = "wadiaa_user_profile_" + user.uid;
       const draft = preferredProfile || JSON.parse(sessionStorage.getItem("wadiaa_pending_teacher_draft_" + user.uid) || "{}");
-      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanGradeLevel(draft.section), role = cleanTeacherRole(draft.role), releasedAfterTransfer = false;
+      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanGradeLevel(draft.section), role = "male", releasedAfterTransfer = false;
       let userData = {};
       let schoolData = {};
 
@@ -1984,7 +1938,6 @@
           firstName = firstName || cleanText(userData.firstName);
           lastName = lastName || cleanText(userData.lastName);
           section = section || cleanGradeLevel(userData.section);
-          role = cleanTeacherRole(userData.role || role);
         }
       } catch (err) {
         if (err && err.code === "permission-denied") return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
@@ -1996,7 +1949,6 @@
       firstName = firstName || cleanText(cached.firstName);
       lastName = lastName || cleanText(cached.lastName);
       section = section || cleanGradeLevel(cached.section);
-      role = cleanTeacherRole(draft.role || cached.role || role);
       const displayPin = releasedAfterTransfer ? "" : (foundPin || cleanPin(draft.pin) || cleanPin(cached.pin) || "");
 
       if (schoolNum) {
@@ -2051,7 +2003,7 @@
           if (!pSnap.exists()) {
             await setDoc(doc(db, "pins", pKey), { uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now() });
           } else if (String((pSnap.data() || {}).uid || "") === user.uid) {
-            await setDoc(doc(db, "pins", pKey), { uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now() }, { merge: true });
+            await setDoc(doc(db, "pins", pKey), { uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now() });
           }
         }
       } catch (err) {
@@ -2061,24 +2013,10 @@
       sessionStorage.removeItem("wadiaa_pending_teacher_draft_" + user.uid);
     }
 
-    btnRetryPinSync?.addEventListener("click", async () => {
-      if (!currentAuthUser) return;
-      btnRetryPinSync.disabled = true;
-      try {
-        await currentAuthUser.reload();
-        if (!currentAuthUser.emailVerified) return showAuthMsg("يجب تأكيد البريد الإلكتروني أولاً.", true);
-        await currentAuthUser.getIdToken(true);
-        const syncPromise = syncUserProfileAfterVerification(currentAuthUser, null, true);
-        window.__wadiaaAuthSyncPromise = syncPromise;
-        await syncPromise;
-        if (getActivePin()) showAuthMsg(`تم تخصيص PIN: ${getActivePin()}`, false);
-      } finally { btnRetryPinSync.disabled = false; }
-    });
-
     signupForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       window.__wadiaaRoleBlocked = false;
-      const role = cleanTeacherRole(document.getElementById("signup-role").value);
+      const role = "male";
       const firstName = cleanText(document.getElementById("signup-first-name").value);
       const lastName = cleanText(document.getElementById("signup-last-name").value);
       const section = cleanGradeLevel(document.getElementById("signup-section").value);
@@ -2250,7 +2188,6 @@
         if (!manualLogoutInProgress) clearLocalSessionCache(prevUid);
         sessionBox.classList.add("hidden-view");
         verifyAlertBox.style.display = "none";
-        if (retryPinSyncBtn) retryPinSyncBtn.style.display = "none";
         if (deletePasswordPanel) deletePasswordPanel.style.display = "none";
         window.wadiaaSetAuthFormsVisible(true);
         setAccountStatusUI(false, false, "الحساب");
