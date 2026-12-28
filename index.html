@@ -197,7 +197,6 @@
     #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
     .hidden-view { display: none !important; }
 
-    /* وضع القراءة الكامل — مطابق لبطاقات حساب الطفل (قراءة فقط) */
     .file-page { display: none; position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 50; background-color: #eef3f8; flex-direction: column; overflow: hidden; }
     .file-page.active { display: flex; }
 
@@ -235,21 +234,11 @@
       padding: 18px 16px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
       display: flex; flex-direction: column; gap: 12px;
     }
-    .dossier-card.medical {
-      background: #fdf6f8; border-color: #f3d4dc;
-    }
-    .dossier-section-title {
-      margin: 0; font-size: 15px; font-weight: 800; color: #0f2235; text-align: right;
-    }
-    .dossier-card.medical .dossier-section-title {
-      color: #8b2643;
-    }
-    .dossier-field-label {
-      font-size: 13px; font-weight: 700; color: #1e293b; text-align: right; margin-bottom: 4px;
-    }
-    .dossier-card.medical .dossier-field-label {
-      color: #7c2d44;
-    }
+    .dossier-card.medical { background: #fdf6f8; border-color: #f3d4dc; }
+    .dossier-section-title { margin: 0; font-size: 15px; font-weight: 800; color: #0f2235; text-align: right; }
+    .dossier-card.medical .dossier-section-title { color: #8b2643; }
+    .dossier-field-label { font-size: 13px; font-weight: 700; color: #1e293b; text-align: right; margin-bottom: 4px; }
+    .dossier-card.medical .dossier-field-label { color: #7c2d44; }
     .frozen-field {
       width: 100%; min-height: 48px; padding: 12px 16px;
       border-radius: 14px; border: 1px solid #e2e8f0; background: #f8fafc;
@@ -259,28 +248,24 @@
     }
     .frozen-field.ltr { direction: ltr; justify-content: flex-end; font-family: 'Inter', 'Tajawal', sans-serif; }
     .frozen-field.pill-half { width: 52%; margin-right: auto; justify-content: center; text-align: center; }
-    .dossier-card.medical .frozen-field {
-      background: #ffffff; border-color: #efd4dc; color: #1f2937;
-    }
+    .dossier-card.medical .frozen-field { background: #ffffff; border-color: #efd4dc; color: #1f2937; }
 
-    .authorized-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-    }
+    .authorized-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .authorized-person-card {
       background: #f4fbf9; border: 1px solid #bfe6dc; border-radius: 16px;
       padding: 14px 10px; text-align: center; display: flex; flex-direction: column;
       align-items: center; gap: 6px;
     }
+    .authorized-person-card.clickable { cursor: pointer; }
     .authorized-role-badge {
       background: #d5f3ec; color: #0b8a74; font-size: 12.5px; font-weight: 800;
       padding: 3px 12px; border-radius: 999px;
     }
     .authorized-person-name { font-size: 14px; font-weight: 800; color: #0f2235; }
     .authorized-person-id { font-size: 13px; font-weight: 700; color: #475569; direction: ltr; }
+    .authorized-person-phone { font-size: 12px; font-weight: 800; color: #0b8a74; direction: ltr; }
 
-    .contact-grid-4 {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-    }
+    .contact-grid-4 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .contact-tile {
       background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
       padding: 16px 12px; text-decoration: none; color: #0f2235;
@@ -288,6 +273,7 @@
       box-shadow: 0 4px 12px rgba(15, 34, 53, 0.04); cursor: pointer;
     }
     .contact-tile:active { transform: scale(0.98); }
+    .contact-tile.disabled { opacity: 0.48; pointer-events: none; }
     .contact-tile-title { font-size: 14px; font-weight: 800; color: #0f2235; }
     .contact-tile-sub {
       background: #e3f4f8; color: #0b5c74; font-size: 12px; font-weight: 800;
@@ -299,6 +285,12 @@
       text-align: center; font-size: 13.5px; font-weight: 700; color: #334155;
       direction: ltr; word-break: break-word;
     }
+    .reader-note-bar {
+      padding: 10px 14px; border-radius: 12px;
+      background: #fffbeb; border: 1px solid #fcd34d; color: #92400e;
+      font-size: 12.5px; font-weight: 700; text-align: center; display: none;
+    }
+    .reader-note-bar.show { display: block; }
     .drive-corner-guard { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 0; width: 78px; height: 78px; background: transparent; z-index: 9999; pointer-events: auto; touch-action: none; }
   </style>
 </head>
@@ -577,6 +569,8 @@
 
     <div class="child-reader-scroll">
       <div class="child-reader-container">
+        <div id="reader-note-bar" class="reader-note-bar"></div>
+
         <!-- بطاقة مكان الولادة -->
         <section class="dossier-card">
           <div class="dossier-field-label">مكان الولادة</div>
@@ -722,6 +716,7 @@
     const scannerScreen = document.getElementById("scanner-screen");
     const filePage = document.getElementById("file-page");
     const fileTopbarSub = document.getElementById("file-topbar-sub");
+    const readerNoteBar = document.getElementById("reader-note-bar");
 
     const scanFeedback = document.getElementById("scan-feedback");
     const subscriptionBanner = document.getElementById("subscription-banner");
@@ -1050,12 +1045,24 @@
           phone: "",
           whatsapp: "",
           mapsUrl: "",
-          homeAddress: ""
+          homeAddress: "",
+          _foundInFirestore: false
         };
 
         if (typeof window.wadiaaLookupStudentAccount === "function") {
           const remote = await window.wadiaaLookupStudentAccount(record);
-          if (remote) record = { ...record, ...remote };
+          if (remote && typeof remote === "object") {
+            const merged = { ...record };
+            Object.entries(remote).forEach(([k, v]) => {
+              if (k === "authorizedPersons") {
+                if (Array.isArray(v) && v.length) merged.authorizedPersons = v;
+              } else if (v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "—") {
+                merged[k] = v;
+              }
+            });
+            merged._foundInFirestore = Boolean(remote._foundInFirestore);
+            record = merged;
+          }
         }
         return record;
       }
@@ -1065,23 +1072,46 @@
     }
 
     function normalizeAuthorizedPersons(raw) {
-      if (!Array.isArray(raw)) return [];
-      return raw.slice(0, 4).map((p, idx) => {
+      let arr = raw;
+      if (typeof raw === "string" && raw.trim()) {
+        try { arr = JSON.parse(raw); } catch (_) { arr = []; }
+      }
+      if (arr && typeof arr === "object" && !Array.isArray(arr)) {
+        arr = Object.values(arr);
+      }
+      if (!Array.isArray(arr)) return [];
+      return arr.slice(0, 6).map((p, idx) => {
         if (typeof p === "string") {
-          return { relation: "مخول", name: p, id: String(1000 + idx) };
+          return { relation: "مخول", name: p, id: String(1000 + idx), phone: "" };
         }
+        const obj = p && typeof p === "object" ? p : {};
         return {
-          relation: p.relation || p.role || p.type || "مخول",
-          name: p.name || p.fullName || "—",
-          id: p.id || p.nationalId || p.code || "—"
+          relation: obj.relation || obj.role || obj.type || obj.kinship || "مخول",
+          name: obj.name || obj.fullName || obj.nom || "—",
+          id: obj.id || obj.nationalId || obj.cin || obj.code || "—",
+          phone: obj.phone || obj.tel || obj.whatsapp || ""
         };
       });
+    }
+
+    function setContactTileState(el, href) {
+      const hasHref = href && href !== "#" && href !== "tel:";
+      el.href = hasHref ? href : "#";
+      el.classList.toggle("disabled", !hasHref);
     }
 
     function renderChildDossierReader(rec) {
       fileTopbarSub.textContent = rec.studentName && rec.studentName !== "—"
         ? `${rec.studentName}${rec.grade && rec.grade !== "—" ? ` — ${rec.grade}` : ""}`
         : "وضع القراءة";
+
+      if (rec._foundInFirestore) {
+        readerNoteBar.textContent = "";
+        readerNoteBar.classList.remove("show");
+      } else {
+        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في Firestore مطابقة لـ (schoolNum / studentNum / email) — تحقق من صلاحيات القراءة أو تطابق الحقول.";
+        readerNoteBar.classList.add("show");
+      }
 
       document.getElementById("val-birthplace").textContent = rec.birthplace || "—";
       document.getElementById("val-father-name").textContent = rec.fatherName || "—";
@@ -1101,13 +1131,24 @@
       if (!persons.length) {
         gridEl.innerHTML = `<div class="authorized-person-card" style="grid-column:1/-1;"><span class="authorized-person-name">لا يوجد أشخاص مخولون مسجلون</span></div>`;
       } else {
-        gridEl.innerHTML = persons.map((p) => `
-          <div class="authorized-person-card">
-            <span class="authorized-role-badge">${escapeHtml(p.relation)}</span>
-            <div class="authorized-person-name">${escapeHtml(p.name)}</div>
-            <div class="authorized-person-id">ID: ${escapeHtml(p.id)}</div>
-          </div>
-        `).join("");
+        gridEl.innerHTML = persons.map((p) => {
+          const cleanTel = String(p.phone || "").replace(/[^0-9+]/g, "");
+          return `
+            <div class="authorized-person-card ${cleanTel ? "clickable" : ""}" ${cleanTel ? `data-tel="${escapeHtml(cleanTel)}"` : ""}>
+              <span class="authorized-role-badge">${escapeHtml(p.relation)}</span>
+              <div class="authorized-person-name">${escapeHtml(p.name)}</div>
+              <div class="authorized-person-id">ID: ${escapeHtml(p.id)}</div>
+              ${cleanTel ? `<div class="authorized-person-phone">${escapeHtml(cleanTel)}</div>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        gridEl.querySelectorAll(".authorized-person-card.clickable").forEach((card) => {
+          card.addEventListener("click", () => {
+            const tel = card.getAttribute("data-tel");
+            if (tel) window.location.href = `tel:${tel}`;
+          });
+        });
       }
 
       const rawPhone = String(rec.phone || "").replace(/[^0-9+]/g, "");
@@ -1118,17 +1159,15 @@
         ? String(rec.mapsUrl)
         : (homeAddr ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(homeAddr)}` : "#");
 
-      const waTile = document.getElementById("tile-whatsapp");
-      const phoneTile = document.getElementById("tile-phone");
-      const mapsTile = document.getElementById("tile-maps");
-      const gmailTile = document.getElementById("tile-gmail");
-
-      waTile.href = rawWa ? `https://wa.me/${rawWa}` : "#";
-      phoneTile.href = rawPhone ? `tel:${rawPhone}` : "#";
-      mapsTile.href = mapsHref;
-      gmailTile.href = email && email !== "—"
-        ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`وديعة — ${rec.studentName || ""}`)}`
-        : "#";
+      setContactTileState(document.getElementById("tile-whatsapp"), rawWa ? `https://wa.me/${rawWa}` : "#");
+      setContactTileState(document.getElementById("tile-phone"), rawPhone ? `tel:${rawPhone}` : "#");
+      setContactTileState(document.getElementById("tile-maps"), mapsHref);
+      setContactTileState(
+        document.getElementById("tile-gmail"),
+        email && email !== "—"
+          ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`وديعة — ${rec.studentName || ""}`)}`
+          : "#"
+      );
 
       document.getElementById("val-home-address").textContent = homeAddr
         ? `عنوان المنزل: ${homeAddr}`
@@ -1414,52 +1453,103 @@
     const db = getFirestore(app);
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
+    function pickFirst(obj, keys, fallback = "") {
+      for (const k of keys) {
+        const parts = k.split(".");
+        let cur = obj;
+        for (const p of parts) {
+          if (cur && typeof cur === "object" && p in cur) cur = cur[p];
+          else { cur = undefined; break; }
+        }
+        if (cur !== undefined && cur !== null && String(cur).trim() !== "") return cur;
+      }
+      return fallback;
+    }
+
     function mapDocToDossier(d = {}) {
+      const authorizedRaw = pickFirst(d, [
+        "authorizedPersons", "authorized_persons", "authorized", "guardians", "pickupPersons", "dossier.authorizedPersons"
+      ], []);
+
       return {
-        studentName: d.fullName || d.name || d.studentName || "",
-        grade: d.section || d.gradeLevel || d.level || "",
-        email: d.guardianEmail || d.email || d.gmail || "",
-        birthplace: d.birthplace || d.birthPlace || d.lieuNaissance || "—",
-        fatherName: d.fatherName || d.prenomPere || "—",
-        motherName: d.motherName || d.prenomMere || "—",
-        motherSurname: d.motherSurname || d.nomMere || "—",
-        fatherJob: d.fatherJob || d.professionPere || "—",
-        motherJob: d.motherJob || d.professionMere || "—",
-        bloodType: d.bloodType || d.groupeSanguin || "—",
-        allergies: d.allergies || d.allergie || "—",
-        diseases: d.diseases || d.maladies || "—",
-        psychNotes: d.psychNotes || d.psychologicalNotes || "—",
-        sensoryNotes: d.sensoryNotes || d.sensoryAbilities || "—",
-        authorizedPersons: Array.isArray(d.authorizedPersons) ? d.authorizedPersons : [],
-        phone: d.guardianPhone || d.phone || d.telephone || "",
-        whatsapp: d.whatsapp || d.guardianWhatsapp || d.phone || "",
-        mapsUrl: d.mapsUrl || d.googleMapsUrl || "",
-        homeAddress: d.homeAddress || d.address || ""
+        studentName: pickFirst(d, ["fullName", "name", "studentName", "childName", "dossier.studentName"], ""),
+        grade: pickFirst(d, ["section", "gradeLevel", "level", "grade", "dossier.grade"], ""),
+        email: pickFirst(d, ["guardianEmail", "email", "gmail", "parentEmail", "contact.email", "dossier.email"], ""),
+        birthplace: pickFirst(d, ["birthplace", "birthPlace", "lieuNaissance", "birth_place", "dossier.birthplace"], "—"),
+        fatherName: pickFirst(d, ["fatherName", "prenomPere", "father_name", "parents.fatherName", "dossier.fatherName"], "—"),
+        motherName: pickFirst(d, ["motherName", "prenomMere", "mother_name", "parents.motherName", "dossier.motherName"], "—"),
+        motherSurname: pickFirst(d, ["motherSurname", "nomMere", "mother_surname", "parents.motherSurname", "dossier.motherSurname"], "—"),
+        fatherJob: pickFirst(d, ["fatherJob", "professionPere", "father_job", "parents.fatherJob", "dossier.fatherJob"], "—"),
+        motherJob: pickFirst(d, ["motherJob", "professionMere", "mother_job", "parents.motherJob", "dossier.motherJob"], "—"),
+        bloodType: pickFirst(d, ["bloodType", "groupeSanguin", "blood_type", "medical.bloodType", "dossier.bloodType"], "—"),
+        allergies: pickFirst(d, ["allergies", "allergie", "medical.allergies", "dossier.allergies"], "—"),
+        diseases: pickFirst(d, ["diseases", "maladies", "medical.diseases", "dossier.diseases"], "—"),
+        psychNotes: pickFirst(d, ["psychNotes", "psychologicalNotes", "psych_notes", "medical.psychNotes", "dossier.psychNotes"], "—"),
+        sensoryNotes: pickFirst(d, ["sensoryNotes", "sensoryAbilities", "sensory_notes", "medical.sensoryNotes", "dossier.sensoryNotes"], "—"),
+        authorizedPersons: authorizedRaw,
+        phone: pickFirst(d, ["guardianPhone", "phone", "telephone", "fatherPhone", "parentPhone", "contact.phone", "dossier.phone"], ""),
+        whatsapp: pickFirst(d, ["whatsapp", "guardianWhatsapp", "wa", "contact.whatsapp", "dossier.whatsapp"], ""),
+        mapsUrl: pickFirst(d, ["mapsUrl", "googleMapsUrl", "maps_url", "contact.mapsUrl", "dossier.mapsUrl"], ""),
+        homeAddress: pickFirst(d, ["homeAddress", "address", "home_address", "contact.homeAddress", "dossier.homeAddress"], ""),
+        _foundInFirestore: true
       };
     }
 
     window.wadiaaLookupStudentAccount = async (record) => {
       if (!record) return null;
       const cols = ["parent_cards", "students", "profiles", "public_cards"];
+      const schoolStr = String(record.schoolNum || "").trim();
+      const studentStr = String(record.studentNum || "").trim();
+      const emailStr = String(record.email || "").trim().toLowerCase();
+
       for (const colName of cols) {
         try {
           if (record.docId) {
             const snap = await getDoc(doc(db, colName, record.docId));
             if (snap.exists()) return mapDocToDossier(snap.data() || {});
           }
-          if (record.studentNum && record.studentNum !== "—") {
-            const q = query(
+        } catch (err) {
+          console.warn(`[WADIAA] getDoc ${colName}/${record.docId}:`, err?.code || err?.message || err);
+        }
+
+        try {
+          if (schoolStr && studentStr && studentStr !== "—") {
+            const q1 = query(
               collection(db, colName),
-              where("schoolNum", "==", String(record.schoolNum)),
-              where("studentNum", "==", String(record.studentNum)),
+              where("schoolNum", "==", schoolStr),
+              where("studentNum", "==", studentStr),
               limit(1)
             );
-            const qSnap = await getDocs(q);
-            if (!qSnap.empty) return mapDocToDossier(qSnap.docs[0].data() || {});
+            const s1 = await getDocs(q1);
+            if (!s1.empty) return mapDocToDossier(s1.docs[0].data() || {});
+          }
+        } catch (err) {
+          console.warn(`[WADIAA] query school+student ${colName}:`, err?.code || err?.message || err);
+        }
+
+        try {
+          if (studentStr && studentStr !== "—") {
+            const q2 = query(collection(db, colName), where("studentNum", "==", studentStr), limit(1));
+            const s2 = await getDocs(q2);
+            if (!s2.empty) {
+              const docData = s2.docs[0].data() || {};
+              if (!docData.schoolNum || String(docData.schoolNum).trim() === schoolStr) {
+                return mapDocToDossier(docData);
+              }
+            }
+          }
+        } catch (_) {}
+
+        try {
+          if (emailStr && emailStr !== "—") {
+            const q3 = query(collection(db, colName), where("guardianEmail", "==", emailStr), limit(1));
+            const s3 = await getDocs(q3);
+            if (!s3.empty) return mapDocToDossier(s3.docs[0].data() || {});
           }
         } catch (_) {}
       }
-      return null;
+
+      return { _foundInFirestore: false };
     };
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
