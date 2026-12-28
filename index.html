@@ -963,16 +963,16 @@
     }
 
     const aesKeyCache = new Map();
-    async function deriveAesKeyByScope(schoolNum, keyScope) {
+    async function deriveAesKeyByScope(schoolNum, keyScope, iterations = 60000) {
       const s = String(schoolNum || "").replace(/[^0-9]/g, "");
       const sc = String(keyScope || "admin");
-      const cacheKey = `${s}|${sc}`;
+      const cacheKey = `${s}|${sc}|${iterations}`;
       if (aesKeyCache.has(cacheKey)) return aesKeyCache.get(cacheKey);
       const enc = new TextEncoder();
       const material = `${WADIAA_QR_CRYPTO.SECRET_PASSPHRASE}|${s}|${sc}`;
       const baseKey = await crypto.subtle.importKey("raw", enc.encode(material), "PBKDF2", false, ["deriveKey"]);
       const derived = await crypto.subtle.deriveKey(
-        { name: "PBKDF2", salt: enc.encode(WADIAA_QR_CRYPTO.SALT), iterations: 60000, hash: "SHA-256" },
+        { name: "PBKDF2", salt: enc.encode(WADIAA_QR_CRYPTO.SALT), iterations, hash: "SHA-256" },
         baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
       );
       aesKeyCache.set(cacheKey, derived);
@@ -994,8 +994,8 @@
       const scopes = [];
 
       if (sClean && pClean) {
-        scopes.push(`${sClean}:${pClean}:`);
-        for (let n = 1; n <= 120; n++) scopes.push(`${sClean}:${pClean}:${n}`);
+        scopes.push(`${sClean}:${pClean}`, `${sClean}:${pClean}:`);
+        for (let n = 1; n <= 60; n++) scopes.push(`${sClean}:${pClean}:${n}`);
       }
       scopes.push(
         String(authorizedEmail || "").trim().toLowerCase(),
@@ -1004,16 +1004,27 @@
       );
 
       const schoolsToTry = Array.from(new Set([sClean, ""]));
-      for (const s of schoolsToTry) {
-        for (const sc of scopes) {
-          try {
-            const key = await deriveAesKeyByScope(s, sc);
-            const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: iv }, key, cipherBytes);
-            const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
-            if (parsed && typeof parsed === "object") return parsed;
-          } catch (_) {}
+      const iterationSets = [60000, 120000];
+      for (const iter of iterationSets) {
+        for (const s of schoolsToTry) {
+          for (const sc of scopes) {
+            try {
+              const key = await deriveAesKeyByScope(s, sc, iter);
+              const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: iv }, key, cipherBytes);
+              const parsed = JSON.parse(new TextDecoder("utf-8").decode(plainBuf));
+              if (parsed && typeof parsed === "object") return parsed;
+            } catch (_) {}
+          }
         }
       }
+      return null;
+    }
+
+    function tryParseDirectJsonPayload(rawText) {
+      try {
+        const parsed = JSON.parse(rawText);
+        if (parsed && typeof parsed === "object") return parsed;
+      } catch (_) {}
       return null;
     }
 
@@ -1033,87 +1044,85 @@
         showScanFeedback(`${prefixTag}يجب ضبط رقم المدرسة وPIN في حساب المعلم أولاً.`, true);
         return null;
       }
-      if (!isAuthorizedSourceVerified() || !authorizedEmail) {
-        showScanFeedback(`${prefixTag}تعذر التحقق من الحساب المعتمد للمصدر.`, true);
+
+      let payload = null;
+      if (/^9[0-9]{15,}$/.test(trimmed)) {
+        payload = await decryptNumericAesPayload(trimmed, activeSchoolNum, activePin, authorizedEmail);
+      } else if (trimmed.startsWith("{")) {
+        payload = tryParseDirectJsonPayload(trimmed);
+      }
+
+      if (!payload) {
+        showScanFeedback(`${prefixTag}تعذر فك تشفير الرمز — تأكد من تطابق المدرسة وPIN مع المولّد.`, true);
         return null;
       }
 
-      if (/^9[0-9]{15,}$/.test(trimmed)) {
-        const payload = await decryptNumericAesPayload(trimmed, activeSchoolNum, activePin, authorizedEmail);
-        if (!payload) {
-          showScanFeedback(`${prefixTag}تعذر فك تشفير الرمز الرقمي — تأكد من تطابق المدرسة وPIN.`, true);
-          return null;
-        }
-        const qrSchool = String(payload.s || payload.schoolNum || "").replace(/[^0-9]/g, "").trim();
-        const qrPin = normalizePinDigitsOnly(payload.p || payload.pin || "");
-        const qrStudent = String(payload.n || payload.studentNumber || payload.studentNum || "").replace(/[^0-9]/g, "").trim();
-        const qrName = String(payload.t || payload.studentName || "").trim();
-        const qrGrade = String(payload.g || payload.classNum || payload.section || "").trim();
-        const qrEmail = String(payload.e || payload.guardianEmail || payload.email || authorizedEmail).trim().toLowerCase();
-        const qrDocId = String(payload.i || payload.uid || payload.docId || "").trim();
-        const qrCol = String(payload.c || "").trim();
+      const qrSchool = String(payload.s || payload.schoolNum || "").replace(/[^0-9]/g, "").trim();
+      const qrPin = normalizePinDigitsOnly(payload.p || payload.pin || "");
+      const qrStudent = String(payload.n || payload.studentNumber || payload.studentNum || "").replace(/[^0-9]/g, "").trim();
+      const qrName = String(payload.t || payload.studentName || "").trim();
+      const qrGrade = String(payload.g || payload.classNum || payload.section || "").trim();
+      const qrEmail = String(payload.e || payload.guardianEmail || payload.email || authorizedEmail).trim().toLowerCase();
+      const qrDocId = String(payload.i || payload.uid || payload.docId || "").trim();
+      const qrCol = String(payload.c || "").trim();
 
-        if (qrSchool && qrSchool !== activeSchoolNum) {
-          showScanFeedback(`${prefixTag}رقم المدرسة في الرمز (${qrSchool}) لا يطابق حسابك (${activeSchoolNum}).`, true);
-          return null;
-        }
-        if (qrPin && qrPin !== activePin) {
-          showScanFeedback(`${prefixTag}رقم PIN في الرمز (${qrPin}) لا يطابق حسابك (${activePin}).`, true);
-          return null;
-        }
-
-        const docId = qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`;
-        let record = {
-          docId,
-          preferredCol: qrCol,
-          studentName: qrName || "—",
-          studentNum: qrStudent || "—",
-          grade: qrGrade || "—",
-          pin: qrPin || activePin,
-          schoolNum: qrSchool || activeSchoolNum,
-          email: qrEmail || "—",
-          studentPhoto: "",
-          gender: "male",
-          dob: "",
-          birthplace: "—",
-          fatherName: "—",
-          motherName: "—",
-          motherSurname: "—",
-          fatherJob: "—",
-          motherJob: "—",
-          bloodType: "—",
-          allergies: "—",
-          diseases: "—",
-          psychNotes: "—",
-          sensoryNotes: "—",
-          authorizedPersons: [],
-          extraContacts: [],
-          phoneOwner: "father",
-          whatsappOwner: "father",
-          emailOwner: "father",
-          phone: "",
-          whatsapp: "",
-          mapsUrl: "",
-          homeAddress: "",
-          _foundInFirestore: false,
-          _permissionDenied: false
-        };
-
-        if (typeof window.wadiaaLookupStudentAccount === "function") {
-          const remote = await window.wadiaaLookupStudentAccount(record);
-          if (remote && typeof remote === "object") {
-            const merged = { ...record, ...remote };
-            if (!merged.studentName || merged.studentName === "—") merged.studentName = qrName || "—";
-            if (!merged.grade || merged.grade === "—") merged.grade = qrGrade || "—";
-            if (!merged.email || merged.email === "—") merged.email = qrEmail || "—";
-            record = merged;
-          }
-        }
-        return record;
+      if (qrSchool && qrSchool !== activeSchoolNum) {
+        showScanFeedback(`${prefixTag}رقم المدرسة في الرمز (${qrSchool}) لا يطابق حسابك (${activeSchoolNum}).`, true);
+        return null;
+      }
+      if (qrPin && qrPin !== activePin) {
+        showScanFeedback(`${prefixTag}رقم PIN في الرمز (${qrPin}) لا يطابق حسابك (${activePin}).`, true);
+        return null;
       }
 
-      showScanFeedback(`${prefixTag}صيغة الرمز غير متوافقة مع المولّد.`, true);
-      return null;
+      const docId = qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`;
+      let record = {
+        docId,
+        preferredCol: qrCol,
+        studentName: qrName || "—",
+        studentNum: qrStudent || "—",
+        grade: qrGrade || "—",
+        pin: qrPin || activePin,
+        schoolNum: qrSchool || activeSchoolNum,
+        email: qrEmail || "—",
+        studentPhoto: "",
+        gender: "male",
+        dob: "",
+        birthplace: "—",
+        fatherName: "—",
+        motherName: "—",
+        motherSurname: "—",
+        fatherJob: "—",
+        motherJob: "—",
+        bloodType: "—",
+        allergies: "—",
+        diseases: "—",
+        psychNotes: "—",
+        sensoryNotes: "—",
+        authorizedPersons: [],
+        extraContacts: [],
+        phoneOwner: "father",
+        whatsappOwner: "father",
+        emailOwner: "father",
+        phone: "",
+        whatsapp: "",
+        mapsUrl: "",
+        homeAddress: "",
+        _foundInFirestore: false,
+        _permissionDenied: false
+      };
+
+      if (typeof window.wadiaaLookupStudentAccount === "function") {
+        const remote = await window.wadiaaLookupStudentAccount(record);
+        if (remote && typeof remote === "object") {
+          const merged = { ...record, ...remote };
+          if (!merged.studentName || merged.studentName === "—") merged.studentName = qrName || "—";
+          if (!merged.grade || merged.grade === "—") merged.grade = qrGrade || "—";
+          if (!merged.email || merged.email === "—") merged.email = qrEmail || "—";
+          record = merged;
+        }
+      }
+      return record;
     }
 
     function normalizeAuthorizedPersons(raw) {
@@ -1169,10 +1178,10 @@
         readerNoteBar.textContent = "";
         readerNoteBar.classList.remove("show");
       } else if (rec._permissionDenied) {
-        readerNoteBar.textContent = "Firestore رفض قراءة profiles/{uid} للمعلم (permission-denied). تحقق من صلاحيات نفس المدرسة في Firestore Rules.";
+        readerNoteBar.textContent = "Firestore رفض قراءة الملف للمعلم (permission-denied). تحقق من صلاحيات نفس المدرسة في Firestore Rules.";
         readerNoteBar.classList.add("show");
       } else {
-        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في profiles مطابقة للبيانات.";
+        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في قاعدة البيانات مطابقة للبيانات.";
         readerNoteBar.classList.add("show");
       }
 
@@ -1472,8 +1481,7 @@
       offscreenCanvas.height = h;
       offscreenCtx.drawImage(img, 0, 0, w, h);
 
-      const modes = ["dontInvert", "attemptBoth"];
-      for (const mode of modes) {
+      for (const mode of ["dontInvert", "attemptBoth"]) {
         const data = offscreenCtx.getImageData(0, 0, w, h);
         const res = jsQR(data.data, w, h, { inversionAttempts: mode });
         if (res && res.data) return res.data;
