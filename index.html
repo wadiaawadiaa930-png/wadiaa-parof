@@ -910,7 +910,7 @@
     }
 
     async function sendParentAttendanceEmail(logRef, params, badgeEl) {
-      const guardianEmail = String(params.to_email || "").trim();
+      const guardianEmail = String(params.parentEmail || params.to_email || "").trim();
       if (!isValidEmail(guardianEmail)) {
         setRowMailStatus(badgeEl, "failed", "بريد غير صالح");
         await setDoc(logRef, { emailStatus: "failed", emailError: "invalid_or_missing_email" }, { merge: true }).catch(() => {});
@@ -921,11 +921,26 @@
         await setDoc(logRef, { emailStatus: "failed", emailError: "missing_emailjs_config" }, { merge: true }).catch(() => {});
         return;
       }
+      const templateParams = {
+        parentEmail: guardianEmail,
+        to_email: guardianEmail,
+        email: guardianEmail,
+        student_name: params.student_name,
+        status: params.status,
+        school_num: params.school_num || "",
+        name: params.name || "تطبيق وديعة",
+        time: params.time,
+        date_str: params.date_str,
+        time_str: params.time_str,
+        timestamp: params.timestamp,
+        message: params.message || `${params.status} للتلميذ ${params.student_name} بتاريخ ${params.timestamp}`
+      };
       try {
-        await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, params);
+        await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, templateParams);
         setRowMailStatus(badgeEl, "sent");
         await setDoc(logRef, { emailStatus: "sent", emailSentAt: serverTimestamp() }, { merge: true }).catch(() => {});
       } catch (err) {
+        console.error("EmailJS send error:", err);
         setRowMailStatus(badgeEl, "failed", "إرسال");
         await setDoc(logRef, { emailStatus: "failed", emailError: String(err?.text || err?.message || "send_error") }, { merge: true }).catch(() => {});
       }
@@ -971,15 +986,20 @@
       document.getElementById("att-logs").prepend(row);
       const mailBadge = row.querySelector(".mail-status");
 
+      const teacherLabel = [teacher.firstName, teacher.lastName].filter(Boolean).join(" ").trim() || "تطبيق وديعة";
       sendParentAttendanceEmail(logRef, {
+        parentEmail: guardianEmail,
         to_email: guardianEmail,
         email: guardianEmail,
         student_name: fullName,
+        status: actionLabel,
         school_num: schoolNum,
-        action_type: actionLabel,
+        name: teacherLabel,
+        time: dt.full,
         date_str: dt.dateStr,
         time_str: dt.timeStr,
-        timestamp: dt.full
+        timestamp: dt.full,
+        message: `${actionLabel} للتلميذ ${fullName} بتاريخ ${dt.full}`
       }, mailBadge);
     }
 
