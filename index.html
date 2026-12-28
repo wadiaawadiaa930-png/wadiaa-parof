@@ -36,13 +36,13 @@
       position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-16px);
       z-index: 30000; background: var(--navy); color: #fff; border: 1.5px solid var(--teal);
       border-radius: 12px; padding: 10px 18px; font-size: 13px; font-weight: 800;
-      opacity: 0; pointer-events: none; transition: all 0.2s ease;
+      opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: nowrap;
     }
     .verified-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .screen { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 18px; }
     .card {
-      width: 100%; max-width: 500px; background: var(--card); border: 1px solid var(--border);
+      width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 18px 42px rgba(11, 45, 77, 0.10);
     }
     .header {
@@ -62,12 +62,6 @@
     .led { width: 9px; height: 9px; border-radius: 999px; background: #dc2626; }
     .chip.ok { background: #e8f5f2; border-color: var(--green); color: #15803d; }
     .chip.ok .led { background: var(--green); }
-
-    .meta-strip {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #f4f8fc;
-      border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; font-size: 12.5px;
-    }
-    .meta-strip .full { grid-column: 1 / -1; }
 
     .app-tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--bg);
@@ -90,13 +84,14 @@
     video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
     .row-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .row-btns-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .btn {
-      padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
-      color: var(--navy); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+      padding: 10px 10px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
+      color: var(--navy); font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+      text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
     }
     .btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
     .btn.teal { background: var(--teal); color: #fff; border-color: var(--teal); }
-    .btn.green { background: var(--green); color: #fff; border-color: var(--green); }
     .btn.danger { background: #b91c1c; color: #fff; border-color: #b91c1c; }
 
     .feedback { padding: 10px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 800; text-align: center; display: none; margin-bottom: 10px; }
@@ -104,11 +99,14 @@
     .feedback.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .feedback.info { display: block; background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 
-    .logs { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+    .logs { display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto; }
     .log-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; background: #f8fafc; font-size: 12.5px;
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #f8fafc; font-size: 12.5px;
     }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .badge.entry { background: #dcfce7; color: #15803d; }
+    .badge.exit { background: #dbeafe; color: #1d4ed8; }
 
     .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: var(--bg); flex-direction: column; }
     .file-page.active { display: flex; }
@@ -123,7 +121,12 @@
 
     .modal { display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(7, 31, 54, 0.58); align-items: center; justify-content: center; padding: 16px; }
     .modal.open { display: flex; }
-    .modal-card { width: 100%; max-width: 400px; background: #fff; border-radius: 18px; padding: 18px; border: 1px solid var(--border); max-height: 90vh; overflow-y: auto; }
+    .modal-card { width: 100%; max-width: 410px; background: #fff; border-radius: 18px; padding: 18px; border: 1px solid var(--border); max-height: 90vh; overflow-y: auto; }
+    .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .profile-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .profile-item.full { grid-column: 1 / -1; }
+    .profile-label { font-size: 11px; color: var(--muted); font-weight: 700; display: block; }
+    .profile-val { font-size: 13px; font-weight: 800; color: var(--navy); }
     .f { margin-bottom: 10px; }
     .f label { display: block; font-size: 12px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
     .f input, .f select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); font-family: inherit; }
@@ -145,12 +148,6 @@
         </button>
       </header>
 
-      <section class="meta-strip">
-        <div>المدرسة: <strong id="meta-school">—</strong></div>
-        <div>PIN: <strong id="meta-pin">—</strong></div>
-        <div class="full">البريد الموحّد: <strong id="meta-email" dir="ltr">—</strong></div>
-      </section>
-
       <nav class="app-tabs">
         <button id="tab-files" class="tab-btn active" type="button">ملفات التلاميذ (وديعة)</button>
         <button id="tab-attendance" class="tab-btn" type="button">المنبه / الحضور والانصراف</button>
@@ -163,24 +160,22 @@
         </div>
         <div class="row-btns">
           <button id="btn-files-cam" class="btn primary" type="button">مسح بطاقة بالكاميرا</button>
-          <label for="gallery-input" class="btn teal" style="text-align:center;line-height:1.6;">اختيار من المعرض</label>
+          <label for="gallery-files-input" class="btn teal">المعرض</label>
         </div>
-        <input id="gallery-input" type="file" accept="image/*" class="hidden" />
+        <input id="gallery-files-input" type="file" accept="image/*" class="hidden" />
       </section>
 
-      <!-- تبويب 2: المنبه / الحضور والانصراف -->
+      <!-- تبويب 2: المنبه / الحضور والانصراف (تلقائي: دخول ثم خروج) -->
       <section id="panel-attendance" class="panel">
-        <div class="row-btns">
-          <button id="mode-entry" class="btn green" type="button">وضع الدخول (Entry)</button>
-          <button id="mode-exit" class="btn primary" type="button">وضع الخروج (Exit)</button>
-        </div>
         <div id="att-cam-box" class="cam-box">
           <video id="att-video" playsinline muted></video>
         </div>
-        <div class="row-btns">
-          <button id="btn-att-start" class="btn primary" type="button">تشغيل الماسح المستمر</button>
+        <div class="row-btns-3">
+          <button id="btn-att-start" class="btn primary" type="button">تشغيل مستمر</button>
           <button id="btn-att-stop" class="btn danger" type="button">إيقاف الكاميرا</button>
+          <label for="gallery-att-input" class="btn teal">المعرض</label>
         </div>
+        <input id="gallery-att-input" type="file" accept="image/*" class="hidden" />
         <div id="att-logs" class="logs"></div>
       </section>
 
@@ -220,26 +215,30 @@
     </div>
   </section>
 
-  <!-- نافذة حساب المعلم الموحّد -->
+  <!-- نافذة حساب المعلم -->
   <div id="auth-modal" class="modal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h2 style="margin:0;font-size:16px;color:var(--navy);">حساب المعلم الموحّد</h2>
+        <h2 style="margin:0;font-size:16px;color:var(--navy);">حساب المعلم</h2>
         <button id="btn-close-auth" class="btn" type="button">إغلاق</button>
       </div>
 
       <div id="auth-session" class="hidden">
-        <div class="meta-strip">
-          <div>المدرسة: <strong id="s-school">—</strong></div>
-          <div>PIN: <strong id="s-pin">—</strong></div>
-          <div class="full">البريد: <strong id="s-email" dir="ltr">—</strong></div>
+        <div class="profile-grid">
+          <div class="profile-item"><span class="profile-label">الاسم</span><strong id="p-first" class="profile-val">—</strong></div>
+          <div class="profile-item"><span class="profile-label">اللقب</span><strong id="p-last" class="profile-val">—</strong></div>
+          <div class="profile-item"><span class="profile-label">المستوى</span><strong id="p-section" class="profile-val">—</strong></div>
+          <div class="profile-item"><span class="profile-label">الصفة</span><strong class="profile-val">معلم</strong></div>
+          <div class="profile-item"><span class="profile-label">رقم المدرسة</span><strong id="p-school" class="profile-val" dir="ltr">—</strong></div>
+          <div class="profile-item"><span class="profile-label">PIN</span><strong id="p-pin" class="profile-val" dir="ltr">—</strong></div>
+          <div class="profile-item full"><span class="profile-label">البريد الإلكتروني</span><strong id="p-email" class="profile-val" dir="ltr">—</strong></div>
         </div>
         <div class="f">
-          <label for="cfg-school">رقم المدرسة (يُشارك مع تطبيق المنبه)</label>
+          <label for="cfg-school">رقم المدرسة</label>
           <input id="cfg-school" type="text" inputmode="numeric" dir="ltr" />
         </div>
         <div class="f">
-          <label for="cfg-pin">رقم PIN (يُشارك مع تطبيق المنبه)</label>
+          <label for="cfg-pin">رقم PIN</label>
           <input id="cfg-pin" type="text" inputmode="numeric" dir="ltr" />
         </div>
         <button id="btn-save-cfg" class="btn teal" style="width:100%;margin-bottom:8px;" type="button">حفظ ومزامنة الحساب</button>
@@ -259,6 +258,16 @@
         <form id="form-signup" class="hidden">
           <div class="f"><label>الاسم</label><input id="r-first" type="text" required /></div>
           <div class="f"><label>اللقب</label><input id="r-last" type="text" required /></div>
+          <div class="f"><label>المستوى الدراسي</label>
+            <select id="r-section" required>
+              <option value="تحضيري">تحضيري</option>
+              <option value="السنة الأولى">السنة الأولى</option>
+              <option value="السنة الثانية">السنة الثانية</option>
+              <option value="السنة الثالثة">السنة الثالثة</option>
+              <option value="السنة الرابعة">السنة الرابعة</option>
+              <option value="السنة الخامسة">السنة الخامسة</option>
+            </select>
+          </div>
           <div class="f"><label>رقم المدرسة</label><input id="r-school" type="text" inputmode="numeric" required /></div>
           <div class="f"><label>رقم PIN</label><input id="r-pin" type="text" inputmode="numeric" required /></div>
           <div class="f"><label>البريد الإلكتروني</label><input id="r-email" type="email" required /></div>
@@ -299,19 +308,17 @@
       measurementId: "G-JP83NJ1CK3"
     };
 
-    const app = getApps().find((a) => a.name === "wadiaa-teacher-unified")
-      || initializeApp(firebaseConfig, "wadiaa-teacher-unified");
+    const app = getApps().find((a) => a.name === "wadiaa-teacher-app")
+      || initializeApp(firebaseConfig, "wadiaa-teacher-app");
     const auth = getAuth(app);
     const db = getFirestore(app);
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
-    const ALLOWED_TEACHER_UID = String(window.WADIAA_ALLOWED_TEACHER_UID || "").trim();
     const CRYPTO_CFG = { header: "9", passphrase: "WADIAA_ULTRA_SECURE_2026_KEY", salt: "WADIAA_SALT_V1" };
 
     let currentUser = null;
     let unsubUser = null;
-    let teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "" };
-    let mode = "entry";
+    let teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "", section: "" };
     let activeStream = null;
     let scanTimer = null;
     let scanning = false;
@@ -321,6 +328,23 @@
     const feedbackEl = document.getElementById("feedback");
     const authModal = document.getElementById("auth-modal");
     const greenFlash = document.getElementById("green-flash");
+
+    function normalizeEmailKey(email) {
+      return String(email || "").trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
+    }
+
+    function getDayKey(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateTimeExact(d = new Date()) {
+      const dateStr = d.toLocaleDateString("ar-DZ", { year: "numeric", month: "2-digit", day: "2-digit" });
+      const timeStr = d.toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+      return { dateStr, timeStr, full: `${dateStr} — ${timeStr}` };
+    }
 
     function showFeedback(msg, kind = "info") {
       feedbackEl.textContent = msg;
@@ -334,12 +358,12 @@
     }
 
     function syncTeacherUI() {
-      document.getElementById("meta-school").textContent = teacher.schoolNum || "—";
-      document.getElementById("meta-pin").textContent = teacher.pin || "—";
-      document.getElementById("meta-email").textContent = teacher.email || "—";
-      document.getElementById("s-school").textContent = teacher.schoolNum || "—";
-      document.getElementById("s-pin").textContent = teacher.pin || "—";
-      document.getElementById("s-email").textContent = teacher.email || "—";
+      document.getElementById("p-first").textContent = teacher.firstName || "—";
+      document.getElementById("p-last").textContent = teacher.lastName || "—";
+      document.getElementById("p-section").textContent = teacher.section || "—";
+      document.getElementById("p-school").textContent = teacher.schoolNum || "—";
+      document.getElementById("p-pin").textContent = teacher.pin || "—";
+      document.getElementById("p-email").textContent = teacher.email || "—";
       document.getElementById("cfg-school").value = teacher.schoolNum || "";
       document.getElementById("cfg-pin").value = teacher.pin || "";
 
@@ -443,35 +467,89 @@
       document.getElementById("file-page").classList.add("active");
     }
 
+    async function resolveAutoAction(studentKey, dayKey) {
+      const stateRef = doc(db, "attendance_daily_state", `${teacher.schoolNum}_${dayKey}_${studentKey}`);
+      let lastAction = "";
+      try {
+        const snap = await getDoc(stateRef);
+        if (snap.exists()) lastAction = String((snap.data() || {}).lastAction || "");
+      } catch (_) {}
+      const action = lastAction === "entry" ? "exit" : "entry";
+      await setDoc(stateRef, {
+        schoolNum: teacher.schoolNum,
+        studentKey,
+        dayKey,
+        lastAction: action,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      return action;
+    }
+
     async function handleAttendanceScan(raw) {
       const now = Date.now();
-      if (now - (seenScans.get(raw) || 0) < 5000) return;
+      if (now - (seenScans.get(raw) || 0) < 4000) return;
+
       const payload = await decodePayload(raw);
       if (!payload) return showFeedback("تعذر فك تشفير البطاقة.", "err");
+
       const student = await lookupStudent(payload);
-      const logId = `${teacher.schoolNum}_${student.studentNum || "x"}_${now}`;
+      const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
+        || student.studentName || payload.t || "تلميذ";
+      const studentKey = String(student.studentNum || payload.i || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      const dayKey = getDayKey(new Date());
+      const dt = formatDateTimeExact(new Date());
+
+      const action = await resolveAutoAction(studentKey, dayKey);
+      const actionLabel = action === "entry" ? "تسجيل دخول" : "تسجيل خروج";
+
+      const logId = `${teacher.schoolNum}_${studentKey}_${now}`;
       await setDoc(doc(db, "attendance_logs", logId), {
-        teacherUid: currentUser.uid, teacherEmail: teacher.email,
-        schoolNum: teacher.schoolNum, studentNum: student.studentNum || "",
-        studentName: student.studentName || "", guardianEmail: student.guardianEmail || student.email || "",
-        action: mode, createdAt: serverTimestamp()
+        teacherUid: currentUser.uid,
+        teacherEmail: teacher.email,
+        schoolNum: teacher.schoolNum,
+        studentNum: student.studentNum || "",
+        studentName: fullName,
+        guardianEmail: student.guardianEmail || student.email || "",
+        action,
+        dateStr: dt.dateStr,
+        timeStr: dt.timeStr,
+        createdAt: serverTimestamp()
       });
-      if (student.guardianEmail && window.emailjs && !EMAILJS_CFG.publicKey.startsWith("YOUR_")) {
+
+      const guardianEmail = String(student.guardianEmail || student.email || "").trim();
+      if (guardianEmail && window.emailjs && !EMAILJS_CFG.publicKey.startsWith("YOUR_")) {
         await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, {
-          to_email: student.guardianEmail,
-          student_name: student.studentName || "تلميذ",
+          to_email: guardianEmail,
+          student_name: fullName,
           school_num: teacher.schoolNum,
-          action_type: mode === "entry" ? "دخول" : "انصراف",
-          timestamp: new Date().toLocaleString("ar-DZ")
+          action_type: actionLabel,
+          date_str: dt.dateStr,
+          time_str: dt.timeStr,
+          timestamp: dt.full
         }).catch(() => {});
       }
+
       seenScans.set(raw, now);
       flashGreen(document.getElementById("att-cam-box"));
-      showFeedback(`تم ${mode === "entry" ? "تسجيل الدخول" : "تسجيل الخروج"}: ${student.studentName || "تلميذ"}`, "ok");
+      showFeedback(`${actionLabel} — ${fullName} (${dt.full})`, "ok");
+
       const row = document.createElement("div");
       row.className = "log-row";
-      row.innerHTML = `<strong>${student.studentName || "تلميذ"}</strong><span>${mode === "entry" ? "دخول" : "انصراف"}</span>`;
+      row.innerHTML = `
+        <div><strong>${fullName}</strong><div style="color:var(--muted);font-size:11px;">${dt.full}</div></div>
+        <span class="badge ${action}">${action === "entry" ? "دخول" : "انصراف"}</span>
+      `;
       document.getElementById("att-logs").prepend(row);
+    }
+
+    async function decodeImageFile(file) {
+      const bmp = await createImageBitmap(file);
+      const c = document.createElement("canvas");
+      c.width = bmp.width; c.height = bmp.height;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(bmp, 0, 0);
+      bmp.close?.();
+      return jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "attemptBoth" })?.data || null;
     }
 
     async function startCamera(videoId, boxId, isAttendance) {
@@ -500,8 +578,7 @@
           if (!raw) {
             canvas.width = video.videoWidth; canvas.height = video.videoHeight;
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            raw = jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" })?.data || null;
+            raw = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" })?.data || null;
           }
           if (raw) {
             busy = true;
@@ -541,8 +618,6 @@
       document.getElementById("panel-files").classList.remove("active");
     });
 
-    document.getElementById("mode-entry").addEventListener("click", () => { mode = "entry"; showFeedback("الوضع الحالي: تسجيل دخول", "info"); });
-    document.getElementById("mode-exit").addEventListener("click", () => { mode = "exit"; showFeedback("الوضع الحالي: تسجيل خروج", "info"); });
     document.getElementById("btn-files-cam").addEventListener("click", () => startCamera("files-video", "files-cam-box", false));
     document.getElementById("btn-att-start").addEventListener("click", () => startCamera("att-video", "att-cam-box", true));
     document.getElementById("btn-att-stop").addEventListener("click", stopCam);
@@ -551,18 +626,22 @@
       document.getElementById("main-screen").classList.remove("hidden");
     });
 
-    document.getElementById("gallery-input").addEventListener("change", async (e) => {
+    document.getElementById("gallery-files-input").addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
       if (!f || !currentUser?.emailVerified) return;
-      const bmp = await createImageBitmap(f);
-      const c = document.createElement("canvas");
-      c.width = bmp.width; c.height = bmp.height;
-      const ctx = c.getContext("2d"); ctx.drawImage(bmp, 0, 0);
-      const raw = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "attemptBoth" })?.data;
+      const raw = await decodeImageFile(f);
       if (!raw) return showFeedback("لم يتم العثور على QR في الصورة.", "err");
       const payload = await decodePayload(raw);
       if (!payload) return showFeedback("تعذر فك تشفير البطاقة.", "err");
       openFileReader(raw, payload, await lookupStudent(payload));
+    });
+
+    document.getElementById("gallery-att-input").addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f || !currentUser?.emailVerified) return;
+      const raw = await decodeImageFile(f);
+      if (!raw) return showFeedback("لم يتم العثور على QR في الصورة.", "err");
+      await handleAttendanceScan(raw);
     });
 
     document.getElementById("btn-open-auth").addEventListener("click", () => authModal.classList.add("open"));
@@ -582,8 +661,7 @@
 
     document.getElementById("form-login").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const cred = await signInWithEmailAndPassword(auth, document.getElementById("l-email").value.trim().toLowerCase(), document.getElementById("l-pass").value);
-      if (ALLOWED_TEACHER_UID && cred.user.uid !== ALLOWED_TEACHER_UID) { await signOut(auth); return; }
+      await signInWithEmailAndPassword(auth, document.getElementById("l-email").value.trim().toLowerCase(), document.getElementById("l-pass").value);
       authModal.classList.remove("open");
     });
 
@@ -594,11 +672,13 @@
       const pin = document.getElementById("r-pin").value.replace(/[^0-9]/g, "");
       const firstName = document.getElementById("r-first").value.trim();
       const lastName = document.getElementById("r-last").value.trim();
+      const section = document.getElementById("r-section").value;
       const cred = await createUserWithEmailAndPassword(auth, email, document.getElementById("r-pass").value);
       await sendEmailVerification(cred.user).catch(() => {});
-      const payload = { uid: cred.user.uid, email, firstName, lastName, schoolNum, pin, appRole: "teacher", updatedAt: Date.now() };
+      const payload = { uid: cred.user.uid, email, firstName, lastName, section, schoolNum, pin, appRole: "teacher", updatedAt: Date.now() };
       await setDoc(doc(db, "users", cred.user.uid), payload, { merge: true });
       await setDoc(doc(db, "school_teachers", cred.user.uid), payload, { merge: true });
+      await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), { uid: cred.user.uid, email, schoolNum, pin, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
       document.getElementById("auth-msg").textContent = "تم إنشاء الحساب وإرسال رابط التفعيل.";
       document.getElementById("auth-msg").className = "feedback ok";
     });
@@ -607,10 +687,14 @@
       if (!currentUser) return;
       const schoolNum = document.getElementById("cfg-school").value.replace(/[^0-9]/g, "");
       const pin = document.getElementById("cfg-pin").value.replace(/[^0-9]/g, "");
+      const email = currentUser.email || "";
       const payload = { schoolNum, pin, appRole: "teacher", updatedAt: Date.now() };
       await setDoc(doc(db, "users", currentUser.uid), payload, { merge: true });
-      await setDoc(doc(db, "school_teachers", currentUser.uid), { ...payload, uid: currentUser.uid, email: currentUser.email || "" }, { merge: true });
-      document.getElementById("auth-msg").textContent = "تمت المزامنة مع تطبيق المنبه.";
+      await setDoc(doc(db, "school_teachers", currentUser.uid), { ...payload, uid: currentUser.uid, email }, { merge: true });
+      if (email) {
+        await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), { uid: currentUser.uid, email, schoolNum, pin, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
+      }
+      document.getElementById("auth-msg").textContent = "تم حفظ ومزامنة حساب المعلم.";
       document.getElementById("auth-msg").className = "feedback ok";
     });
 
@@ -621,13 +705,15 @@
       authModal.classList.remove("open");
     });
 
-    onAuthStateChanged(auth, async (user) => {
+    onAuthStateChanged(auth, (user) => {
       if (unsubUser) { unsubUser(); unsubUser = null; }
-      if (user && ALLOWED_TEACHER_UID && user.uid !== ALLOWED_TEACHER_UID) { await signOut(auth); return; }
       currentUser = user || null;
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
-      if (!user) { teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "" }; return syncTeacherUI(); }
+      if (!user) {
+        teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "", section: "" };
+        return syncTeacherUI();
+      }
       teacher.email = user.email || "";
       unsubUser = onSnapshot(doc(db, "users", user.uid), (snap) => {
         const d = snap.exists() ? snap.data() : {};
@@ -636,7 +722,8 @@
           schoolNum: String(d.schoolNum || "").replace(/[^0-9]/g, ""),
           pin: String(d.pin || "").replace(/[^0-9]/g, ""),
           firstName: d.firstName || "",
-          lastName: d.lastName || ""
+          lastName: d.lastName || "",
+          section: d.section || ""
         };
         syncTeacherUI();
       });
