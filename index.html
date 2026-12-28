@@ -1361,19 +1361,6 @@
       const claim = await validateAndClaimSchoolPin(currentUser.uid, nextSchool, nextPin);
       if (!claim.ok) return showAuthMsg(claim.error, true);
 
-      const oldSchool = cleanDigits(teacher.schoolNum);
-      const oldPin = normalizePin(teacher.pin);
-      if (oldSchool && oldPin && (oldSchool !== claim.schoolNum || oldPin !== claim.pin)) {
-        const oldKey = pinKey(oldSchool, oldPin);
-        const oldSnap = await getDoc(doc(db, "pins", oldKey)).catch(() => null);
-        if (oldSnap?.exists() && oldSnap.data()?.uid === currentUser.uid) {
-          await setDoc(doc(db, "freed_pins", oldKey), {
-            schoolNum: oldSchool, pin: oldPin, previousOwnerUid: currentUser.uid, freedAt: Date.now()
-          }, { merge: true }).catch(() => {});
-          await deleteDoc(doc(db, "pins", oldKey)).catch(() => {});
-        }
-      }
-
       const payload = {
         firstName, lastName, section, subject, role,
         schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
