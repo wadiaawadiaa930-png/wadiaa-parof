@@ -152,13 +152,16 @@
       background: #e8f5f2; color: #065f46; border: 1px solid #6ee7b7; line-height: 1.3;
     }
 
-    /* الأشخاص المخولون — بنفس أسلوب الأيقونات والبطاقات المرجعية */
+    /* الأشخاص المخولون — مرصوفون جنباً إلى جنب مثل الأيقونات */
     .auth-section-card {
       background: #f3faf8; border: 1px solid #99f6e4; border-radius: 20px;
       padding: 14px; display: flex; flex-direction: column; gap: 10px;
     }
-    .auth-cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .auth-cards-grid {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch;
+    }
     .auth-person-tile {
+      flex: 1 1 calc(50% - 4px); min-width: 130px;
       background: #ffffff; border: 1px solid #5eead4; border-radius: var(--radius-sm);
       padding: 11px 8px; min-height: 88px; text-align: center; text-decoration: none; color: var(--navy);
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
@@ -212,7 +215,9 @@
     .hidden { display: none !important; }
 
     @media (max-width: 600px) {
-      .identity-grid, .parents-grid-3, .parents-grid-2, .medical-grid-top, .medical-grid-bottom, .auth-cards-grid { grid-template-columns: 1fr; }
+      .identity-grid, .parents-grid-3, .parents-grid-2, .medical-grid-top, .medical-grid-bottom { grid-template-columns: 1fr; }
+      .auth-cards-grid { flex-wrap: nowrap; }
+      .auth-person-tile { flex: 1 1 0; min-width: 0; }
       .contact-icons-grid > .contact-tile { flex: 1 1 calc(50% - 4px); }
     }
   </style>
