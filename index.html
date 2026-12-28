@@ -244,6 +244,7 @@
       padding: 18px 16px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
       display: flex; flex-direction: column; gap: 12px;
     }
+    .dossier-card.identity { border-color: #b8d4ea; background: linear-gradient(180deg, #ffffff 0%, #f5f9fd 100%); }
     .dossier-card.medical { background: #fdf6f8; border-color: #f3d4dc; }
     .dossier-section-title { margin: 0; font-size: 15px; font-weight: 800; color: #0f2235; text-align: right; }
     .dossier-card.medical .dossier-section-title { color: #8b2643; }
@@ -259,6 +260,8 @@
     .frozen-field.ltr { direction: ltr; justify-content: flex-end; font-family: 'Inter', 'Tajawal', sans-serif; }
     .frozen-field.pill-half { width: 52%; margin-right: auto; justify-content: center; text-align: center; }
     .dossier-card.medical .frozen-field { background: #ffffff; border-color: #efd4dc; color: #1f2937; }
+    .identity-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 440px) { .identity-grid-2 { grid-template-columns: 1fr; } }
 
     .authorized-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .authorized-person-card {
@@ -585,11 +588,31 @@
       <div class="child-reader-container">
         <div id="reader-note-bar" class="reader-note-bar"></div>
 
-        <section id="student-identity-card" class="dossier-card">
+        <!-- الخانة 1: هوية التلميذ -->
+        <section id="student-identity-card" class="dossier-card identity">
           <h3 class="dossier-section-title">هوية التلميذ</h3>
-          <div id="val-student-identity" class="frozen-field">—</div>
+          <div class="identity-grid-2">
+            <div>
+              <div class="dossier-field-label">الاسم</div>
+              <div id="val-student-first-name" class="frozen-field">—</div>
+            </div>
+            <div>
+              <div class="dossier-field-label">اللقب</div>
+              <div id="val-student-last-name" class="frozen-field">—</div>
+            </div>
+            <div>
+              <div class="dossier-field-label">تاريخ الميلاد</div>
+              <div id="val-student-dob" class="frozen-field ltr">—</div>
+            </div>
+            <div>
+              <div class="dossier-field-label">مكان الولادة</div>
+              <div id="val-student-birthplace" class="frozen-field">—</div>
+            </div>
+          </div>
+          <div id="val-student-identity" class="hidden-view">—</div>
         </section>
 
+        <!-- الخانة 2: بيانات الوالدين -->
         <section class="dossier-card">
           <h3 class="dossier-section-title">بيانات الوالدين</h3>
           <div>
@@ -614,8 +637,9 @@
           </div>
         </section>
 
+        <!-- الخانة 3: البيانات الطبية والنفسية والحسية -->
         <section class="dossier-card medical">
-          <h3 class="dossier-section-title">بيانات التربية والنفسية والحسية</h3>
+          <h3 class="dossier-section-title">بيانات طبية والنفسية والحسية</h3>
           <div>
             <div class="dossier-field-label">فصيلة الدم</div>
             <div id="val-blood-type" class="frozen-field pill-half ltr">—</div>
@@ -638,11 +662,13 @@
           </div>
         </section>
 
+        <!-- الخانة 4: الأشخاص المخولون -->
         <section class="dossier-card">
           <h3 class="dossier-section-title">الأشخاص المخولون</h3>
           <div id="authorized-persons-grid" class="authorized-grid"></div>
         </section>
 
+        <!-- الخانة 5: Contact -->
         <section class="dossier-card">
           <h3 class="dossier-section-title" style="text-align:left;direction:ltr;">Contact</h3>
           <div id="contact-grid-4" class="contact-grid-4">
@@ -830,10 +856,6 @@
     function getAuthorizedSourceEmail() {
       const cached = String(localStorage.getItem(WADIAA_PROTOCOL.SOURCE_EMAIL_KEY) || "").trim().toLowerCase();
       return cached || WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL;
-    }
-
-    function isAuthorizedSourceVerified() {
-      return localStorage.getItem(WADIAA_PROTOCOL.SOURCE_VERIFIED_KEY) === "1";
     }
 
     window.wadiaaSetAuthorizedSourceConfig = function (email, verified) {
@@ -1079,6 +1101,8 @@
       let record = {
         docId,
         preferredCol: qrCol,
+        studentFirstName: "",
+        studentLastName: "",
         studentName: qrName || "—",
         studentNum: qrStudent || "—",
         grade: qrGrade || "—",
@@ -1161,14 +1185,30 @@
       el.classList.toggle("mother", isMother);
     }
 
-    function renderChildDossierReader(rec) {
-      const identityEl = document.getElementById("val-student-identity");
-      const fullName = rec.studentName && rec.studentName !== "—" ? rec.studentName : "ملف التلميذ";
-      const dobText = rec.dob ? `تاريخ الميلاد: ${rec.dob}` : "تاريخ الميلاد: —";
-      const placeText = rec.birthplace && rec.birthplace !== "—" ? `مكان الولادة: ${rec.birthplace}` : "مكان الولادة: —";
+    function splitStudentName(fullName, firstName, lastName) {
+      const f = String(firstName || "").trim();
+      const l = String(lastName || "").trim();
+      if (f || l) return { first: f || "—", last: l || "—" };
+      const clean = String(fullName || "").trim();
+      if (!clean || clean === "—") return { first: "—", last: "—" };
+      const parts = clean.split(/\s+/);
+      return { first: parts[0] || "—", last: parts.slice(1).join(" ") || "—" };
+    }
 
+    function renderChildDossierReader(rec) {
+      const fullName = rec.studentName && rec.studentName !== "—" ? rec.studentName : "ملف التلميذ";
+      const nameParts = splitStudentName(rec.studentName, rec.studentFirstName, rec.studentLastName);
+      const dobText = rec.dob ? String(rec.dob) : "—";
+      const placeText = rec.birthplace && rec.birthplace !== "—" ? String(rec.birthplace) : "—";
+
+      document.getElementById("val-student-first-name").textContent = nameParts.first;
+      document.getElementById("val-student-last-name").textContent = nameParts.last;
+      document.getElementById("val-student-dob").textContent = dobText;
+      document.getElementById("val-student-birthplace").textContent = placeText;
+
+      const identityEl = document.getElementById("val-student-identity");
       if (identityEl) {
-        identityEl.textContent = `${fullName} — ${dobText} — ${placeText}`;
+        identityEl.textContent = `${fullName} — تاريخ الميلاد: ${dobText} — مكان الولادة: ${placeText}`;
       }
 
       applyIdentityBoxPreference();
@@ -1601,6 +1641,8 @@
         || d.studentName || d.fullName || d.name || "";
 
       return {
+        studentFirstName: d.firstName || "",
+        studentLastName: d.lastName || "",
         studentName: fullName,
         grade: d.classNum || d.section || d.gradeLevel || "",
         gender: d.gender || "male",
