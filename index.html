@@ -100,7 +100,7 @@
     .mail-status.sent { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .mail-status.failed { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
-    /* صفحة قراءة ملف التلميذ (مطابقة للصورة المرفقة) */
+    /* صفحة قراءة ملف التلميذ (منظمة بأسلوب تطبيق الأولياء) */
     .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: #eef3f8; flex-direction: column; }
     .file-page.active { display: flex; }
     .topbar {
@@ -184,6 +184,10 @@
     .role-btn { padding: 9px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; color: var(--navy); font-family: inherit; font-weight: 800; cursor: pointer; }
     .role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
     .hidden { display: none !important; }
+
+    @media (max-width: 480px) {
+      .two-col, .auth-cards-grid, .contact-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -200,11 +204,11 @@
       </header>
 
       <nav class="app-tabs">
-        <button id="tab-files" class="tab-btn active" type="button">ملفات التلاميذ</button>
+        <button id="tab-files" class="tab-btn active" type="button">تلاميذ</button>
         <button id="tab-attendance" class="tab-btn" type="button">المنبه / الحضور والانصراف</button>
       </nav>
 
-      <!-- تبويب 1: ملفات التلاميذ -->
+      <!-- تبويب 1: تلاميذ -->
       <section id="panel-files" class="panel active">
         <div id="files-cam-box" class="cam-box">
           <video id="files-video" playsinline muted></video>
@@ -237,7 +241,7 @@
     </main>
   </div>
 
-  <!-- صفحة قراءة ملف التلميذ (مطابقة للصورة المرفقة) -->
+  <!-- صفحة قراءة ملف التلميذ (منظمة بأسلوب تطبيق الأولياء) -->
   <section id="file-page" class="file-page">
     <header class="topbar">
       <div>
@@ -452,6 +456,7 @@
     let unsubUser = null;
     let teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "", section: "", role: "male" };
     let activeStream = null;
+    let activeMode = null; // 'files' | 'att' | null
     let scanTimer = null;
     let scanning = false;
     let busy = false;
@@ -499,6 +504,21 @@
       greenFlash.classList.add("show");
       boxEl?.classList.add("flash");
       setTimeout(() => { greenFlash.classList.remove("show"); boxEl?.classList.remove("flash"); }, 280);
+    }
+
+    function syncScannerButtons() {
+      const filesBtn = document.getElementById("btn-files-scanner");
+      const attBtn = document.getElementById("btn-att-scanner");
+      const filesActive = scanning && activeMode === "files";
+      const attActive = scanning && activeMode === "att";
+
+      filesBtn.textContent = filesActive ? "إغلاق" : "الماسح";
+      filesBtn.classList.toggle("danger", filesActive);
+      filesBtn.classList.toggle("primary", !filesActive);
+
+      attBtn.textContent = attActive ? "إغلاق" : "الماسح";
+      attBtn.classList.toggle("danger", attActive);
+      attBtn.classList.toggle("primary", !attActive);
     }
 
     function parseBirthDate(dobStr) {
@@ -624,10 +644,12 @@
 
     function stopCam() {
       scanning = false;
+      activeMode = null;
       if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
       if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
       document.getElementById("files-cam-box").classList.remove("live");
       document.getElementById("att-cam-box").classList.remove("live");
+      syncScannerButtons();
     }
 
     async function allocateNextPinForSchool(uid, schoolNum) {
@@ -844,6 +866,20 @@
       }
     }
 
+    function resolveGuardianEmail(student, payload) {
+      const authList = Array.isArray(student.authorizedPeople) ? student.authorizedPeople : [];
+      const firstAuthEmail = authList[0]?.email || "";
+      return String(
+        student.guardianEmail
+        || student.email
+        || student.parentEmail
+        || student.fatherEmail
+        || firstAuthEmail
+        || payload.e
+        || ""
+      ).trim();
+    }
+
     async function handleAttendancePayload(raw, payload) {
       const student = await lookupStudent(payload);
       const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
@@ -855,7 +891,7 @@
       const dt = formatDateTimeExact(new Date());
       const action = await resolveAutoAction(schoolNum, studentKey, dayKey);
       const actionLabel = action === "entry" ? "تسجيل دخول" : "تسجيل خروج";
-      const guardianEmail = String(student.guardianEmail || student.email || payload.e || "").trim();
+      const guardianEmail = resolveGuardianEmail(student, payload);
 
       const logRef = doc(db, "attendance_logs", `${schoolNum}_${studentKey}_${Date.now()}`);
       await setDoc(logRef, {
@@ -870,7 +906,7 @@
       const row = document.createElement("div");
       row.className = "log-row";
       row.innerHTML = `
-        <div><strong>${fullName}</strong><div style="color:var(--muted);font-size:11px;">${dt.full}</div></div>
+        <div><strong>${fullName}</strong><div style="color:var(--muted);font-size:11px;">${dt.full}${guardianEmail ? ` • ${guardianEmail}` : ""}</div></div>
         <div class="log-badges">
           <span class="badge ${action}">${action === "entry" ? "دخول" : "انصراف"}</span>
           <span class="mail-status sending">Gmail: جارٍ الإرسال</span>
@@ -881,6 +917,7 @@
 
       sendParentAttendanceEmail(logRef, {
         to_email: guardianEmail,
+        email: guardianEmail,
         student_name: fullName,
         school_num: schoolNum,
         action_type: actionLabel,
@@ -924,11 +961,19 @@
       return jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "attemptBoth" })?.data || null;
     }
 
-    async function startCamera(videoId, boxId, isAttendance) {
+    async function toggleScanner(mode) {
+      if (scanning && activeMode === mode) {
+        stopCam();
+        return;
+      }
       if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
         authModal.classList.add("open");
         return showFeedback("أكمل تسجيل الدخول وتفعيل الحساب أولاً.", "err");
       }
+      const isAttendance = mode === "att";
+      const videoId = isAttendance ? "att-video" : "files-video";
+      const boxId = isAttendance ? "att-cam-box" : "files-cam-box";
+
       stopCam();
       const video = document.getElementById(videoId);
       const box = document.getElementById(boxId);
@@ -940,6 +985,8 @@
       await video.play();
       box.classList.add("live");
       scanning = true;
+      activeMode = mode;
+      syncScannerButtons();
 
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -987,11 +1034,11 @@
       document.getElementById("panel-files").classList.remove("active");
     });
 
-    document.getElementById("btn-files-scanner").addEventListener("click", () => startCamera("files-video", "files-cam-box", false));
+    document.getElementById("btn-files-scanner").addEventListener("click", () => toggleScanner("files"));
     document.getElementById("btn-files-phone-cam").addEventListener("click", () => {
       const inp = document.getElementById("phone-files-input"); inp.value = ""; inp.click();
     });
-    document.getElementById("btn-att-scanner").addEventListener("click", () => startCamera("att-video", "att-cam-box", true));
+    document.getElementById("btn-att-scanner").addEventListener("click", () => toggleScanner("att"));
     document.getElementById("btn-att-phone-cam").addEventListener("click", () => {
       const inp = document.getElementById("phone-att-input"); inp.value = ""; inp.click();
     });
