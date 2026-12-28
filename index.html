@@ -72,15 +72,15 @@
     .cam-box.flash { border-color: #22c55e; box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.35); }
     video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-    .row-btns-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .btn {
-      padding: 10px 8px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
-      color: var(--navy); font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+      padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
+      color: var(--navy); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
     }
     .btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
     .btn.teal { background: var(--teal); color: #fff; border-color: var(--teal); }
     .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-full-scanner { width: 100%; margin-bottom: 10px; }
 
     .feedback { padding: 10px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 800; text-align: center; display: none; margin-bottom: 10px; }
     .feedback.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
@@ -155,17 +155,13 @@
       background: #f3faf8; border: 1px solid #99f6e4; border-radius: 20px;
       padding: 14px; display: flex; flex-direction: column; gap: 10px;
     }
-    .auth-cards-grid {
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch;
-    }
+    .auth-cards-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
     .auth-person-tile {
       flex: 1 1 calc(50% - 4px); min-width: 130px;
       background: #ffffff; border: 1px solid #5eead4; border-radius: var(--radius-sm);
       padding: 11px 8px; min-height: 88px; text-align: center; text-decoration: none; color: var(--navy);
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
     }
-    .auth-person-tile:hover:not(.disabled) { transform: translateY(-1px); border-color: var(--teal); box-shadow: 0 6px 14px rgba(11, 138, 116, 0.12); }
     .auth-person-tile.disabled { opacity: 0.55; pointer-events: none; background: #f8fafc; border-color: var(--border); }
     .auth-rel-pill { background: #ccfbf1; color: #0f766e; font-size: 10.5px; font-weight: 800; padding: 1px 8px; border-radius: 999px; }
     .auth-person-name { font-size: 12.5px; font-weight: 800; color: var(--navy); line-height: 1.25; word-break: break-word; }
@@ -177,9 +173,7 @@
       background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-sm);
       padding: 12px 8px; text-decoration: none; color: var(--navy);
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
     }
-    .contact-tile:hover:not(.disabled) { transform: translateY(-1px); border-color: var(--teal); box-shadow: 0 6px 14px rgba(11, 45, 77, 0.08); }
     .contact-tile.disabled { opacity: 0.42; pointer-events: none; background: #f8fafc; }
     .contact-svg { width: 24px; height: 24px; display: block; flex-shrink: 0; }
     .contact-tile-title { font-size: 11.5px; font-weight: 800; color: var(--navy); font-family: 'Inter', 'Tajawal', sans-serif; line-height: 1.2; }
@@ -197,8 +191,16 @@
 
     .modal { display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(7, 31, 54, 0.58); align-items: center; justify-content: center; padding: 16px; }
     .modal.open { display: flex; }
-    .modal-card { width: 100%; max-width: 415px; background: #fff; border-radius: 18px; padding: 18px; border: 1px solid var(--border); max-height: 90vh; overflow-y: auto; }
-    .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .modal-card { width: 100%; max-width: 425px; background: #fff; border-radius: 18px; padding: 18px; border: 1px solid var(--border); max-height: 90vh; overflow-y: auto; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .modal-head-actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: #f4f7fa; color: var(--navy); font-size: 16px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .profile-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
     .profile-item.full { grid-column: 1 / -1; }
     .profile-label { font-size: 11px; color: var(--muted); font-weight: 700; display: block; }
@@ -209,6 +211,8 @@
     .role-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .role-btn { padding: 9px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; color: var(--navy); font-family: inherit; font-weight: 800; cursor: pointer; }
     .role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
+    .settings-box { border: 1px solid var(--border); background: #f8fafc; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+    .hint-line { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-top: -4px; margin-bottom: 10px; }
     .hidden { display: none !important; }
 
     @media (max-width: 600px) {
@@ -242,13 +246,7 @@
         <div id="files-cam-box" class="cam-box">
           <video id="files-video" playsinline muted></video>
         </div>
-        <div class="row-btns-3">
-          <button id="btn-files-scanner" class="btn primary" type="button">الماسح</button>
-          <label for="gallery-files-input" class="btn teal">المعرض</label>
-          <button id="btn-files-phone-cam" class="btn" type="button">كاميرا الهاتف</button>
-        </div>
-        <input id="gallery-files-input" type="file" accept="image/*" class="hidden" />
-        <input id="phone-files-input" type="file" accept="image/*" capture="environment" class="hidden" />
+        <button id="btn-files-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
       </section>
 
       <!-- تبويب 2: المنبه / الحضور والانصراف -->
@@ -256,13 +254,7 @@
         <div id="att-cam-box" class="cam-box">
           <video id="att-video" playsinline muted></video>
         </div>
-        <div class="row-btns-3">
-          <button id="btn-att-scanner" class="btn primary" type="button">الماسح</button>
-          <label for="gallery-att-input" class="btn teal">المعرض</label>
-          <button id="btn-att-phone-cam" class="btn" type="button">كاميرا الهاتف</button>
-        </div>
-        <input id="gallery-att-input" type="file" accept="image/*" class="hidden" />
-        <input id="phone-att-input" type="file" accept="image/*" capture="environment" class="hidden" />
+        <button id="btn-att-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
         <div id="att-logs" class="logs"></div>
       </section>
 
@@ -367,28 +359,51 @@
   <!-- نافذة حساب المعلم / المعلمة -->
   <div id="auth-modal" class="modal" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="modal-head">
         <h2 id="auth-modal-title" style="margin:0;font-size:16px;color:var(--navy);">حساب المعلم</h2>
-        <button id="btn-close-auth" class="btn" type="button">إغلاق</button>
+        <div class="modal-head-actions">
+          <button id="btn-toggle-settings" class="icon-btn hidden" type="button" title="إعدادات الحساب" aria-label="إعدادات الحساب">⚙️</button>
+          <button id="btn-close-auth" class="btn" type="button">إغلاق</button>
+        </div>
       </div>
 
       <div id="auth-session" class="hidden">
         <div class="profile-grid">
           <div class="profile-item"><span class="profile-label">الاسم</span><strong id="p-first" class="profile-val">—</strong></div>
           <div class="profile-item"><span class="profile-label">اللقب</span><strong id="p-last" class="profile-val">—</strong></div>
-          <div class="profile-item"><span class="profile-label">المستوى</span><strong id="p-section" class="profile-val">—</strong></div>
+          <div class="profile-item"><span class="profile-label">المستوى الدراسي</span><strong id="p-section" class="profile-val">—</strong></div>
           <div class="profile-item"><span class="profile-label">الصفة</span><strong id="p-role" class="profile-val">معلم</strong></div>
           <div class="profile-item"><span class="profile-label">رقم المدرسة</span><strong id="p-school" class="profile-val" dir="ltr">—</strong></div>
           <div class="profile-item"><span class="profile-label">PIN</span><strong id="p-pin" class="profile-val" dir="ltr">—</strong></div>
-          <div class="profile-item full"><span class="profile-label">البريد الإلكتروني</span><strong id="p-email" class="profile-val" dir="ltr">—</strong></div>
         </div>
-        <div class="f">
-          <label for="cfg-pin">تغيير PIN (يجب ألا يتطابق مع PIN آخر في المدرسة)</label>
-          <input id="cfg-pin" type="text" inputmode="numeric" dir="ltr" />
+
+        <div id="account-settings-panel" class="settings-box hidden">
+          <div class="role-row">
+            <button id="btn-edit-role-male" type="button" class="role-btn active">معلم</button>
+            <button id="btn-edit-role-female" type="button" class="role-btn">معلمة</button>
+          </div>
+          <input id="e-role" type="hidden" value="male" />
+          <div class="f"><label for="e-first">الاسم</label><input id="e-first" type="text" required /></div>
+          <div class="f"><label for="e-last">اللقب</label><input id="e-last" type="text" required /></div>
+          <div class="f">
+            <label for="e-section">المستوى الدراسي</label>
+            <select id="e-section">
+              <option value="تحضيري">تحضيري</option>
+              <option value="السنة الأولى">السنة الأولى</option>
+              <option value="السنة الثانية">السنة الثانية</option>
+              <option value="السنة الثالثة">السنة الثالثة</option>
+              <option value="السنة الرابعة">السنة الرابعة</option>
+              <option value="السنة الخامسة">السنة الخامسة</option>
+            </select>
+          </div>
+          <div class="f"><label for="e-school">رقم المدرسة</label><input id="e-school" type="text" inputmode="numeric" dir="ltr" required /></div>
+          <div class="f"><label for="e-pin">رقم PIN (مرتبط برقم المدرسة)</label><input id="e-pin" type="text" inputmode="numeric" dir="ltr" required /></div>
+          <div class="hint-line">يجب ألا يطابق PIN رقم المدرسة، وأن يكون غير مستعمل أو ضمن الأرقام المحرّرة في المدرسة المختارة.</div>
+          <button id="btn-save-settings" class="btn teal" style="width:100%;" type="button">حفظ الإعدادات</button>
         </div>
-        <button id="btn-save-pin" class="btn teal" style="width:100%;margin-bottom:8px;" type="button">اعتماد PIN الجديد</button>
-        <button id="btn-logout" class="btn" style="width:100%;margin-bottom:8px;" type="button">تسجيل الخروج</button>
-        <button id="btn-delete-account" class="btn danger" style="width:100%;" type="button">حذف الحساب وتحرير PIN</button>
+
+        <button id="btn-delete-account" class="btn danger" style="width:100%;margin-bottom:8px;" type="button">حذف الحساب وتحرير الـ PIN</button>
+        <button id="btn-logout" class="btn" style="width:100%;" type="button">تسجيل خروج</button>
       </div>
 
       <div id="auth-forms">
@@ -538,11 +553,11 @@
       const filesActive = scanning && activeMode === "files";
       const attActive = scanning && activeMode === "att";
 
-      filesBtn.textContent = filesActive ? "إغلاق" : "الماسح";
+      filesBtn.textContent = filesActive ? "إغلاق الماسح" : "الماسح";
       filesBtn.classList.toggle("danger", filesActive);
       filesBtn.classList.toggle("primary", !filesActive);
 
-      attBtn.textContent = attActive ? "إغلاق" : "الماسح";
+      attBtn.textContent = attActive ? "إغلاق الماسح" : "الماسح";
       attBtn.classList.toggle("danger", attActive);
       attBtn.classList.toggle("primary", !attActive);
     }
@@ -667,6 +682,18 @@
       document.getElementById("p-role").textContent = roleLabel;
     }
 
+    function syncEditFormFromTeacher() {
+      const isFemale = teacher.role === "female";
+      document.getElementById("e-role").value = isFemale ? "female" : "male";
+      document.getElementById("btn-edit-role-male").classList.toggle("active", !isFemale);
+      document.getElementById("btn-edit-role-female").classList.toggle("active", isFemale);
+      document.getElementById("e-first").value = teacher.firstName || "";
+      document.getElementById("e-last").value = teacher.lastName || "";
+      document.getElementById("e-section").value = teacher.section || "تحضيري";
+      document.getElementById("e-school").value = teacher.schoolNum || "";
+      document.getElementById("e-pin").value = teacher.pin || "";
+    }
+
     function syncTeacherUI() {
       applyDynamicRoleBranding();
       document.getElementById("p-first").textContent = teacher.firstName || "—";
@@ -674,13 +701,13 @@
       document.getElementById("p-section").textContent = teacher.section || "—";
       document.getElementById("p-school").textContent = teacher.schoolNum || "—";
       document.getElementById("p-pin").textContent = teacher.pin || "—";
-      document.getElementById("p-email").textContent = teacher.email || "—";
-      document.getElementById("cfg-pin").value = teacher.pin || "";
+      syncEditFormFromTeacher();
 
       const chip = document.getElementById("btn-open-auth");
       const ok = Boolean(currentUser && currentUser.emailVerified);
       chip.classList.toggle("ok", ok);
       document.getElementById("auth-chip-text").textContent = currentUser ? (ok ? "متصل" : "تفعيل") : "الحساب";
+      document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser);
     }
 
     function stopCam() {
@@ -698,15 +725,54 @@
       const counterRef = doc(db, "counters", sClean);
       return runTransaction(db, async (tx) => {
         const snap = await tx.get(counterRef);
-        const nextNum = snap.exists() ? (Number(snap.data().lastSeq || 0) + 1) : 1;
-        const pin = String(nextNum);
-        const pRef = doc(db, "pins", pinKey(sClean, pin));
-        const pSnap = await tx.get(pRef);
-        if (pSnap.exists() && pSnap.data().uid !== uid) throw new Error("PIN_RESERVED");
-        tx.set(counterRef, { schoolNum: sClean, lastSeq: nextNum, updatedAt: Date.now() }, { merge: true });
+        let candidate = snap.exists() ? (Number(snap.data().lastSeq || 0) + 1) : 1;
+        if (String(candidate) === sClean) candidate += 1;
+        let pin = String(candidate);
+        let pRef = doc(db, "pins", pinKey(sClean, pin));
+        let pSnap = await tx.get(pRef);
+        while (pSnap.exists() && pSnap.data().uid !== uid) {
+          candidate += 1;
+          if (String(candidate) === sClean) candidate += 1;
+          pin = String(candidate);
+          pRef = doc(db, "pins", pinKey(sClean, pin));
+          pSnap = await tx.get(pRef);
+        }
+        tx.set(counterRef, { schoolNum: sClean, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
         tx.set(pRef, { uid, pin, schoolNum: sClean, createdAt: Date.now() }, { merge: true });
         return pin;
       });
+    }
+
+    async function validateAndClaimSchoolPin(uid, schoolNum, pin) {
+      const sClean = cleanDigits(schoolNum);
+      const pClean = normalizePin(pin);
+      if (!sClean) return { ok: false, error: "أدخل رقم مدرسة صحيحاً." };
+      if (!pClean) return { ok: false, error: "أدخل رقم PIN صحيحاً." };
+      if (pClean === sClean) {
+        return { ok: false, error: "لا يجوز أن يتطابق رقم PIN مع رقم المدرسة." };
+      }
+
+      const targetRef = doc(db, "pins", pinKey(sClean, pClean));
+      const freedRef = doc(db, "freed_pins", pinKey(sClean, pClean));
+
+      try {
+        await runTransaction(db, async (tx) => {
+          const [pSnap, fSnap] = await Promise.all([tx.get(targetRef), tx.get(freedRef)]);
+          if (pSnap.exists() && pSnap.data().uid !== uid) {
+            throw new Error("PIN_TAKEN");
+          }
+          if (fSnap.exists()) {
+            tx.delete(freedRef);
+          }
+          tx.set(targetRef, { uid, pin: pClean, schoolNum: sClean, updatedAt: Date.now() }, { merge: true });
+        });
+        return { ok: true, schoolNum: sClean, pin: pClean };
+      } catch (err) {
+        if (err?.message === "PIN_TAKEN") {
+          return { ok: false, error: "رقم PIN محجوز مسبقاً في هذه المدرسة، اختر رقماً آخر أو رقماً محرّراً." };
+        }
+        return { ok: false, error: "تعذر التحقق من رقم PIN في المدرسة." };
+      }
     }
 
     async function deriveDecryptKey(schoolNum, keyScope, iterations = CRYPTO_CFG.iterations) {
@@ -1021,29 +1087,7 @@
       return true;
     }
 
-    async function decodeImageFile(file) {
-      if (detector && typeof createImageBitmap === "function") {
-        try {
-          const bmp = await createImageBitmap(file);
-          const codes = await detector.detect(bmp);
-          bmp.close?.();
-          if (codes?.[0]?.rawValue) return codes[0].rawValue;
-        } catch (_) {}
-      }
-      const bmp = await createImageBitmap(file);
-      const c = document.createElement("canvas");
-      c.width = bmp.width; c.height = bmp.height;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(bmp, 0, 0);
-      bmp.close?.();
-      return jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "attemptBoth" })?.data || null;
-    }
-
-    async function toggleScanner(mode) {
-      if (scanning && activeMode === mode) {
-        stopCam();
-        return;
-      }
+    async function startScanner(mode) {
       if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
         authModal.classList.add("open");
         return showFeedback("أكمل تسجيل الدخول وتفعيل الحساب أولاً.", "err");
@@ -1097,6 +1141,14 @@
       scanTimer = setTimeout(step, 10);
     }
 
+    async function toggleScanner(mode) {
+      if (scanning && activeMode === mode) {
+        stopCam();
+        return;
+      }
+      await startScanner(mode);
+    }
+
     document.getElementById("tab-files").addEventListener("click", () => {
       stopCam();
       document.getElementById("tab-files").classList.add("active");
@@ -1110,37 +1162,17 @@
       document.getElementById("tab-files").classList.remove("active");
       document.getElementById("panel-attendance").classList.add("active");
       document.getElementById("panel-files").classList.remove("active");
+      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
+        startScanner("att").catch(() => {});
+      }
     });
 
     document.getElementById("btn-files-scanner").addEventListener("click", () => toggleScanner("files"));
-    document.getElementById("btn-files-phone-cam").addEventListener("click", () => {
-      const inp = document.getElementById("phone-files-input"); inp.value = ""; inp.click();
-    });
     document.getElementById("btn-att-scanner").addEventListener("click", () => toggleScanner("att"));
-    document.getElementById("btn-att-phone-cam").addEventListener("click", () => {
-      const inp = document.getElementById("phone-att-input"); inp.value = ""; inp.click();
-    });
     document.getElementById("btn-back-files").addEventListener("click", () => {
       document.getElementById("file-page").classList.remove("active");
       document.getElementById("main-screen").classList.remove("hidden");
     });
-
-    async function handleSelectedImage(file, isAttendance) {
-      if (!file) return;
-      if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
-        authModal.classList.add("open");
-        return showFeedback("أكمل تسجيل الدخول وتفعيل الحساب أولاً.", "err");
-      }
-      const raw = await decodeImageFile(file);
-      if (!raw) return showFeedback("لم يتم العثور على QR في الصورة.", "err");
-      const box = document.getElementById(isAttendance ? "att-cam-box" : "files-cam-box");
-      await processDecodedRaw(raw, isAttendance, box);
-    }
-
-    document.getElementById("gallery-files-input").addEventListener("change", (e) => handleSelectedImage(e.target.files?.[0], false));
-    document.getElementById("phone-files-input").addEventListener("change", (e) => handleSelectedImage(e.target.files?.[0], false));
-    document.getElementById("gallery-att-input").addEventListener("change", (e) => handleSelectedImage(e.target.files?.[0], true));
-    document.getElementById("phone-att-input").addEventListener("change", (e) => handleSelectedImage(e.target.files?.[0], true));
 
     document.getElementById("btn-role-male").addEventListener("click", () => {
       teacher.role = "male"; document.getElementById("r-role").value = "male";
@@ -1155,7 +1187,31 @@
       applyDynamicRoleBranding();
     });
 
-    document.getElementById("btn-open-auth").addEventListener("click", () => authModal.classList.add("open"));
+    document.getElementById("btn-edit-role-male").addEventListener("click", () => {
+      document.getElementById("e-role").value = "male";
+      document.getElementById("btn-edit-role-male").classList.add("active");
+      document.getElementById("btn-edit-role-female").classList.remove("active");
+    });
+    document.getElementById("btn-edit-role-female").addEventListener("click", () => {
+      document.getElementById("e-role").value = "female";
+      document.getElementById("btn-edit-role-female").classList.add("active");
+      document.getElementById("btn-edit-role-male").classList.remove("active");
+    });
+
+    document.getElementById("btn-toggle-settings").addEventListener("click", () => {
+      const panel = document.getElementById("account-settings-panel");
+      const btn = document.getElementById("btn-toggle-settings");
+      syncEditFormFromTeacher();
+      const willOpen = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !willOpen);
+      btn.classList.toggle("active", willOpen);
+    });
+
+    document.getElementById("btn-open-auth").addEventListener("click", () => {
+      document.getElementById("account-settings-panel").classList.add("hidden");
+      document.getElementById("btn-toggle-settings").classList.remove("active");
+      authModal.classList.add("open");
+    });
     document.getElementById("btn-close-auth").addEventListener("click", () => authModal.classList.remove("open"));
     document.getElementById("subtab-login").addEventListener("click", () => {
       document.getElementById("subtab-login").classList.add("active"); document.getElementById("subtab-signup").classList.remove("active");
@@ -1191,30 +1247,44 @@
       showAuthMsg(`تم إنشاء الحساب وتعيين PIN تسلسلي (${pin}) وإرسال رابط التفعيل.`);
     });
 
-    document.getElementById("btn-save-pin").addEventListener("click", async () => {
-      if (!currentUser || !teacher.schoolNum) return;
-      const newPin = normalizePin(document.getElementById("cfg-pin").value);
-      if (!newPin) return showAuthMsg("أدخل رقم PIN صحيحاً.", true);
-      const targetRef = doc(db, "pins", pinKey(teacher.schoolNum, newPin));
-      const snap = await getDoc(targetRef);
-      if (snap.exists() && snap.data().uid !== currentUser.uid) {
-        return showAuthMsg("رقم PIN محجوز لمعلم آخر في نفس المدرسة.", true);
-      }
-      const oldPin = normalizePin(teacher.pin);
-      if (oldPin && oldPin !== newPin) {
-        await deleteDoc(doc(db, "pins", pinKey(teacher.schoolNum, oldPin))).catch(() => {});
-      }
-      await setDoc(targetRef, { uid: currentUser.uid, pin: newPin, schoolNum: teacher.schoolNum, updatedAt: Date.now() }, { merge: true });
-      await setDoc(doc(db, "users", currentUser.uid), { pin: newPin, updatedAt: Date.now() }, { merge: true });
-      await setDoc(doc(db, "school_teachers", currentUser.uid), { pin: newPin, updatedAt: Date.now() }, { merge: true });
-      showAuthMsg(`تم تحديث PIN إلى (${newPin}).`);
-    });
+    document.getElementById("btn-save-settings").addEventListener("click", async () => {
+      if (!currentUser) return;
+      const firstName = document.getElementById("e-first").value.trim();
+      const lastName = document.getElementById("e-last").value.trim();
+      const section = document.getElementById("e-section").value;
+      const role = document.getElementById("e-role").value === "female" ? "female" : "male";
+      const nextSchool = cleanDigits(document.getElementById("e-school").value);
+      const nextPin = normalizePin(document.getElementById("e-pin").value);
 
-    document.getElementById("btn-logout").addEventListener("click", async () => {
-      stopCam();
-      if (unsubUser) { unsubUser(); unsubUser = null; }
-      await signOut(auth);
-      authModal.classList.remove("open");
+      if (!firstName || !lastName) return showAuthMsg("أدخل الاسم واللقب.", true);
+      const claim = await validateAndClaimSchoolPin(currentUser.uid, nextSchool, nextPin);
+      if (!claim.ok) return showAuthMsg(claim.error, true);
+
+      const oldSchool = cleanDigits(teacher.schoolNum);
+      const oldPin = normalizePin(teacher.pin);
+      if (oldSchool && oldPin && (oldSchool !== claim.schoolNum || oldPin !== claim.pin)) {
+        const oldKey = pinKey(oldSchool, oldPin);
+        const oldSnap = await getDoc(doc(db, "pins", oldKey)).catch(() => null);
+        if (oldSnap?.exists() && oldSnap.data()?.uid === currentUser.uid) {
+          await setDoc(doc(db, "freed_pins", oldKey), {
+            schoolNum: oldSchool, pin: oldPin, previousOwnerUid: currentUser.uid, freedAt: Date.now()
+          }, { merge: true }).catch(() => {});
+          await deleteDoc(doc(db, "pins", oldKey)).catch(() => {});
+        }
+      }
+
+      const payload = {
+        firstName, lastName, section, role,
+        schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
+      };
+      await setDoc(doc(db, "users", currentUser.uid), payload, { merge: true });
+      await setDoc(doc(db, "school_teachers", currentUser.uid), payload, { merge: true });
+      if (teacher.email) {
+        await setDoc(doc(db, "account_directory", normalizeEmailKey(teacher.email)), {
+          schoolNum: claim.schoolNum, pin: claim.pin, role, updatedAt: Date.now()
+        }, { merge: true }).catch(() => {});
+      }
+      showAuthMsg(`تم تحديث الإعدادات وربط PIN (${claim.pin}) بالمدرسة (${claim.schoolNum}).`);
     });
 
     document.getElementById("btn-delete-account").addEventListener("click", async () => {
@@ -1236,6 +1306,13 @@
       await deleteDoc(doc(db, "school_teachers", uid)).catch(() => {});
       if (email) await deleteDoc(doc(db, "account_directory", normalizeEmailKey(email))).catch(() => {});
       await deleteUser(currentUser);
+      authModal.classList.remove("open");
+    });
+
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      stopCam();
+      if (unsubUser) { unsubUser(); unsubUser = null; }
+      await signOut(auth);
       authModal.classList.remove("open");
     });
 
