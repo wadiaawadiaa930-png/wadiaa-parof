@@ -100,59 +100,74 @@
     .mail-status.sent { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .mail-status.failed { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
-    /* صفحة قراءة ملف التلميذ */
-    .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: var(--bg); flex-direction: column; }
+    /* صفحة قراءة ملف التلميذ (مطابقة للصورة المرفقة) */
+    .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: #eef3f8; flex-direction: column; }
     .file-page.active { display: flex; }
     .topbar {
       height: 62px; padding: 0 14px; background: linear-gradient(90deg, var(--navy), var(--navy-2));
       color: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--amber);
     }
     .scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 14px; }
-    .dossier {
-      background: #fff; border: 1px solid var(--border); border-radius: 18px;
-      padding: 16px; display: flex; flex-direction: column; gap: 10px;
-      box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
-    }
-    .dossier-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;
-    }
-    .dossier-head strong { color: var(--navy); font-size: 15px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .field-box {
-      padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0;
-      display: flex; flex-direction: column; gap: 3px; user-select: text;
-    }
-    .field-box.full { grid-column: 1 / -1; }
-    .field-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
-    .field-val { font-size: 13.5px; font-weight: 800; color: var(--text); word-break: break-word; }
+    .container { width: 100%; max-width: 540px; display: flex; flex-direction: column; gap: 14px; }
 
-    /* أشخاص المخولون والكونتاكت (بأسلوب الأولياء) */
-    .parent-contact-box {
-      border: 1px solid #cfe0ee; background: #f4f9fd; border-radius: 16px;
-      padding: 13px; display: flex; flex-direction: column; gap: 9px;
+    .section-card {
+      background: #ffffff; border: 1px solid #d5e0ea; border-radius: 20px;
+      padding: 16px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
+      display: flex; flex-direction: column; gap: 12px;
     }
-    .parent-contact-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    .section-title {
+      margin: 0; font-size: 15px; font-weight: 800; color: #7f1d1d; text-align: right;
     }
-    .parent-contact-name { font-size: 13.5px; font-weight: 800; color: var(--navy); }
-    .parent-contact-role {
-      font-size: 11px; font-weight: 800; color: var(--teal);
-      background: #e6f6f3; border: 1px solid #99e2d4; border-radius: 999px; padding: 2px 9px;
+    .section-title.navy { color: var(--navy); }
+    .section-title.ltr-head { text-align: left; direction: ltr; font-family: 'Inter', sans-serif; color: var(--navy); }
+
+    .pill-field { display: flex; flex-direction: column; gap: 5px; }
+    .pill-label { font-size: 12.5px; font-weight: 800; color: #7f1d1d; }
+    .pill-label.navy { color: var(--navy); }
+    .pill-val {
+      width: 100%; padding: 11px 16px; border-radius: 14px;
+      background: #ffffff; border: 1.5px solid #e2e8f0;
+      font-size: 14px; font-weight: 800; color: var(--text); word-break: break-word;
     }
-    .parent-icons-bar { display: flex; flex-wrap: wrap; gap: 8px; }
-    .parent-icon-link {
-      display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px;
-      border-radius: 12px; font-size: 12.5px; font-weight: 800; text-decoration: none;
-      border: 1px solid var(--border); background: #fff; color: var(--navy);
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .auth-section-card {
+      background: #e9f5f1; border: 1.5px solid #bde3d7; border-radius: 20px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
     }
-    .parent-icon-link:active { transform: scale(0.97); }
-    .parent-icon-link.tel { border-color: #86efac; background: #f0fdf4; color: #15803d; }
-    .parent-icon-link.wa { border-color: #6ee7b7; background: #ecfdf5; color: #047857; }
-    .parent-icon-link.mail { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
-    .parent-icon-link.web { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+    .auth-cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .auth-person-card {
+      background: #ffffff; border: 1.5px solid #a7f3d0; border-radius: 16px;
+      padding: 14px 10px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .auth-rel-pill {
+      background: #d1fae5; color: #065f46; font-size: 12px; font-weight: 800;
+      padding: 3px 12px; border-radius: 999px;
+    }
+    .auth-person-name { font-size: 14px; font-weight: 800; color: var(--text); word-break: break-word; }
+    .auth-person-id { font-size: 12.5px; font-weight: 700; color: #475569; direction: ltr; font-family: 'Inter', sans-serif; }
+
+    .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .contact-tile {
+      background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 18px;
+      padding: 16px 12px; text-decoration: none; color: var(--navy);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .contact-tile:hover { transform: translateY(-2px); border-color: var(--teal); box-shadow: 0 8px 18px rgba(11, 45, 77, 0.08); }
+    .contact-tile.disabled { opacity: 0.5; pointer-events: none; }
+    .contact-svg { width: 32px; height: 32px; display: block; }
+    .contact-tile-title { font-size: 14px; font-weight: 800; color: var(--navy); font-family: 'Inter', 'Tajawal', sans-serif; }
+    .contact-sub-pill {
+      background: #e0f2fe; color: #0369a1; font-size: 11.5px; font-weight: 800;
+      padding: 2px 12px; border-radius: 999px;
+    }
+    .home-address-bar {
+      width: 100%; padding: 12px 14px; border-radius: 14px;
+      border: 1.5px dashed #cbd5e1; background: #f8fafc;
+      text-align: center; font-size: 13px; font-weight: 700; color: #334155;
+      word-break: break-word;
+    }
 
     .modal { display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(7, 31, 54, 0.58); align-items: center; justify-content: center; padding: 16px; }
     .modal.open { display: flex; }
@@ -169,10 +184,6 @@
     .role-btn { padding: 9px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; color: var(--navy); font-family: inherit; font-weight: 800; cursor: pointer; }
     .role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
     .hidden { display: none !important; }
-
-    @media (max-width: 480px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
   </style>
 </head>
 <body>
@@ -226,7 +237,7 @@
     </main>
   </div>
 
-  <!-- صفحة قراءة ملف التلميذ -->
+  <!-- صفحة قراءة ملف التلميذ (مطابقة للصورة المرفقة) -->
   <section id="file-page" class="file-page">
     <header class="topbar">
       <div>
@@ -241,54 +252,89 @@
     <div class="scroll">
       <div class="container">
         <!-- 1. هوية التلميذ -->
-        <div class="dossier">
-          <div class="dossier-head">
-            <strong>هوية التلميذ</strong>
+        <div class="section-card">
+          <h2 class="section-title navy">هوية التلميذ</h2>
+          <div class="two-col">
+            <div class="pill-field"><span class="pill-label navy">الاسم</span><div id="f-first-name" class="pill-val">—</div></div>
+            <div class="pill-field"><span class="pill-label navy">اللقب</span><div id="f-last-name" class="pill-val">—</div></div>
+            <div class="pill-field"><span class="pill-label navy">تاريخ الميلاد</span><div id="f-dob" class="pill-val">—</div></div>
+            <div class="pill-field"><span class="pill-label navy">العمر (تلقائي)</span><div id="f-age" class="pill-val">—</div></div>
           </div>
-          <div class="grid-2">
-            <div class="field-box"><span class="field-lbl">الاسم</span><div id="f-first-name" class="field-val">—</div></div>
-            <div class="field-box"><span class="field-lbl">اللقب</span><div id="f-last-name" class="field-val">—</div></div>
-            <div class="field-box"><span class="field-lbl">تاريخ الميلاد</span><div id="f-dob" class="field-val">—</div></div>
-            <div class="field-box"><span class="field-lbl">العمر (تلقائي)</span><div id="f-age" class="field-val">—</div></div>
-            <div class="field-box full"><span class="field-lbl">مكان الولادة</span><div id="f-birthplace" class="field-val">—</div></div>
-          </div>
+          <div class="pill-field"><span class="pill-label navy">مكان الولادة</span><div id="f-birthplace" class="pill-val">—</div></div>
         </div>
 
         <!-- 2. بيانات الوالدين -->
-        <div class="dossier">
-          <div class="dossier-head">
-            <strong>بيانات الوالدين</strong>
+        <div class="section-card">
+          <h2 class="section-title navy">بيانات الوالدين</h2>
+          <div class="two-col">
+            <div class="pill-field"><span class="pill-label navy">اسم الأب</span><div id="f-father-name" class="pill-val">—</div></div>
+            <div class="pill-field"><span class="pill-label navy">لقب الأب</span><div id="f-father-last" class="pill-val">—</div></div>
           </div>
-          <div class="grid-2">
-            <div class="field-box"><span class="field-lbl">اسم الأب</span><div id="f-father-name" class="field-val">—</div></div>
-            <div class="field-box"><span class="field-lbl">لقب الأب</span><div id="f-father-last" class="field-val">—</div></div>
-            <div class="field-box full"><span class="field-lbl">وظيفة الأب</span><div id="f-father-job" class="field-val">—</div></div>
-            <div class="field-box"><span class="field-lbl">اسم الأم</span><div id="f-mother-name" class="field-val">—</div></div>
-            <div class="field-box"><span class="field-lbl">لقب الأم</span><div id="f-mother-last" class="field-val">—</div></div>
-            <div class="field-box full"><span class="field-lbl">وظيفة الأم</span><div id="f-mother-job" class="field-val">—</div></div>
+          <div class="pill-field"><span class="pill-label navy">وظيفة الأب</span><div id="f-father-job" class="pill-val">—</div></div>
+          <div class="two-col">
+            <div class="pill-field"><span class="pill-label navy">اسم الأم</span><div id="f-mother-name" class="pill-val">—</div></div>
+            <div class="pill-field"><span class="pill-label navy">لقب الأم</span><div id="f-mother-last" class="pill-val">—</div></div>
           </div>
+          <div class="pill-field"><span class="pill-label navy">وظيفة الأم</span><div id="f-mother-job" class="pill-val">—</div></div>
         </div>
 
         <!-- 3. البيانات الطبية والنفسية والصحية -->
-        <div class="dossier">
-          <div class="dossier-head">
-            <strong>البيانات الطبية والنفسية والصحية</strong>
-          </div>
-          <div class="grid-2">
-            <div class="field-box"><span class="field-lbl">فصيلة الدم</span><div id="f-blood" class="field-val">—</div></div>
-            <div class="field-box"><span class="field-lbl">الحساسية</span><div id="f-allergy" class="field-val">—</div></div>
-            <div class="field-box full"><span class="field-lbl">الأمراض</span><div id="f-diseases" class="field-val">—</div></div>
-            <div class="field-box full"><span class="field-lbl">الملاحظة النفسية</span><div id="f-psych" class="field-val">—</div></div>
-            <div class="field-box full"><span class="field-lbl">القدرات الحسية</span><div id="f-sensory" class="field-val">—</div></div>
-          </div>
+        <div class="section-card">
+          <h2 class="section-title">البيانات الطبية والنفسية والصحية</h2>
+          <div class="pill-field"><span class="pill-label">فصيلة الدم</span><div id="f-blood" class="pill-val">—</div></div>
+          <div class="pill-field"><span class="pill-label">الحساسية</span><div id="f-allergy" class="pill-val">—</div></div>
+          <div class="pill-field"><span class="pill-label">الأمراض</span><div id="f-diseases" class="pill-val">—</div></div>
+          <div class="pill-field"><span class="pill-label">الملاحظات النفسية</span><div id="f-psych" class="pill-val">—</div></div>
+          <div class="pill-field"><span class="pill-label">القدرات الحسية</span><div id="f-sensory" class="pill-val">—</div></div>
         </div>
 
-        <!-- 4. أشخاص المخولون والكونتاكت -->
-        <div class="dossier">
-          <div class="dossier-head">
-            <strong>أشخاص المخولون</strong>
+        <!-- 4. الأشخاص المخولون -->
+        <div class="auth-section-card">
+          <h2 class="section-title navy">الأشخاص المخولون</h2>
+          <div id="f-authorized-grid" class="auth-cards-grid"></div>
+        </div>
+
+        <!-- 5. Contact -->
+        <div class="section-card">
+          <h2 class="section-title ltr-head">Contact</h2>
+          <div class="contact-grid">
+            <a id="c-whatsapp" class="contact-tile" target="_blank" rel="noopener noreferrer">
+              <svg class="contact-svg" viewBox="0 0 32 32" fill="none">
+                <circle cx="16" cy="16" r="15" fill="#25D366"/>
+                <path fill="#fff" d="M22.7 9.2A9.4 9.4 0 0 0 7.9 20.5L6.6 25.4l5-1.3a9.4 9.4 0 0 0 11.1-14.9zm-6.7 14.3c-1.5 0-2.9-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3a7.8 7.8 0 1 1 6.9 3.7zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1l-.9 1.1c-.1.2-.3.2-.5.1a6.4 6.4 0 0 1-3.1-2.7c-.2-.3 0-.5.1-.6l.7-.8c.1-.2.2-.4.3-.6 0-.2 0-.4-.1-.5l-.7-1.7c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 3 4.7 4.1.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.2.1-1.3-.1-.1-.2-.2-.5-.3z"/>
+              </svg>
+              <span class="contact-tile-title">WhatsApp</span>
+              <span id="c-whatsapp-sub" class="contact-sub-pill">أب</span>
+            </a>
+
+            <a id="c-phone" class="contact-tile">
+              <svg class="contact-svg" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="9" fill="#16A34A"/>
+                <path fill="#fff" d="M21.4 18.8l-2.3-.3a1.3 1.3 0 0 0-1.1.4l-1.2 1.2a11.3 11.3 0 0 1-5-5l1.2-1.2c.3-.3.5-.7.4-1.1l-.3-2.3c-.1-.6-.6-1-1.2-1H9.5c-.7 0-1.3.6-1.2 1.3.5 5.9 5.2 10.6 11.1 11.1.7.1 1.3-.5 1.3-1.2v-1.6c0-.6-.4-1.1-1-1.2z"/>
+              </svg>
+              <span class="contact-tile-title">Téléphone</span>
+              <span id="c-phone-sub" class="contact-sub-pill">أب</span>
+            </a>
+
+            <a id="c-maps" class="contact-tile" target="_blank" rel="noopener noreferrer">
+              <svg class="contact-svg" viewBox="0 0 32 32" fill="none">
+                <path d="M16 3C11.3 3 7.5 6.8 7.5 11.5c0 6.8 8.5 17.5 8.5 17.5s8.5-10.7 8.5-17.5C24.5 6.8 20.7 3 16 3z" fill="#2563EB"/>
+                <circle cx="16" cy="11.5" r="3.6" fill="#fff"/>
+              </svg>
+              <span class="contact-tile-title">Google Maps</span>
+              <span class="contact-sub-pill">المنزل</span>
+            </a>
+
+            <a id="c-gmail" class="contact-tile">
+              <svg class="contact-svg" viewBox="0 0 32 32" fill="none">
+                <rect x="4" y="7" width="24" height="18" rx="3" fill="#EF4444"/>
+                <path d="M5.5 9L16 17l10.5-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="contact-tile-title">Gmail</span>
+              <span id="c-gmail-sub" class="contact-sub-pill">أب</span>
+            </a>
           </div>
-          <div id="f-authorized-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+          <div id="c-home-address" class="home-address-bar">عنوان المنزل: —</div>
         </div>
       </div>
     </div>
@@ -486,113 +532,68 @@
       return `${years} سنة، ${months} شهر، ${days} يوم`;
     }
 
-    function safeExternalUrl(url) {
-      const val = String(url || "").trim();
-      if (!val) return "";
-      if (/^https?:\/\//i.test(val)) return val;
-      if (/^[\w.-]+\.[a-z]{2,}(\/.*)?$/i.test(val)) return `https://${val}`;
-      return "";
+    function configureTileLink(el, href) {
+      if (!el) return;
+      if (href) {
+        el.href = href;
+        el.classList.remove("disabled");
+        el.removeAttribute("aria-disabled");
+      } else {
+        el.removeAttribute("href");
+        el.classList.add("disabled");
+        el.setAttribute("aria-disabled", "true");
+      }
     }
 
-    function buildParentIconsBar(person) {
-      const bar = document.createElement("div");
-      bar.className = "parent-icons-bar";
-
-      const phoneDigits = cleanDigits(person.phone || person.tel || "");
-      if (phoneDigits) {
-        const telLink = document.createElement("a");
-        telLink.className = "parent-icon-link tel";
-        telLink.href = `tel:${phoneDigits}`;
-        telLink.textContent = `📞 ${person.phone}`;
-        bar.appendChild(telLink);
-
-        const waLink = document.createElement("a");
-        waLink.className = "parent-icon-link wa";
-        waLink.href = `https://wa.me/${phoneDigits}`;
-        waLink.target = "_blank";
-        waLink.rel = "noopener noreferrer";
-        waLink.textContent = "💬 واتساب";
-        bar.appendChild(waLink);
-      }
-
-      const email = String(person.email || "").trim();
-      if (email && email.includes("@")) {
-        const mailLink = document.createElement("a");
-        mailLink.className = "parent-icon-link mail";
-        mailLink.href = `mailto:${email}`;
-        mailLink.textContent = `✉️ ${email}`;
-        bar.appendChild(mailLink);
-      }
-
-      const webUrl = safeExternalUrl(person.link || person.url || person.social || "");
-      if (webUrl) {
-        const webLink = document.createElement("a");
-        webLink.className = "parent-icon-link web";
-        webLink.href = webUrl;
-        webLink.target = "_blank";
-        webLink.rel = "noopener noreferrer";
-        webLink.textContent = "🔗 الرابط";
-        bar.appendChild(webLink);
-      }
-
-      if (!bar.children.length) {
-        const none = document.createElement("span");
-        none.style.fontSize = "12px";
-        none.style.color = "var(--muted)";
-        none.textContent = "لا توجد روابط كونتاكت";
-        bar.appendChild(none);
-      }
-      return bar;
-    }
-
-    function renderAuthorizedPeople(docData, payload) {
-      const container = document.getElementById("f-authorized-list");
-      container.innerHTML = "";
+    function renderAuthorizedAndContact(docData, payload) {
+      const grid = document.getElementById("f-authorized-grid");
+      grid.innerHTML = "";
 
       const list = Array.isArray(docData.authorizedPeople) ? docData.authorizedPeople : [];
-      const fallbackEmail = docData.guardianEmail || docData.email || payload.e || "";
-
       const first = list[0] || {
-        label: "الشخص المخول الأول",
+        relation: docData.authorized1Relation || "الشخص المخول الأول",
         name: docData.authorized1Name || docData.guardianName || docData.fatherName || "—",
-        relation: docData.authorized1Relation || "ولي أمر",
+        id: docData.authorized1Id || docData.studentNum || payload.n || "—",
         phone: docData.authorized1Phone || docData.guardianPhone || docData.fatherPhone || "",
-        email: docData.authorized1Email || fallbackEmail,
-        link: docData.authorized1Link || docData.contactLink || ""
+        email: docData.authorized1Email || docData.guardianEmail || docData.email || payload.e || ""
       };
-
       const second = list[1] || {
-        label: "الشخص المخول الثاني",
+        relation: docData.authorized2Relation || "الشخص المخول الثاني",
         name: docData.authorized2Name || docData.motherName || "—",
-        relation: docData.authorized2Relation || "مرافق مخول",
+        id: docData.authorized2Id || "—",
         phone: docData.authorized2Phone || docData.motherPhone || "",
-        email: docData.authorized2Email || "",
-        link: docData.authorized2Link || ""
+        email: docData.authorized2Email || ""
       };
 
-      [first, second].forEach((person, i) => {
-        const box = document.createElement("div");
-        box.className = "parent-contact-box";
-
-        const head = document.createElement("div");
-        head.className = "parent-contact-head";
-
-        const nameEl = document.createElement("span");
-        nameEl.className = "parent-contact-name";
-        nameEl.textContent = `${person.label || (i === 0 ? "الشخص المخول الأول" : "الشخص المخول الثاني")}: ${person.name || "—"}`;
-        head.appendChild(nameEl);
-
-        if (person.relation) {
-          const roleEl = document.createElement("span");
-          roleEl.className = "parent-contact-role";
-          roleEl.textContent = person.relation;
-          head.appendChild(roleEl);
-        }
-
-        box.appendChild(head);
-        box.appendChild(buildParentIconsBar(person));
-        container.appendChild(box);
+      [first, second].forEach((person) => {
+        const card = document.createElement("div");
+        card.className = "auth-person-card";
+        card.innerHTML = `
+          <span class="auth-rel-pill">${person.relation || "مخول"}</span>
+          <strong class="auth-person-name">${person.name || "—"}</strong>
+          <span class="auth-person-id">ID: ${person.id || "—"}</span>
+        `;
+        grid.appendChild(card);
       });
+
+      const phoneDigits = cleanDigits(docData.fatherPhone || docData.guardianPhone || first.phone || docData.motherPhone || second.phone || "");
+      const guardianEmail = String(docData.guardianEmail || docData.email || payload.e || first.email || "").trim();
+      const mapsUrl = String(docData.googleMapsUrl || docData.mapsUrl || "").trim()
+        || (docData.manualAddress || docData.homeAddress
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(docData.manualAddress || docData.homeAddress)}`
+          : "");
+
+      document.getElementById("c-whatsapp-sub").textContent = docData.fatherPhone ? "أب" : "ولي أمر";
+      document.getElementById("c-phone-sub").textContent = docData.fatherPhone ? "أب" : "ولي أمر";
+      document.getElementById("c-gmail-sub").textContent = docData.guardianEmail ? "أب" : "بريد";
+
+      configureTileLink(document.getElementById("c-whatsapp"), phoneDigits ? `https://wa.me/${phoneDigits}` : "");
+      configureTileLink(document.getElementById("c-phone"), phoneDigits ? `tel:${phoneDigits}` : "");
+      configureTileLink(document.getElementById("c-maps"), mapsUrl);
+      configureTileLink(document.getElementById("c-gmail"), guardianEmail ? `mailto:${guardianEmail}` : "");
+
+      const homeAddr = docData.manualAddress || docData.homeAddress || "—";
+      document.getElementById("c-home-address").textContent = `عنوان المنزل: ${homeAddr}`;
     }
 
     function applyDynamicRoleBranding() {
@@ -790,7 +791,7 @@
       document.getElementById("f-psych").textContent = docData.psychologicalNote || docData.psychNote || "—";
       document.getElementById("f-sensory").textContent = docData.sensoryAbilities || docData.sensoryNote || "—";
 
-      renderAuthorizedPeople(docData, payload);
+      renderAuthorizedAndContact(docData, payload);
 
       const mini = document.getElementById("qr-mini");
       const ctx = mini.getContext("2d");
