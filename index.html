@@ -229,6 +229,21 @@
       padding-bottom: 28px;
     }
 
+    .student-hero-card {
+      background: #ffffff; border: 1px solid #dbe4ee; border-radius: 20px;
+      padding: 14px 16px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .student-photo-box {
+      width: 66px; height: 66px; border-radius: 16px; border: 1px solid #cbd5e1;
+      background: #f1f5f9; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0; font-size: 11px; font-weight: 800; color: var(--muted);
+    }
+    .student-photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .student-hero-meta { min-width: 0; flex: 1; }
+    .student-hero-name { font-size: 16px; font-weight: 800; color: var(--navy); }
+    .student-hero-sub { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+
     .dossier-card {
       background: #ffffff; border: 1px solid #dbe4ee; border-radius: 20px;
       padding: 18px 16px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
@@ -279,6 +294,7 @@
       background: #e3f4f8; color: #0b5c74; font-size: 12px; font-weight: 800;
       padding: 2px 12px; border-radius: 999px;
     }
+    .contact-tile-sub.mother { background: #fce7f3; color: #be185d; }
     .home-address-bar {
       margin-top: 2px; padding: 13px 16px; border-radius: 14px;
       border: 1px dashed #cbd5e1; background: #f8fafc;
@@ -571,6 +587,14 @@
       <div class="child-reader-container">
         <div id="reader-note-bar" class="reader-note-bar"></div>
 
+        <section class="student-hero-card">
+          <div id="val-student-photo" class="student-photo-box">صورة</div>
+          <div class="student-hero-meta">
+            <div id="val-student-fullname" class="student-hero-name">—</div>
+            <div id="val-student-meta" class="student-hero-sub">—</div>
+          </div>
+        </section>
+
         <section class="dossier-card">
           <div class="dossier-field-label">مكان الولادة</div>
           <div id="val-birthplace" class="frozen-field">—</div>
@@ -616,11 +640,11 @@
           </div>
           <div>
             <div class="dossier-field-label">الملاحظات النفسية</div>
-            <div id="val-psych-notes" class="frozen-field ltr">—</div>
+            <div id="val-psych-notes" class="frozen-field">—</div>
           </div>
           <div>
             <div class="dossier-field-label">القدرات الحسية</div>
-            <div id="val-sensory-notes" class="frozen-field ltr">—</div>
+            <div id="val-sensory-notes" class="frozen-field">—</div>
           </div>
         </section>
 
@@ -631,13 +655,13 @@
 
         <section class="dossier-card">
           <h3 class="dossier-section-title" style="text-align:left;direction:ltr;">Contact</h3>
-          <div class="contact-grid-4">
+          <div id="contact-grid-4" class="contact-grid-4">
             <a id="tile-whatsapp" class="contact-tile" href="#" target="_blank" rel="noopener">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="#25D366">
                 <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.3c-.2.6-1.3 1.2-1.8 1.2-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.8-.6-3.1-1.3-5.1-4.5-5.3-4.7-.2-.2-1.3-1.7-1.3-3.2 0-1.5.8-2.3 1.1-2.6.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.2.6.9 2.1 1 2.3.1.2.1.4 0 .6-.1.2-.2.4-.4.6l-.6.7c-.2.2-.4.4-.2.8.2.4.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.9 1.8.4.1.6.1.8-.1.2-.2.9-1.1 1.2-1.5.2-.4.5-.3.8-.2.3.1 2.1 1 2.4 1.2.3.2.5.3.6.4.1.2.1.9-.1 1.5z"/>
               </svg>
               <span class="contact-tile-title">WhatsApp</span>
-              <span class="contact-tile-sub">أب</span>
+              <span id="badge-whatsapp" class="contact-tile-sub">أب</span>
             </a>
 
             <a id="tile-phone" class="contact-tile" href="#">
@@ -645,7 +669,7 @@
                 <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.3 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.3 1.1l-2.2 1.9z"/>
               </svg>
               <span class="contact-tile-title">Téléphone</span>
-              <span class="contact-tile-sub">أب</span>
+              <span id="badge-phone" class="contact-tile-sub">أب</span>
             </a>
 
             <a id="tile-maps" class="contact-tile" href="#" target="_blank" rel="noopener">
@@ -661,7 +685,7 @@
                 <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>
               </svg>
               <span class="contact-tile-title">Gmail</span>
-              <span class="contact-tile-sub">أب</span>
+              <span id="badge-gmail" class="contact-tile-sub">أب</span>
             </a>
           </div>
           <div id="val-home-address" class="home-address-bar">عنوان المنزل: —</div>
@@ -953,7 +977,7 @@
       const scopes = [];
 
       if (sClean && pClean) {
-        for (let n = 1; n <= 500; n++) scopes.push(`${sClean}:${pClean}:${n}`);
+        for (let n = 1; n <= 1500; n++) scopes.push(`${sClean}:${pClean}:${n}`);
         scopes.push(`${sClean}:${pClean}:`);
       }
       scopes.push(String(authorizedEmail || "").trim().toLowerCase(), WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL, "admin");
@@ -1001,11 +1025,12 @@
         }
         const qrSchool = String(payload.s || payload.schoolNum || "").replace(/[^0-9]/g, "").trim();
         const qrPin = normalizePinDigitsOnly(payload.p || payload.pin || "");
-        const qrStudent = String(payload.n || payload.studentNum || "").replace(/[^0-9]/g, "").trim();
+        const qrStudent = String(payload.n || payload.studentNumber || payload.studentNum || "").replace(/[^0-9]/g, "").trim();
         const qrName = String(payload.t || payload.studentName || "").trim();
-        const qrGrade = String(payload.g || payload.section || "").trim();
-        const qrEmail = String(payload.e || payload.email || authorizedEmail).trim().toLowerCase();
-        const qrDocId = String(payload.i || payload.docId || "").trim();
+        const qrGrade = String(payload.g || payload.classNum || payload.section || "").trim();
+        const qrEmail = String(payload.e || payload.guardianEmail || payload.email || authorizedEmail).trim().toLowerCase();
+        const qrDocId = String(payload.i || payload.uid || payload.docId || "").trim();
+        const qrCol = String(payload.c || "").trim();
 
         if (qrSchool && qrSchool !== activeSchoolNum) {
           showScanFeedback(`${prefixTag}رقم المدرسة في الرمز (${qrSchool}) لا يطابق حسابك (${activeSchoolNum}).`, true);
@@ -1019,12 +1044,16 @@
         const docId = qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`;
         let record = {
           docId,
+          preferredCol: qrCol,
           studentName: qrName || "—",
           studentNum: qrStudent || "—",
           grade: qrGrade || "—",
           pin: qrPin || activePin,
           schoolNum: qrSchool || activeSchoolNum,
           email: qrEmail || "—",
+          studentPhoto: "",
+          gender: "male",
+          dob: "",
           birthplace: "—",
           fatherName: "—",
           motherName: "—",
@@ -1037,6 +1066,10 @@
           psychNotes: "—",
           sensoryNotes: "—",
           authorizedPersons: [],
+          extraContacts: [],
+          phoneOwner: "father",
+          whatsappOwner: "father",
+          emailOwner: "father",
           phone: "",
           whatsapp: "",
           mapsUrl: "",
@@ -1048,16 +1081,10 @@
         if (typeof window.wadiaaLookupStudentAccount === "function") {
           const remote = await window.wadiaaLookupStudentAccount(record);
           if (remote && typeof remote === "object") {
-            const merged = { ...record };
-            Object.entries(remote).forEach(([k, v]) => {
-              if (k === "authorizedPersons") {
-                if (Array.isArray(v) && v.length) merged.authorizedPersons = v;
-              } else if (v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "—") {
-                merged[k] = v;
-              }
-            });
-            merged._foundInFirestore = Boolean(remote._foundInFirestore);
-            merged._permissionDenied = Boolean(remote._permissionDenied);
+            const merged = { ...record, ...remote };
+            if (!merged.studentName || merged.studentName === "—") merged.studentName = qrName || "—";
+            if (!merged.grade || merged.grade === "—") merged.grade = qrGrade || "—";
+            if (!merged.email || merged.email === "—") merged.email = qrEmail || "—";
             record = merged;
           }
         }
@@ -1084,8 +1111,8 @@
         const obj = p && typeof p === "object" ? p : {};
         return {
           relation: obj.relation || obj.role || obj.type || obj.kinship || "مخول",
-          name: obj.name || obj.fullName || obj.nom || "—",
-          id: obj.id || obj.nationalId || obj.cin || obj.code || "—",
+          name: obj.fullName || obj.name || obj.nom || "—",
+          id: obj.nationalIdLast4 || obj.id || obj.nationalId || obj.cin || obj.code || "—",
           phone: obj.phone || obj.tel || obj.whatsapp || ""
         };
       });
@@ -1097,19 +1124,43 @@
       el.classList.toggle("disabled", !hasHref);
     }
 
+    function applyOwnerBadge(el, owner) {
+      if (!el) return;
+      const isMother = owner === "mother";
+      el.textContent = isMother ? "أم" : "أب";
+      el.classList.toggle("mother", isMother);
+    }
+
     function renderChildDossierReader(rec) {
-      fileTopbarSub.textContent = rec.studentName && rec.studentName !== "—"
-        ? `${rec.studentName}${rec.grade && rec.grade !== "—" ? ` — ${rec.grade}` : ""}`
-        : "وضع القراءة";
+      const heroNameEl = document.getElementById("val-student-fullname");
+      const heroMetaEl = document.getElementById("val-student-meta");
+      const photoBoxEl = document.getElementById("val-student-photo");
+
+      const fullName = rec.studentName && rec.studentName !== "—" ? rec.studentName : "ملف التلميذ";
+      const genderLabel = rec.gender === "female" ? "تلميذة" : "تلميذ";
+      const metaParts = [
+        genderLabel,
+        rec.grade && rec.grade !== "—" ? rec.grade : "",
+        rec.studentNum && rec.studentNum !== "—" ? `رقم ${rec.studentNum}` : "",
+        rec.dob ? `ميلاد: ${rec.dob}` : ""
+      ].filter(Boolean);
+
+      heroNameEl.textContent = fullName;
+      heroMetaEl.textContent = metaParts.join(" • ") || "وضع القراءة";
+      photoBoxEl.innerHTML = rec.studentPhoto
+        ? `<img src="${escapeHtml(rec.studentPhoto)}" alt="${escapeHtml(fullName)}" />`
+        : "صورة";
+
+      fileTopbarSub.textContent = `${fullName}${rec.grade && rec.grade !== "—" ? ` — ${rec.grade}` : ""}`;
 
       if (rec._foundInFirestore) {
         readerNoteBar.textContent = "";
         readerNoteBar.classList.remove("show");
       } else if (rec._permissionDenied) {
-        readerNoteBar.textContent = "تم فك تشفير الكود، لكن Firestore رفض قراءة الوثيقة (permission-denied). تأكد من نشر قواعد rules_version = '2' وتفعيل البريد الإلكتروني.";
+        readerNoteBar.textContent = "Firestore رفض قراءة profiles/{uid} للمعلم (permission-denied). أضف صلاحية قراءة profiles بنفس schoolNum في Firestore Rules.";
         readerNoteBar.classList.add("show");
       } else {
-        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في Firestore مطابقة لـ (schoolNum / studentNum / email).";
+        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في profiles مطابقة لـ (schoolNum / teacherPin / studentNumber).";
         readerNoteBar.classList.add("show");
       }
 
@@ -1151,6 +1202,10 @@
         });
       }
 
+      applyOwnerBadge(document.getElementById("badge-whatsapp"), rec.whatsappOwner);
+      applyOwnerBadge(document.getElementById("badge-phone"), rec.phoneOwner);
+      applyOwnerBadge(document.getElementById("badge-gmail"), rec.emailOwner);
+
       const rawPhone = String(rec.phone || "").replace(/[^0-9+]/g, "");
       const rawWa = String(rec.whatsapp || rec.phone || "").replace(/[^0-9]/g, "");
       const email = String(rec.email || "").trim();
@@ -1165,9 +1220,32 @@
       setContactTileState(
         document.getElementById("tile-gmail"),
         email && email !== "—"
-          ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`وديعة — ${rec.studentName || ""}`)}`
+          ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`وديعة — ${fullName}`)}`
           : "#"
       );
+
+      const contactGrid = document.getElementById("contact-grid-4");
+      const mapsTile = document.getElementById("tile-maps");
+      contactGrid.querySelectorAll(".extra-contact-tile").forEach((n) => n.remove());
+      (Array.isArray(rec.extraContacts) ? rec.extraContacts : []).forEach((item) => {
+        if (!item?.value) return;
+        const type = item.type || "phone";
+        const href = type === "phone"
+          ? `tel:${String(item.value).replace(/[^0-9+]/g, "")}`
+          : type === "whatsapp"
+            ? `https://wa.me/${String(item.value).replace(/[^0-9]/g, "")}`
+            : `mailto:${encodeURIComponent(item.value)}`;
+        const a = document.createElement("a");
+        a.className = "contact-tile extra-contact-tile";
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener";
+        const ownerText = item.owner === "mother" ? "أم" : "أب";
+        const ownerClass = item.owner === "mother" ? "mother" : "";
+        a.innerHTML = `<span class="contact-tile-title">${escapeHtml(type)}</span><span class="contact-tile-sub ${ownerClass}">${ownerText}</span>`;
+        contactGrid.insertBefore(a, mapsTile);
+      });
+      contactGrid.appendChild(mapsTile);
 
       document.getElementById("val-home-address").textContent = homeAddr
         ? `عنوان المنزل: ${homeAddr}`
@@ -1453,44 +1531,37 @@
     const db = getFirestore(app);
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
-    function pickFirst(obj, keys, fallback = "") {
-      for (const k of keys) {
-        const parts = k.split(".");
-        let cur = obj;
-        for (const p of parts) {
-          if (cur && typeof cur === "object" && p in cur) cur = cur[p];
-          else { cur = undefined; break; }
-        }
-        if (cur !== undefined && cur !== null && String(cur).trim() !== "") return cur;
-      }
-      return fallback;
-    }
-
-    function mapDocToDossier(d = {}) {
-      const authorizedRaw = pickFirst(d, [
-        "authorizedPersons", "authorized_persons", "authorized", "guardians", "pickupPersons", "dossier.authorizedPersons"
-      ], []);
+    function mapProfileDocToDossier(d = {}) {
+      const fullName = [d.firstName, d.lastName].filter(Boolean).join(" ").trim()
+        || d.studentName || d.fullName || d.name || "";
 
       return {
-        studentName: pickFirst(d, ["fullName", "name", "studentName", "childName", "dossier.studentName"], ""),
-        grade: pickFirst(d, ["section", "gradeLevel", "level", "grade", "dossier.grade"], ""),
-        email: pickFirst(d, ["guardianEmail", "email", "gmail", "parentEmail", "contact.email", "dossier.email"], ""),
-        birthplace: pickFirst(d, ["birthplace", "birthPlace", "lieuNaissance", "birth_place", "dossier.birthplace"], "—"),
-        fatherName: pickFirst(d, ["fatherName", "prenomPere", "father_name", "parents.fatherName", "dossier.fatherName"], "—"),
-        motherName: pickFirst(d, ["motherName", "prenomMere", "mother_name", "parents.motherName", "dossier.motherName"], "—"),
-        motherSurname: pickFirst(d, ["motherSurname", "nomMere", "mother_surname", "parents.motherSurname", "dossier.motherSurname"], "—"),
-        fatherJob: pickFirst(d, ["fatherJob", "professionPere", "father_job", "parents.fatherJob", "dossier.fatherJob"], "—"),
-        motherJob: pickFirst(d, ["motherJob", "professionMere", "mother_job", "parents.motherJob", "dossier.motherJob"], "—"),
-        bloodType: pickFirst(d, ["bloodType", "groupeSanguin", "blood_type", "medical.bloodType", "dossier.bloodType"], "—"),
-        allergies: pickFirst(d, ["allergies", "allergie", "medical.allergies", "dossier.allergies"], "—"),
-        diseases: pickFirst(d, ["diseases", "maladies", "medical.diseases", "dossier.diseases"], "—"),
-        psychNotes: pickFirst(d, ["psychNotes", "psychologicalNotes", "psych_notes", "medical.psychNotes", "dossier.psychNotes"], "—"),
-        sensoryNotes: pickFirst(d, ["sensoryNotes", "sensoryAbilities", "sensory_notes", "medical.sensoryNotes", "dossier.sensoryNotes"], "—"),
-        authorizedPersons: authorizedRaw,
-        phone: pickFirst(d, ["guardianPhone", "phone", "telephone", "fatherPhone", "parentPhone", "contact.phone", "dossier.phone"], ""),
-        whatsapp: pickFirst(d, ["whatsapp", "guardianWhatsapp", "wa", "contact.whatsapp", "dossier.whatsapp"], ""),
-        mapsUrl: pickFirst(d, ["mapsUrl", "googleMapsUrl", "maps_url", "contact.mapsUrl", "dossier.mapsUrl"], ""),
-        homeAddress: pickFirst(d, ["homeAddress", "address", "home_address", "contact.homeAddress", "dossier.homeAddress"], ""),
+        studentName: fullName,
+        grade: d.classNum || d.section || d.gradeLevel || "",
+        gender: d.gender || "male",
+        dob: d.dob || "",
+        studentPhoto: d.studentPhoto || "",
+        email: d.guardianEmail || d.email || "",
+        birthplace: d.birthPlace || d.birthplace || "—",
+        fatherName: d.fatherName || "—",
+        motherName: d.motherFirstName || d.motherName || "—",
+        motherSurname: d.motherLastName || d.motherSurname || "—",
+        fatherJob: d.fatherJob || "—",
+        motherJob: d.motherJob || "—",
+        bloodType: d.bloodType || "—",
+        allergies: d.allergy || d.allergies || "—",
+        diseases: d.diseases || "—",
+        psychNotes: d.psychNotes || "—",
+        sensoryNotes: d.sensoryAbilities || d.sensoryNotes || "—",
+        authorizedPersons: Array.isArray(d.authorizedPersons) ? d.authorizedPersons : [],
+        extraContacts: Array.isArray(d.extraContacts) ? d.extraContacts : [],
+        phoneOwner: d.phoneOwner === "mother" ? "mother" : "father",
+        whatsappOwner: d.whatsappOwner === "mother" ? "mother" : "father",
+        emailOwner: d.emailOwner === "mother" ? "mother" : "father",
+        phone: d.phone || "",
+        whatsapp: d.whatsapp || "",
+        mapsUrl: d.homeMaps || "",
+        homeAddress: d.manualAddress || d.homeAddress || "",
         _foundInFirestore: true,
         _permissionDenied: false
       };
@@ -1503,52 +1574,62 @@
 
     window.wadiaaLookupStudentAccount = async (record) => {
       if (!record) return null;
-      const cols = ["parent_cards", "students", "files", "public_cards", "profiles"];
+      const orderedCols = [];
+      if (record.preferredCol) orderedCols.push(record.preferredCol);
+      ["profiles", "public_cards", "students", "parent_cards", "files"].forEach((c) => {
+        if (!orderedCols.includes(c)) orderedCols.push(c);
+      });
+
       const schoolStr = String(record.schoolNum || "").trim();
+      const pinStr = String(record.pin || "").trim();
       const studentStr = String(record.studentNum || "").trim();
+      const studentNumVal = Number(studentStr);
       const emailStr = String(record.email || "").trim().toLowerCase();
       let permissionDenied = false;
 
-      for (const colName of cols) {
+      for (const colName of orderedCols) {
         try {
           if (record.docId) {
             const snap = await getDoc(doc(db, colName, record.docId));
-            if (snap.exists()) return mapDocToDossier(snap.data() || {});
+            if (snap.exists()) return mapProfileDocToDossier(snap.data() || {});
           }
         } catch (err) {
           if (isPermissionError(err)) permissionDenied = true;
-          console.warn(`[WADIAA] getDoc ${colName}/${record.docId}:`, err?.code || err?.message || err);
         }
 
-        try {
-          if (schoolStr && studentStr && studentStr !== "—") {
+        if (schoolStr && Number.isInteger(studentNumVal) && studentNumVal > 0) {
+          try {
             const q1 = query(
+              collection(db, colName),
+              where("schoolNum", "==", schoolStr),
+              where("studentNumber", "==", studentNumVal),
+              limit(1)
+            );
+            const s1 = await getDocs(q1);
+            if (!s1.empty) {
+              const data = s1.docs[0].data() || {};
+              if (!pinStr || !data.teacherPin || String(data.teacherPin).trim() === pinStr) {
+                return mapProfileDocToDossier(data);
+              }
+            }
+          } catch (err) {
+            if (isPermissionError(err)) permissionDenied = true;
+          }
+        }
+
+        if (schoolStr && studentStr && studentStr !== "—") {
+          try {
+            const q2 = query(
               collection(db, colName),
               where("schoolNum", "==", schoolStr),
               where("studentNum", "==", studentStr),
               limit(1)
             );
-            const s1 = await getDocs(q1);
-            if (!s1.empty) return mapDocToDossier(s1.docs[0].data() || {});
-          }
-        } catch (err) {
-          if (isPermissionError(err)) permissionDenied = true;
-          console.warn(`[WADIAA] query school+student ${colName}:`, err?.code || err?.message || err);
-        }
-
-        try {
-          if (studentStr && studentStr !== "—") {
-            const q2 = query(collection(db, colName), where("studentNum", "==", studentStr), limit(1));
             const s2 = await getDocs(q2);
-            if (!s2.empty) {
-              const docData = s2.docs[0].data() || {};
-              if (!docData.schoolNum || String(docData.schoolNum).trim() === schoolStr) {
-                return mapDocToDossier(docData);
-              }
-            }
+            if (!s2.empty) return mapProfileDocToDossier(s2.docs[0].data() || {});
+          } catch (err) {
+            if (isPermissionError(err)) permissionDenied = true;
           }
-        } catch (err) {
-          if (isPermissionError(err)) permissionDenied = true;
         }
 
         for (const fieldName of ["guardianEmail", "email"]) {
@@ -1556,7 +1637,7 @@
             if (emailStr && emailStr !== "—") {
               const q3 = query(collection(db, colName), where(fieldName, "==", emailStr), limit(1));
               const s3 = await getDocs(q3);
-              if (!s3.empty) return mapDocToDossier(s3.docs[0].data() || {});
+              if (!s3.empty) return mapProfileDocToDossier(s3.docs[0].data() || {});
             }
           } catch (err) {
             if (isPermissionError(err)) permissionDenied = true;
