@@ -98,7 +98,6 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    /* المربع الكبير فقط بدون أي مربع صغير في الوسط */
     .camera-viewport {
       position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px;
       background: linear-gradient(160deg, var(--navy), #071f36); border: 2.5px solid var(--amber);
@@ -157,7 +156,7 @@
 
     .role-frame-box { border: 1.5px solid var(--border); background: #f4f8fc; border-radius: 14px; padding: 12px; margin-bottom: 14px; }
     .role-frame-box label { display: block; font-size: 12.5px; font-weight: 800; color: var(--navy); margin-bottom: 8px; text-align: center; }
-    .role-toggle-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .role-toggle-group { display: grid; grid-template-columns: 1fr; gap: 8px; }
     .role-btn { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border); background: #ffffff; color: var(--navy); font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
     .role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); box-shadow: 0 2px 8px rgba(11, 138, 116, 0.14); }
 
@@ -191,7 +190,7 @@
     .pending-transfer-banner { display: none; margin-top: 8px; padding: 9px 11px; border-radius: 10px; background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; font-size: 12px; font-weight: 800; line-height: 1.45; }
     .pending-transfer-banner.show { display: block; }
 
-    .profile-role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+    .profile-role-switch { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 8px 0; }
     .profile-role-btn { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; color: var(--navy); font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
     .profile-role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
     .nowrap-btn { white-space: nowrap; flex-shrink: 0; }
@@ -235,7 +234,6 @@
       padding-bottom: 28px;
     }
 
-    /* إخفاء صورة التلميذ بالكامل من الواجهة */
     .student-hero-card,
     .student-photo-box {
       display: none !important;
@@ -557,7 +555,6 @@
     </div>
   </div>
 
-  <!-- وضع القراءة الكامل — مطابق لبطاقات حساب الطفل (قراءة فقط، بدون صورة) -->
   <section id="file-page" class="file-page">
     <header class="file-topbar">
       <div class="file-topbar-right">
@@ -588,7 +585,6 @@
       <div class="child-reader-container">
         <div id="reader-note-bar" class="reader-note-bar"></div>
 
-        <!-- خانة موحدة: هوية التلميذ (الاسم، اللقب، تاريخ الميلاد، مكان الولادة) -->
         <section id="student-identity-card" class="dossier-card">
           <h3 class="dossier-section-title">هوية التلميذ</h3>
           <div id="val-student-identity" class="frozen-field">—</div>
@@ -966,14 +962,21 @@
       return out;
     }
 
+    const aesKeyCache = new Map();
     async function deriveAesKeyByScope(schoolNum, keyScope) {
+      const s = String(schoolNum || "").replace(/[^0-9]/g, "");
+      const sc = String(keyScope || "admin");
+      const cacheKey = `${s}|${sc}`;
+      if (aesKeyCache.has(cacheKey)) return aesKeyCache.get(cacheKey);
       const enc = new TextEncoder();
-      const material = `${WADIAA_QR_CRYPTO.SECRET_PASSPHRASE}|${String(schoolNum || "").replace(/[^0-9]/g, "")}|${String(keyScope || "admin")}`;
+      const material = `${WADIAA_QR_CRYPTO.SECRET_PASSPHRASE}|${s}|${sc}`;
       const baseKey = await crypto.subtle.importKey("raw", enc.encode(material), "PBKDF2", false, ["deriveKey"]);
-      return crypto.subtle.deriveKey(
-        { name: "PBKDF2", salt: enc.encode(WADIAA_QR_CRYPTO.SALT), iterations: 120000, hash: "SHA-256" },
+      const derived = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: enc.encode(WADIAA_QR_CRYPTO.SALT), iterations: 60000, hash: "SHA-256" },
         baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
       );
+      aesKeyCache.set(cacheKey, derived);
+      return derived;
     }
 
     async function decryptNumericAesPayload(digitsStr, activeSchoolNum, activePin, authorizedEmail) {
@@ -991,10 +994,14 @@
       const scopes = [];
 
       if (sClean && pClean) {
-        for (let n = 1; n <= 1500; n++) scopes.push(`${sClean}:${pClean}:${n}`);
         scopes.push(`${sClean}:${pClean}:`);
+        for (let n = 1; n <= 120; n++) scopes.push(`${sClean}:${pClean}:${n}`);
       }
-      scopes.push(String(authorizedEmail || "").trim().toLowerCase(), WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL, "admin");
+      scopes.push(
+        String(authorizedEmail || "").trim().toLowerCase(),
+        WADIAA_PROTOCOL.DEFAULT_SOURCE_EMAIL,
+        "admin"
+      );
 
       const schoolsToTry = Array.from(new Set([sClean, ""]));
       for (const s of schoolsToTry) {
@@ -1162,10 +1169,10 @@
         readerNoteBar.textContent = "";
         readerNoteBar.classList.remove("show");
       } else if (rec._permissionDenied) {
-        readerNoteBar.textContent = "Firestore رفض قراءة profiles/{uid} للمعلم (permission-denied). أضف صلاحية قراءة profiles بنفس schoolNum في Firestore Rules.";
+        readerNoteBar.textContent = "Firestore رفض قراءة profiles/{uid} للمعلم (permission-denied). تحقق من صلاحيات نفس المدرسة في Firestore Rules.";
         readerNoteBar.classList.add("show");
       } else {
-        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في profiles مطابقة لـ (schoolNum / teacherPin / studentNumber).";
+        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في profiles مطابقة للبيانات.";
         readerNoteBar.classList.add("show");
       }
 
@@ -1394,13 +1401,26 @@
     }
 
     function renderMiniQr(qrData) {
-      if (typeof QRCode !== "function") return;
+      if (!qrMiniCanvas) return;
       const ctx = qrMiniCanvas.getContext("2d");
+      if (!ctx) return;
       ctx.clearRect(0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
-      const holder = document.createElement("div");
-      new QRCode(holder, { text: qrData, width: qrMiniCanvas.width, height: qrMiniCanvas.height, colorDark: "#0c3559", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
-      const c = holder.querySelector("canvas");
-      if (c) ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
+      if (typeof QRCode !== "function") return;
+      try {
+        const holder = document.createElement("div");
+        new QRCode(holder, {
+          text: String(qrData || "WADIAA"),
+          width: qrMiniCanvas.width,
+          height: qrMiniCanvas.height,
+          colorDark: "#0c3559",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.H
+        });
+        const c = holder.querySelector("canvas");
+        const img = holder.querySelector("img");
+        if (c) ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
+        else if (img && img.complete) ctx.drawImage(img, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
+      } catch (_) {}
     }
 
     function openReaderMode(rawQrValue, decrypted) {
@@ -1459,7 +1479,6 @@
         if (res && res.data) return res.data;
       }
 
-      // محاولة قصّ المنطقة العلوية/الوسطى (حيث يتركز الـ QR في بطاقة PVC)
       const cropCanvas = document.createElement("canvas");
       const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
       const crops = [
