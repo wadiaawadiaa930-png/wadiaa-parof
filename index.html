@@ -272,15 +272,15 @@
   </div>
 
   <script type="module">
-    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
       sendEmailVerification, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence, deleteUser
-    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction, onSnapshot,
       collection, query, where, getDocs, limit, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const EMAILJS_CFG = {
       publicKey: "YOUR_EMAILJS_PUBLIC_KEY",
@@ -307,7 +307,13 @@
     const db = getFirestore(app);
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
-    const CRYPTO_CFG = { header: "9", passphrase: "WADIAA_ULTRA_SECURE_2026_KEY", salt: "WADIAA_SALT_V1" };
+    // مطابق تماماً لإعدادات المولّد (AES_PASSPHRASE, AES_SALT, NUMERIC_HEADER, iterations=120000)
+    const CRYPTO_CFG = {
+      header: "9",
+      passphrase: "WADIAA_ULTRA_SECURE_2026_KEY",
+      salt: "WADIAA_SALT_V1",
+      iterations: 120000
+    };
 
     let currentUser = null;
     let unsubUser = null;
@@ -316,7 +322,6 @@
     let scanTimer = null;
     let scanning = false;
     let busy = false;
-    let currentTab = "files";
     const seenScans = new Map();
     const keyCache = new Map();
     const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
@@ -325,46 +330,42 @@
     const authModal = document.getElementById("auth-modal");
     const greenFlash = document.getElementById("green-flash");
 
+    const cleanDigits = (v) => String(v || "").replace(/[^0-9]/g, "");
     function normalizeEmailKey(email) {
       return String(email || "").trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
     }
-
     function normalizePin(val) {
-      const d = String(val || "").replace(/[^0-9]/g, "").trim();
-      if (!d) return "";
-      const n = parseInt(d, 10);
+      const n = parseInt(cleanDigits(val), 10);
       return Number.isFinite(n) && n >= 1 ? String(n) : "";
     }
-
-    function pinKey(schoolNum, pin) {
-      return `${String(schoolNum || "").replace(/[^0-9]/g, "")}__${normalizePin(pin)}`;
+    function normalizeStudentNo(val) {
+      const n = parseInt(cleanDigits(val), 10);
+      return Number.isFinite(n) && n >= 1 ? String(n) : "";
     }
-
+    function pinKey(schoolNum, pin) {
+      return `${cleanDigits(schoolNum)}__${normalizePin(pin)}`;
+    }
     function getDayKey(d = new Date()) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
-
     function formatDateTimeExact(d = new Date()) {
       const dateStr = d.toLocaleDateString("ar-DZ", { year: "numeric", month: "2-digit", day: "2-digit" });
       const timeStr = d.toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
       return { dateStr, timeStr, full: `${dateStr} — ${timeStr}` };
     }
-
     function showFeedback(msg, kind = "info") {
       feedbackEl.textContent = msg;
       feedbackEl.className = `feedback ${kind}`;
     }
-
     function showAuthMsg(msg, isErr = false) {
       const el = document.getElementById("auth-msg");
       el.textContent = msg;
       el.className = `feedback ${isErr ? "err" : "ok"}`;
     }
-
     function flashGreen(boxEl) {
       greenFlash.classList.add("show");
       boxEl?.classList.add("flash");
-      setTimeout(() => { greenFlash.classList.remove("show"); boxEl?.classList.remove("flash"); }, 320);
+      setTimeout(() => { greenFlash.classList.remove("show"); boxEl?.classList.remove("flash"); }, 280);
     }
 
     function applyDynamicRoleBranding() {
@@ -402,7 +403,7 @@
     }
 
     async function allocateNextPinForSchool(uid, schoolNum) {
-      const sClean = String(schoolNum || "").replace(/[^0-9]/g, "");
+      const sClean = cleanDigits(schoolNum);
       const counterRef = doc(db, "counters", sClean);
       return runTransaction(db, async (tx) => {
         const snap = await tx.get(counterRef);
@@ -410,56 +411,113 @@
         const pin = String(nextNum);
         const pRef = doc(db, "pins", pinKey(sClean, pin));
         const pSnap = await tx.get(pRef);
-        if (pSnap.exists() && pSnap.data().uid !== uid) {
-          throw new Error("PIN_RESERVED");
-        }
+        if (pSnap.exists() && pSnap.data().uid !== uid) throw new Error("PIN_RESERVED");
         tx.set(counterRef, { schoolNum: sClean, lastSeq: nextNum, updatedAt: Date.now() }, { merge: true });
         tx.set(pRef, { uid, pin, schoolNum: sClean, createdAt: Date.now() }, { merge: true });
         return pin;
       });
     }
 
-    async function deriveKey(schoolNum, scope) {
-      const cacheKey = `${schoolNum}|${scope}`;
+    // فك تشفير AES-GCM المتطابق مع المولّد (PBKDF2 120,000 + AAD=iv)
+    async function deriveDecryptKey(schoolNum, keyScope, iterations = CRYPTO_CFG.iterations) {
+      const s = cleanDigits(schoolNum);
+      const cacheKey = `${s}|${keyScope}|${iterations}`;
       if (keyCache.has(cacheKey)) return keyCache.get(cacheKey);
       const enc = new TextEncoder();
-      const base = await crypto.subtle.importKey("raw", enc.encode(`${CRYPTO_CFG.passphrase}|${schoolNum}|${scope}`), "PBKDF2", false, ["deriveKey"]);
-      const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: enc.encode(CRYPTO_CFG.salt), iterations: 60000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-      keyCache.set(cacheKey, k);
-      return k;
+      const baseKey = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(`${CRYPTO_CFG.passphrase}|${s}|${String(keyScope || "admin")}`),
+        "PBKDF2",
+        false,
+        ["deriveKey"]
+      );
+      const key = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: enc.encode(CRYPTO_CFG.salt), iterations, hash: "SHA-256" },
+        baseKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["decrypt"]
+      );
+      keyCache.set(cacheKey, key);
+      return key;
     }
 
-    async function decodePayload(raw) {
-      const t = String(raw || "").trim();
-      if (t.startsWith("{")) { try { return JSON.parse(t); } catch (_) { return null; } }
-      if (/^9[0-9]{15,}$/.test(t) && crypto?.subtle) {
-        const body = t.slice(1);
-        const bytes = new Uint8Array(body.length / 3);
-        for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(body.slice(i * 3, i * 3 + 3), 10);
-        const iv = bytes.slice(1, 1 + bytes[0]);
-        const cipher = bytes.slice(1 + bytes[0]);
-        const scopes = [
-          `${teacher.schoolNum}:${teacher.pin}`,
-          `${teacher.schoolNum}:${teacher.pin}:`,
-          ...Array.from({ length: 12 }, (_, i) => `${teacher.schoolNum}:${teacher.pin}:${i + 1}`),
-          teacher.email, "admin"
-        ];
-        for (const sc of scopes) {
-          try {
-            const k = await deriveKey(teacher.schoolNum, sc);
-            const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: iv }, k, cipher);
-            return JSON.parse(new TextDecoder().decode(pt));
-          } catch (_) {}
+    function digitsToPackedBytes(numericCipher) {
+      const body = numericCipher.slice(CRYPTO_CFG.header.length);
+      if (body.length < 3 || body.length % 3 !== 0) return null;
+      const bytes = new Uint8Array(body.length / 3);
+      for (let i = 0; i < bytes.length; i++) {
+        const v = parseInt(body.slice(i * 3, i * 3 + 3), 10);
+        if (!Number.isFinite(v) || v < 0 || v > 255) return null;
+        bytes[i] = v;
+      }
+      const ivLen = bytes[0];
+      if (!ivLen || 1 + ivLen >= bytes.length) return null;
+      return { iv: bytes.slice(1, 1 + ivLen), cipher: bytes.slice(1 + ivLen) };
+    }
+
+    async function tryDecryptWithScopes(iv, cipher, schoolCandidates, scopes, iterationsList) {
+      for (const s of schoolCandidates) {
+        if (!s) continue;
+        for (const iters of iterationsList) {
+          for (const sc of scopes) {
+            try {
+              const key = await deriveDecryptKey(s, sc, iters);
+              const plainBuf = await crypto.subtle.decrypt(
+                { name: "AES-GCM", iv, additionalData: iv },
+                key,
+                cipher
+              );
+              const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+              if (parsed && typeof parsed === "object") return parsed;
+            } catch (_) {}
+          }
         }
       }
       return null;
     }
 
+    async function decodeGeneratorPayload(raw) {
+      const t = String(raw || "").trim();
+      if (!t) return null;
+      if (t.startsWith("{")) {
+        try { return JSON.parse(t); } catch (_) { return null; }
+      }
+      if (!t.startsWith(CRYPTO_CFG.header) || !crypto?.subtle) return null;
+      const packed = digitsToPackedBytes(t);
+      if (!packed) return null;
+
+      const teacherSchool = cleanDigits(teacher.schoolNum);
+      const teacherPin = normalizePin(teacher.pin);
+      const schoolCandidates = Array.from(new Set([teacherSchool, ""].filter(Boolean)));
+
+      // 1) تجربة النطاق الأساسي للمولّد: `${school}:${pin}:${stNum}` (1..300)
+      const primaryScopes = [];
+      if (teacherSchool && teacherPin) {
+        for (let n = 1; n <= 300; n++) primaryScopes.push(`${teacherSchool}:${teacherPin}:${n}`);
+        primaryScopes.push(`${teacherSchool}:${teacherPin}:`);
+        primaryScopes.push(`${teacherSchool}:${teacherPin}`);
+      }
+      const hitPrimary = await tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, primaryScopes, [120000]);
+      if (hitPrimary) return hitPrimary;
+
+      // 2) تجربة نطاقات احتياطية (حساب المعلم / admin / إصدارات سابقة)
+      const fallbackScopes = [
+        teacher.email,
+        "admin",
+        ...Array.from({ length: 20 }, (_, i) => `${teacherSchool}:${teacherPin}:${i + 1}`)
+      ].filter(Boolean);
+      return tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, fallbackScopes, [120000, 60000]);
+    }
+
     async function lookupStudent(payload) {
-      const schoolNum = String(payload.s || payload.schoolNum || teacher.schoolNum || "").trim();
-      const studentNum = String(payload.n || payload.studentNumber || payload.studentNum || "").trim();
+      const schoolNum = cleanDigits(payload.s || payload.schoolNum || teacher.schoolNum || "");
+      const studentNum = normalizeStudentNo(payload.n || payload.studentNumber || payload.studentNum || "");
       const docId = String(payload.i || payload.docId || "").trim();
-      for (const colName of ["students", "profiles", "public_cards", "parent_cards"]) {
+      const colHint = String(payload.c || "").trim();
+      const cols = Array.from(new Set([colHint, "students", "profiles", "public_cards", "parent_cards"].filter(Boolean)));
+
+      for (const colName of cols) {
         if (docId) {
           try { const snap = await getDoc(doc(db, colName, docId)); if (snap.exists()) return snap.data(); } catch (_) {}
         }
@@ -473,23 +531,25 @@
       }
       return {
         studentName: payload.t || payload.studentName || `تلميذ #${studentNum || "—"}`,
-        studentNum, schoolNum,
+        studentNum,
+        schoolNum,
         guardianEmail: payload.e || payload.guardianEmail || payload.email || ""
       };
     }
 
     function openFileReader(raw, payload, docData) {
       stopCam();
-      const fullName = [docData.firstName, docData.lastName].filter(Boolean).join(" ").trim() || docData.studentName || payload.t || "تلميذ";
+      const fullName = [docData.firstName, docData.lastName].filter(Boolean).join(" ").trim()
+        || docData.studentName || docData.name || payload.t || "تلميذ";
       document.getElementById("file-title").textContent = fullName;
-      document.getElementById("file-sub").textContent = `المدرسة ${teacher.schoolNum} — PIN ${teacher.pin}`;
+      document.getElementById("file-sub").textContent = `المدرسة ${payload.s || teacher.schoolNum} — PIN ${payload.p || teacher.pin}`;
       document.getElementById("f-name").textContent = `الاسم: ${fullName}`;
-      document.getElementById("f-grade").textContent = `المستوى: ${docData.classNum || docData.section || payload.g || "—"}`;
+      document.getElementById("f-grade").textContent = `المستوى: ${docData.classNum || docData.section || docData.gradeLevel || payload.g || "—"}`;
       document.getElementById("f-dob").textContent = `الميلاد: ${docData.dob || "—"}`;
       document.getElementById("f-birthplace").textContent = `مكان الولادة: ${docData.birthPlace || docData.birthplace || "—"}`;
       document.getElementById("f-blood").textContent = `فصيلة الدم: ${docData.bloodType || "—"}`;
       document.getElementById("f-allergy").textContent = `الحساسية: ${docData.allergy || docData.allergies || "—"}`;
-      document.getElementById("f-guardian").textContent = `البريد: ${docData.guardianEmail || docData.email || "—"}`;
+      document.getElementById("f-guardian").textContent = `البريد: ${docData.guardianEmail || docData.email || payload.e || "—"}`;
       document.getElementById("f-address").textContent = `العنوان: ${docData.manualAddress || docData.homeAddress || "—"}`;
 
       const mini = document.getElementById("qr-mini");
@@ -505,15 +565,15 @@
       document.getElementById("file-page").classList.add("active");
     }
 
-    async function resolveAutoAction(studentKey, dayKey) {
-      const stateRef = doc(db, "attendance_daily_state", `${teacher.schoolNum}_${dayKey}_${studentKey}`);
+    async function resolveAutoAction(schoolNum, studentKey, dayKey) {
+      const stateRef = doc(db, "attendance_daily_state", `${schoolNum}_${dayKey}_${studentKey}`);
       let lastAction = "";
       try {
         const snap = await getDoc(stateRef);
         if (snap.exists()) lastAction = String((snap.data() || {}).lastAction || "");
       } catch (_) {}
       const action = lastAction === "entry" ? "exit" : "entry";
-      await setDoc(stateRef, { schoolNum: teacher.schoolNum, studentKey, dayKey, lastAction: action, updatedAt: serverTimestamp() }, { merge: true });
+      await setDoc(stateRef, { schoolNum, studentKey, dayKey, lastAction: action, updatedAt: serverTimestamp() }, { merge: true });
       return action;
     }
 
@@ -522,32 +582,35 @@
       if (now - (seenScans.get(raw) || 0) < 2500) return;
       seenScans.set(raw, now);
 
-      const payload = await decodePayload(raw);
+      const payload = await decodeGeneratorPayload(raw);
       if (!payload) return showFeedback("تعذر فك تشفير البطاقة.", "err");
 
       const student = await lookupStudent(payload);
-      const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim() || student.studentName || payload.t || "تلميذ";
-      const studentKey = String(student.studentNum || payload.i || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
+        || student.studentName || student.name || payload.t || "تلميذ";
+      const schoolNum = cleanDigits(payload.s || student.schoolNum || teacher.schoolNum);
+      const studentNum = normalizeStudentNo(payload.n || student.studentNum);
+      const studentKey = String(studentNum || payload.i || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
       const dayKey = getDayKey(new Date());
       const dt = formatDateTimeExact(new Date());
-      const action = await resolveAutoAction(studentKey, dayKey);
+      const action = await resolveAutoAction(schoolNum, studentKey, dayKey);
       const actionLabel = action === "entry" ? "تسجيل دخول" : "تسجيل خروج";
+      const guardianEmail = String(student.guardianEmail || student.email || payload.e || "").trim();
 
-      await setDoc(doc(db, "attendance_logs", `${teacher.schoolNum}_${studentKey}_${now}`), {
-        teacherUid: currentUser.uid, teacherEmail: teacher.email, schoolNum: teacher.schoolNum,
-        studentNum: student.studentNum || "", studentName: fullName,
-        guardianEmail: student.guardianEmail || student.email || "",
+      await setDoc(doc(db, "attendance_logs", `${schoolNum}_${studentKey}_${now}`), {
+        teacherUid: currentUser.uid, teacherEmail: teacher.email, schoolNum,
+        studentNum, studentName: fullName, guardianEmail,
         action, dateStr: dt.dateStr, timeStr: dt.timeStr, createdAt: serverTimestamp()
       });
 
-      const guardianEmail = String(student.guardianEmail || student.email || "").trim();
       if (guardianEmail && window.emailjs && !EMAILJS_CFG.publicKey.startsWith("YOUR_")) {
         window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, {
-          to_email: guardianEmail, student_name: fullName, school_num: teacher.schoolNum,
+          to_email: guardianEmail, student_name: fullName, school_num: schoolNum,
           action_type: actionLabel, date_str: dt.dateStr, time_str: dt.timeStr, timestamp: dt.full
         }).catch(() => {});
       }
 
+      // لا يفتح ملف التلميذ في المنبه؛ يكتفي بالومضة الخضراء والإشعار وتحديث السجل
       flashGreen(document.getElementById("att-cam-box"));
       showFeedback(`${actionLabel} — ${fullName} (${dt.full})`, "ok");
       const row = document.createElement("div");
@@ -582,7 +645,10 @@
       stopCam();
       const video = document.getElementById(videoId);
       const box = document.getElementById(boxId);
-      activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      activeStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
       video.srcObject = activeStream;
       await video.play();
       box.classList.add("live");
@@ -608,7 +674,7 @@
               if (isAttendance) {
                 await handleAttendanceScan(raw);
               } else {
-                const payload = await decodePayload(raw);
+                const payload = await decodeGeneratorPayload(raw);
                 if (payload) {
                   const docData = await lookupStudent(payload);
                   flashGreen(box);
@@ -626,14 +692,14 @@
     }
 
     document.getElementById("tab-files").addEventListener("click", () => {
-      stopCam(); currentTab = "files";
+      stopCam();
       document.getElementById("tab-files").classList.add("active");
       document.getElementById("tab-attendance").classList.remove("active");
       document.getElementById("panel-files").classList.add("active");
       document.getElementById("panel-attendance").classList.remove("active");
     });
     document.getElementById("tab-attendance").addEventListener("click", () => {
-      stopCam(); currentTab = "attendance";
+      stopCam();
       document.getElementById("tab-attendance").classList.add("active");
       document.getElementById("tab-files").classList.remove("active");
       document.getElementById("panel-attendance").classList.add("active");
@@ -660,7 +726,7 @@
       if (isAttendance) {
         await handleAttendanceScan(raw);
       } else {
-        const payload = await decodePayload(raw);
+        const payload = await decodeGeneratorPayload(raw);
         if (!payload) return showFeedback("تعذر فك تشفير البطاقة.", "err");
         flashGreen(document.getElementById("files-cam-box"));
         openFileReader(raw, payload, await lookupStudent(payload));
@@ -705,7 +771,7 @@
     document.getElementById("form-signup").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("r-email").value.trim().toLowerCase();
-      const schoolNum = document.getElementById("r-school").value.replace(/[^0-9]/g, "");
+      const schoolNum = cleanDigits(document.getElementById("r-school").value);
       const firstName = document.getElementById("r-first").value.trim();
       const lastName = document.getElementById("r-last").value.trim();
       const section = document.getElementById("r-section").value;
@@ -783,7 +849,7 @@
         const d = snap.exists() ? snap.data() : {};
         teacher = {
           email: user.email || d.email || "",
-          schoolNum: String(d.schoolNum || "").replace(/[^0-9]/g, ""),
+          schoolNum: cleanDigits(d.schoolNum),
           pin: normalizePin(d.pin),
           firstName: d.firstName || "",
           lastName: d.lastName || "",
