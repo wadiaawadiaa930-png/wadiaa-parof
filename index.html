@@ -100,7 +100,7 @@
     .mail-status.sent { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .mail-status.failed { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
-    /* صفحة قراءة الملف (وضع القراءة فقط) */
+    /* صفحة قراءة ملف التلميذ */
     .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: var(--bg); flex-direction: column; }
     .file-page.active { display: flex; }
     .topbar {
@@ -119,10 +119,6 @@
       border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;
     }
     .dossier-head strong { color: var(--navy); font-size: 15px; }
-    .readonly-tag {
-      font-size: 11px; font-weight: 800; color: #475569; background: #f1f5f9;
-      border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 9px;
-    }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .field-box {
       padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0;
@@ -132,23 +128,31 @@
     .field-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
     .field-val { font-size: 13.5px; font-weight: 800; color: var(--text); word-break: break-word; }
 
-    .contact-card {
-      border: 1px solid #dce6f0; background: #f8fafc; border-radius: 14px;
-      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    /* أشخاص المخولون والكونتاكت (بأسلوب الأولياء) */
+    .parent-contact-box {
+      border: 1px solid #cfe0ee; background: #f4f9fd; border-radius: 16px;
+      padding: 13px; display: flex; flex-direction: column; gap: 9px;
     }
-    .contact-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .contact-icons { display: flex; flex-wrap: wrap; gap: 8px; }
-    .contact-icon-btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px;
-      border-radius: 10px; font-size: 12px; font-weight: 800; text-decoration: none;
+    .parent-contact-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .parent-contact-name { font-size: 13.5px; font-weight: 800; color: var(--navy); }
+    .parent-contact-role {
+      font-size: 11px; font-weight: 800; color: var(--teal);
+      background: #e6f6f3; border: 1px solid #99e2d4; border-radius: 999px; padding: 2px 9px;
+    }
+    .parent-icons-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .parent-icon-link {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px;
+      border-radius: 12px; font-size: 12.5px; font-weight: 800; text-decoration: none;
       border: 1px solid var(--border); background: #fff; color: var(--navy);
-      transition: transform 0.12s ease, background 0.12s ease;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
-    .contact-icon-btn:hover { transform: translateY(-1px); background: #eff6ff; }
-    .contact-icon-btn.call { border-color: #86efac; background: #f0fdf4; color: #15803d; }
-    .contact-icon-btn.wa { border-color: #6ee7b7; background: #ecfdf5; color: #047857; }
-    .contact-icon-btn.mail { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
-    .contact-icon-btn.link { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+    .parent-icon-link:active { transform: scale(0.97); }
+    .parent-icon-link.tel { border-color: #86efac; background: #f0fdf4; color: #15803d; }
+    .parent-icon-link.wa { border-color: #6ee7b7; background: #ecfdf5; color: #047857; }
+    .parent-icon-link.mail { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
+    .parent-icon-link.web { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
 
     .modal { display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(7, 31, 54, 0.58); align-items: center; justify-content: center; padding: 16px; }
     .modal.open { display: flex; }
@@ -222,7 +226,7 @@
     </main>
   </div>
 
-  <!-- صفحة قراءة ملف التلميذ (وضع القراءة فقط) -->
+  <!-- صفحة قراءة ملف التلميذ -->
   <section id="file-page" class="file-page">
     <header class="topbar">
       <div>
@@ -240,7 +244,6 @@
         <div class="dossier">
           <div class="dossier-head">
             <strong>هوية التلميذ</strong>
-            <span class="readonly-tag">قراءة فقط</span>
           </div>
           <div class="grid-2">
             <div class="field-box"><span class="field-lbl">الاسم</span><div id="f-first-name" class="field-val">—</div></div>
@@ -255,7 +258,6 @@
         <div class="dossier">
           <div class="dossier-head">
             <strong>بيانات الوالدين</strong>
-            <span class="readonly-tag">قراءة فقط</span>
           </div>
           <div class="grid-2">
             <div class="field-box"><span class="field-lbl">اسم الأب</span><div id="f-father-name" class="field-val">—</div></div>
@@ -267,11 +269,10 @@
           </div>
         </div>
 
-        <!-- 3. البيانات الطبية والنفسية والحسية -->
+        <!-- 3. البيانات الطبية والنفسية والصحية -->
         <div class="dossier">
           <div class="dossier-head">
-            <strong>البيانات الطبية والنفسية والحسية</strong>
-            <span class="readonly-tag">قراءة فقط</span>
+            <strong>البيانات الطبية والنفسية والصحية</strong>
           </div>
           <div class="grid-2">
             <div class="field-box"><span class="field-lbl">فصيلة الدم</span><div id="f-blood" class="field-val">—</div></div>
@@ -286,7 +287,6 @@
         <div class="dossier">
           <div class="dossier-head">
             <strong>أشخاص المخولون</strong>
-            <span class="readonly-tag">روابط مباشرة</span>
           </div>
           <div id="f-authorized-list" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
@@ -494,74 +494,74 @@
       return "";
     }
 
-    function buildContactIcons(person) {
-      const wrap = document.createElement("div");
-      wrap.className = "contact-icons";
+    function buildParentIconsBar(person) {
+      const bar = document.createElement("div");
+      bar.className = "parent-icons-bar";
 
       const phoneDigits = cleanDigits(person.phone || person.tel || "");
       if (phoneDigits) {
-        const callA = document.createElement("a");
-        callA.className = "contact-icon-btn call";
-        callA.href = `tel:${phoneDigits}`;
-        callA.textContent = `📞 اتصال (${person.phone})`;
-        wrap.appendChild(callA);
+        const telLink = document.createElement("a");
+        telLink.className = "parent-icon-link tel";
+        telLink.href = `tel:${phoneDigits}`;
+        telLink.textContent = `📞 ${person.phone}`;
+        bar.appendChild(telLink);
 
-        const waA = document.createElement("a");
-        waA.className = "contact-icon-btn wa";
-        waA.href = `https://wa.me/${phoneDigits}`;
-        waA.target = "_blank";
-        waA.rel = "noopener noreferrer";
-        waA.textContent = "💬 واتساب";
-        wrap.appendChild(waA);
+        const waLink = document.createElement("a");
+        waLink.className = "parent-icon-link wa";
+        waLink.href = `https://wa.me/${phoneDigits}`;
+        waLink.target = "_blank";
+        waLink.rel = "noopener noreferrer";
+        waLink.textContent = "💬 واتساب";
+        bar.appendChild(waLink);
       }
 
       const email = String(person.email || "").trim();
       if (email && email.includes("@")) {
-        const mailA = document.createElement("a");
-        mailA.className = "contact-icon-btn mail";
-        mailA.href = `mailto:${email}`;
-        mailA.textContent = `✉️ ${email}`;
-        wrap.appendChild(mailA);
+        const mailLink = document.createElement("a");
+        mailLink.className = "parent-icon-link mail";
+        mailLink.href = `mailto:${email}`;
+        mailLink.textContent = `✉️ ${email}`;
+        bar.appendChild(mailLink);
       }
 
-      const linkUrl = safeExternalUrl(person.link || person.url || person.social || "");
-      if (linkUrl) {
-        const linkA = document.createElement("a");
-        linkA.className = "contact-icon-btn link";
-        linkA.href = linkUrl;
-        linkA.target = "_blank";
-        linkA.rel = "noopener noreferrer";
-        linkA.textContent = "🔗 فتح الرابط";
-        wrap.appendChild(linkA);
+      const webUrl = safeExternalUrl(person.link || person.url || person.social || "");
+      if (webUrl) {
+        const webLink = document.createElement("a");
+        webLink.className = "parent-icon-link web";
+        webLink.href = webUrl;
+        webLink.target = "_blank";
+        webLink.rel = "noopener noreferrer";
+        webLink.textContent = "🔗 الرابط";
+        bar.appendChild(webLink);
       }
 
-      if (!wrap.children.length) {
-        const empty = document.createElement("span");
-        empty.style.fontSize = "12px";
-        empty.style.color = "var(--muted)";
-        empty.textContent = "لا توجد روابط كونتاكت مسجلة";
-        wrap.appendChild(empty);
+      if (!bar.children.length) {
+        const none = document.createElement("span");
+        none.style.fontSize = "12px";
+        none.style.color = "var(--muted)";
+        none.textContent = "لا توجد روابط كونتاكت";
+        bar.appendChild(none);
       }
-      return wrap;
+      return bar;
     }
 
     function renderAuthorizedPeople(docData, payload) {
       const container = document.getElementById("f-authorized-list");
       container.innerHTML = "";
 
-      const authList = Array.isArray(docData.authorizedPeople) ? docData.authorizedPeople : [];
-      const fallbackGuardianEmail = docData.guardianEmail || docData.email || payload.e || "";
+      const list = Array.isArray(docData.authorizedPeople) ? docData.authorizedPeople : [];
+      const fallbackEmail = docData.guardianEmail || docData.email || payload.e || "";
 
-      const p1 = authList[0] || {
+      const first = list[0] || {
         label: "الشخص المخول الأول",
         name: docData.authorized1Name || docData.guardianName || docData.fatherName || "—",
         relation: docData.authorized1Relation || "ولي أمر",
         phone: docData.authorized1Phone || docData.guardianPhone || docData.fatherPhone || "",
-        email: docData.authorized1Email || fallbackGuardianEmail,
+        email: docData.authorized1Email || fallbackEmail,
         link: docData.authorized1Link || docData.contactLink || ""
       };
 
-      const p2 = authList[1] || {
+      const second = list[1] || {
         label: "الشخص المخول الثاني",
         name: docData.authorized2Name || docData.motherName || "—",
         relation: docData.authorized2Relation || "مرافق مخول",
@@ -570,28 +570,28 @@
         link: docData.authorized2Link || ""
       };
 
-      [p1, p2].forEach((person, idx) => {
-        const card = document.createElement("div");
-        card.className = "contact-card";
+      [first, second].forEach((person, i) => {
+        const box = document.createElement("div");
+        box.className = "parent-contact-box";
 
-        const top = document.createElement("div");
-        top.className = "contact-top";
-        const title = document.createElement("strong");
-        title.style.color = "var(--navy)";
-        title.style.fontSize = "13px";
-        title.textContent = `${person.label || (idx === 0 ? "الشخص المخول الأول" : "الشخص المخول الثاني")}: ${person.name || "—"}`;
-        top.appendChild(title);
+        const head = document.createElement("div");
+        head.className = "parent-contact-head";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "parent-contact-name";
+        nameEl.textContent = `${person.label || (i === 0 ? "الشخص المخول الأول" : "الشخص المخول الثاني")}: ${person.name || "—"}`;
+        head.appendChild(nameEl);
 
         if (person.relation) {
-          const rel = document.createElement("span");
-          rel.className = "readonly-tag";
-          rel.textContent = person.relation;
-          top.appendChild(rel);
+          const roleEl = document.createElement("span");
+          roleEl.className = "parent-contact-role";
+          roleEl.textContent = person.relation;
+          head.appendChild(roleEl);
         }
 
-        card.appendChild(top);
-        card.appendChild(buildContactIcons(person));
-        container.appendChild(card);
+        box.appendChild(head);
+        box.appendChild(buildParentIconsBar(person));
+        container.appendChild(box);
       });
     }
 
@@ -771,14 +771,12 @@
       document.getElementById("file-title").textContent = `${firstName} ${lastName}`.trim();
       document.getElementById("file-sub").textContent = `المدرسة ${payload.s || teacher.schoolNum} — PIN ${payload.p || teacher.pin}`;
 
-      // 1. هوية التلميذ
       document.getElementById("f-first-name").textContent = firstName;
       document.getElementById("f-last-name").textContent = lastName;
       document.getElementById("f-dob").textContent = dob;
       document.getElementById("f-age").textContent = computeAgeText(dob);
       document.getElementById("f-birthplace").textContent = docData.birthPlace || docData.birthplace || "—";
 
-      // 2. بيانات الوالدين
       document.getElementById("f-father-name").textContent = docData.fatherFirstName || docData.fatherName || "—";
       document.getElementById("f-father-last").textContent = docData.fatherLastName || lastName || "—";
       document.getElementById("f-father-job").textContent = docData.fatherJob || docData.fatherOccupation || "—";
@@ -786,14 +784,12 @@
       document.getElementById("f-mother-last").textContent = docData.motherLastName || "—";
       document.getElementById("f-mother-job").textContent = docData.motherJob || docData.motherOccupation || "—";
 
-      // 3. البيانات الطبية والنفسية والحسية
       document.getElementById("f-blood").textContent = docData.bloodType || "—";
       document.getElementById("f-allergy").textContent = docData.allergy || docData.allergies || "—";
       document.getElementById("f-diseases").textContent = docData.diseases || docData.chronicDiseases || "—";
       document.getElementById("f-psych").textContent = docData.psychologicalNote || docData.psychNote || "—";
       document.getElementById("f-sensory").textContent = docData.sensoryAbilities || docData.sensoryNote || "—";
 
-      // 4. أشخاص المخولون والكونتاكت
       renderAuthorizedPeople(docData, payload);
 
       const mini = document.getElementById("qr-mini");
@@ -847,14 +843,7 @@
       }
     }
 
-    async function handleAttendanceScan(raw) {
-      const now = Date.now();
-      if (now - (seenScans.get(raw) || 0) < 2500) return;
-      seenScans.set(raw, now);
-
-      const payload = await decodeGeneratorPayload(raw);
-      if (!payload) return showFeedback("تعذر فك تشفير البطاقة.", "err");
-
+    async function handleAttendancePayload(raw, payload) {
       const student = await lookupStudent(payload);
       const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
         || student.studentName || student.name || payload.t || "تلميذ";
@@ -867,7 +856,7 @@
       const actionLabel = action === "entry" ? "تسجيل دخول" : "تسجيل خروج";
       const guardianEmail = String(student.guardianEmail || student.email || payload.e || "").trim();
 
-      const logRef = doc(db, "attendance_logs", `${schoolNum}_${studentKey}_${now}`);
+      const logRef = doc(db, "attendance_logs", `${schoolNum}_${studentKey}_${Date.now()}`);
       await setDoc(logRef, {
         teacherUid: currentUser.uid, teacherEmail: teacher.email, schoolNum,
         studentNum, studentName: fullName, guardianEmail,
@@ -898,6 +887,22 @@
         time_str: dt.timeStr,
         timestamp: dt.full
       }, mailBadge);
+    }
+
+    async function processDecodedRaw(raw, isAttendance, boxEl) {
+      const payload = await decodeGeneratorPayload(raw);
+      if (!payload) {
+        showFeedback("تعذر فك تشفير البطاقة.", "err");
+        return false;
+      }
+      if (isAttendance) {
+        await handleAttendancePayload(raw, payload);
+        return true;
+      }
+      const docData = await lookupStudent(payload);
+      flashGreen(boxEl);
+      openFileReader(raw, payload, docData);
+      return true;
     }
 
     async function decodeImageFile(file) {
@@ -950,21 +955,15 @@
               || jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" })?.data || null;
           }
           if (raw) {
-            busy = true;
-            try {
-              if (isAttendance) {
-                await handleAttendanceScan(raw);
-              } else {
-                const payload = await decodeGeneratorPayload(raw);
-                if (payload) {
-                  const docData = await lookupStudent(payload);
-                  flashGreen(box);
-                  openFileReader(raw, payload, docData);
-                  return;
-                }
-                showFeedback("تعذر فك تشفير الملف.", "err");
-              }
-            } finally { busy = false; }
+            const now = Date.now();
+            if (!isAttendance || (now - (seenScans.get(raw) || 0) >= 2500)) {
+              if (isAttendance) seenScans.set(raw, now);
+              busy = true;
+              try {
+                const ok = await processDecodedRaw(raw, isAttendance, box);
+                if (ok && !isAttendance) return;
+              } finally { busy = false; }
+            }
           }
         }
         scanTimer = setTimeout(step, isAttendance ? 40 : 25);
@@ -1001,17 +1000,15 @@
     });
 
     async function handleSelectedImage(file, isAttendance) {
-      if (!file || !currentUser?.emailVerified) return;
+      if (!file) return;
+      if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
+        authModal.classList.add("open");
+        return showFeedback("أكمل تسجيل الدخول وتفعيل الحساب أولاً.", "err");
+      }
       const raw = await decodeImageFile(file);
       if (!raw) return showFeedback("لم يتم العثور على QR في الصورة.", "err");
-      if (isAttendance) {
-        await handleAttendanceScan(raw);
-      } else {
-        const payload = await decodeGeneratorPayload(raw);
-        if (!payload) return showFeedback("تعذر فك تشفير البطاقة.", "err");
-        flashGreen(document.getElementById("files-cam-box"));
-        openFileReader(raw, payload, await lookupStudent(payload));
-      }
+      const box = document.getElementById(isAttendance ? "att-cam-box" : "files-cam-box");
+      await processDecodedRaw(raw, isAttendance, box);
     }
 
     document.getElementById("gallery-files-input").addEventListener("change", (e) => handleSelectedImage(e.target.files?.[0], false));
