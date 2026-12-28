@@ -440,6 +440,7 @@
       collection, query, where, getDocs, limit, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+    const BRAND_NAME = "وديعة | Wadiaa";
     const EMAILJS_CFG = {
       publicKey: "BGpzO6JDh61fk6o1Y",
       serviceId: "service_4q9eseo",
@@ -660,7 +661,7 @@
       const isFemale = teacher.role === "female";
       const roleLabel = isFemale ? "معلمة" : "معلم";
       const appTitle = isFemale ? "تطبيق معلمة — وديعة" : "تطبيق معلم — وديعة";
-      document.title = appTitle;
+      document.title = `${appTitle} | WADIAA`;
       document.getElementById("app-main-title").textContent = appTitle;
       document.getElementById("auth-modal-title").textContent = `حساب ${roleLabel}`;
       document.getElementById("p-role").textContent = roleLabel;
@@ -921,6 +922,7 @@
         await setDoc(logRef, { emailStatus: "failed", emailError: "missing_emailjs_config" }, { merge: true }).catch(() => {});
         return;
       }
+      const senderLabel = params.name || BRAND_NAME;
       const templateParams = {
         parentEmail: guardianEmail,
         to_email: guardianEmail,
@@ -928,7 +930,8 @@
         student_name: params.student_name,
         status: params.status,
         school_num: params.school_num || "",
-        name: params.name || "تطبيق وديعة",
+        name: senderLabel,
+        from_name: senderLabel,
         time: params.time,
         date_str: params.date_str,
         time_str: params.time_str,
@@ -986,7 +989,6 @@
       document.getElementById("att-logs").prepend(row);
       const mailBadge = row.querySelector(".mail-status");
 
-      const teacherLabel = [teacher.firstName, teacher.lastName].filter(Boolean).join(" ").trim() || "تطبيق وديعة";
       sendParentAttendanceEmail(logRef, {
         parentEmail: guardianEmail,
         to_email: guardianEmail,
@@ -994,7 +996,7 @@
         student_name: fullName,
         status: actionLabel,
         school_num: schoolNum,
-        name: teacherLabel,
+        name: BRAND_NAME,
         time: dt.full,
         date_str: dt.dateStr,
         time_str: dt.timeStr,
