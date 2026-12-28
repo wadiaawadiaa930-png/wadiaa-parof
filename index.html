@@ -145,7 +145,10 @@
     .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); margin-bottom: 14px; }
     .auth-field { margin-bottom: 12px; }
     .auth-field label { display: block; font-size: 12.5px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
-    .auth-field input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-family: inherit; font-size: 14px; outline: none; }
+    .auth-field input, .auth-field select, .gear-select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-family: inherit; font-size: 14px; outline: none; background: #ffffff; color: var(--text);
+    }
     .auth-field input:disabled, .auth-field input[readonly] { background-color: #e9eff5; color: var(--muted); cursor: not-allowed; border-style: dashed; }
     .password-input-wrap { position: relative; display: flex; align-items: center; }
     .password-input-wrap input { padding-left: 64px; }
@@ -303,7 +306,7 @@
         <div class="profile-grid">
           <div class="profile-item"><span class="profile-label">الاسم</span><strong id="profile-first-name" class="profile-value">—</strong></div>
           <div class="profile-item"><span class="profile-label">اللقب</span><strong id="profile-last-name" class="profile-value">—</strong></div>
-          <div class="profile-item"><span class="profile-label">القسم</span><strong id="profile-section" class="profile-value">—</strong></div>
+          <div class="profile-item"><span class="profile-label">القسم (المستوى الدراسي)</span><strong id="profile-section" class="profile-value">—</strong></div>
           <div class="profile-item"><span class="profile-label">الصفة</span><strong id="profile-role" class="profile-value">—</strong></div>
           <div class="profile-item"><span class="profile-label">PIN</span><strong id="profile-pin" class="profile-value" dir="ltr">بدون PIN</strong></div>
           <div class="profile-item"><span class="profile-label">رقم المدرسة</span><strong id="profile-school-num" class="profile-value" dir="ltr">—</strong></div>
@@ -347,8 +350,16 @@
           </div>
 
           <div style="margin-bottom:8px;">
-            <label for="edit-section-input" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:3px;">القسم</label>
-            <input id="edit-section-input" type="text" style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--border);font-family:inherit;font-size:13px;" />
+            <label for="edit-section-input" style="font-size:11.5px;font-weight:800;display:block;margin-bottom:3px;">القسم (المستوى الدراسي)</label>
+            <select id="edit-section-input" class="gear-select">
+              <option value="">اختر المستوى الدراسي</option>
+              <option value="تحضيري">تحضيري</option>
+              <option value="السنة الأولى">السنة الأولى</option>
+              <option value="السنة الثانية">السنة الثانية</option>
+              <option value="السنة الثالثة">السنة الثالثة</option>
+              <option value="السنة الرابعة">السنة الرابعة</option>
+              <option value="السنة الخامسة">السنة الخامسة</option>
+            </select>
           </div>
 
           <div class="profile-role-switch">
@@ -424,7 +435,18 @@
               <div><label for="signup-last-name">اللقب</label><input id="signup-last-name" type="text" required /></div>
             </div>
           </div>
-          <div class="auth-field"><label for="signup-section">القسم</label><input id="signup-section" type="text" /></div>
+          <div class="auth-field">
+            <label for="signup-section">القسم (المستوى الدراسي)</label>
+            <select id="signup-section" required>
+              <option value="" disabled selected>اختر المستوى الدراسي</option>
+              <option value="تحضيري">تحضيري</option>
+              <option value="السنة الأولى">السنة الأولى</option>
+              <option value="السنة الثانية">السنة الثانية</option>
+              <option value="السنة الثالثة">السنة الثالثة</option>
+              <option value="السنة الرابعة">السنة الرابعة</option>
+              <option value="السنة الخامسة">السنة الخامسة</option>
+            </select>
+          </div>
           <div class="auth-field">
             <label for="signup-pin-preview">PIN</label>
             <input id="signup-pin-preview" type="text" dir="ltr" readonly disabled value="01" style="font-family:'Inter',monospace; font-weight:700;" />
@@ -507,8 +529,23 @@
       PROFILE_KEY: "wadiaa_profile_v1",
       SUBSCRIPTION_SUSPENDED_KEY: "wadiaa_subscription_suspended_v1",
       HOSTING_PLATFORM: "github-pages",
-      TRANSIENT_VIEW_ONLY: true
+      TRANSIENT_VIEW_ONLY: true,
+      ALLOWED_APP_ROLE: "teacher"
     });
+
+    const ALLOWED_GRADE_LEVELS = Object.freeze([
+      "تحضيري",
+      "السنة الأولى",
+      "السنة الثانية",
+      "السنة الثالثة",
+      "السنة الرابعة",
+      "السنة الخامسة"
+    ]);
+
+    function normalizeGradeLevel(val) {
+      const cleaned = String(val || "").trim().replace(/\s+/g, " ");
+      return ALLOWED_GRADE_LEVELS.includes(cleaned) ? cleaned : "";
+    }
 
     const WADIAA_QR_CRYPTO = Object.freeze({
       PREFIX: "WADIAA_AES_V1:",
@@ -749,7 +786,7 @@
     window.wadiaaSyncProfile = function (profile) {
       const firstName = String((profile && profile.firstName) || "").trim();
       const lastName = String((profile && profile.lastName) || "").trim();
-      const section = String((profile && profile.section) || "").trim();
+      const section = normalizeGradeLevel((profile && profile.section) || "");
       const cleanPin = normalizePinDigitsOnly((profile && profile.pin) || "");
       const schoolNum = String((profile && profile.schoolNum) || getActiveSchoolNum() || "").replace(/[^0-9]/g, "");
       const role = (profile && profile.role) === "female" ? "female" : "male";
@@ -777,7 +814,13 @@
       sessionRoleFemaleBtn?.classList.toggle("active", role === "female");
 
       if (profile && (firstName || lastName || cleanPin || schoolNum || section)) {
-        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ firstName, lastName, section, role, pin: isVerified ? cleanPin : "", schoolNum, subscriptionSuspended: isSuspended }));
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({
+          firstName, lastName, section, role,
+          appRole: WADIAA_PROTOCOL.ALLOWED_APP_ROLE,
+          pin: isVerified ? cleanPin : "",
+          schoolNum,
+          subscriptionSuspended: isSuspended
+        }));
       } else if (!profile) {
         localStorage.removeItem(PROFILE_STORAGE_KEY);
         closeGearPanels();
@@ -799,6 +842,7 @@
 
       if (fileTopbarSub) {
         const parts = [];
+        if (section) parts.push(section);
         if (cleanPin && isVerified) parts.push(`PIN: ${cleanPin}`);
         else if (isVerified) parts.push("بدون PIN");
         if (schoolNum) parts.push(`#${schoolNum}`);
@@ -1195,13 +1239,18 @@
 
     saveSettingsMetaBtn?.addEventListener("click", async () => {
       if (!securityUnlockGranted) return;
-      saveSettingsMetaBtn.disabled = true;
+      const chosenSection = normalizeGradeLevel(editSectionInput?.value);
       const msgEl = document.getElementById("auth-msg");
+      if (!chosenSection) {
+        if (msgEl) { msgEl.textContent = "اختر المستوى الدراسي أولاً."; msgEl.className = "error"; }
+        return;
+      }
+      saveSettingsMetaBtn.disabled = true;
       try {
         const res = await window.wadiaaUpdateProfileMeta?.({
           firstName: String(editFirstNameInput?.value || "").trim(),
           lastName: String(editLastNameInput?.value || "").trim(),
-          section: String(editSectionInput?.value || "").trim(),
+          section: chosenSection,
           role: draftRoleValue
         });
         if (res && res.ok) { if (msgEl) { msgEl.textContent = "تم حفظ بيانات الحساب بنجاح."; msgEl.className = "success"; } }
@@ -1610,8 +1659,13 @@
     function cleanPin(val) { return String(val || "").replace(/[^0-9]/g, "").trim(); }
     function cleanSchoolNum(val) { return String(val || "").replace(/[^0-9]/g, ""); }
     function cleanText(val) { return String(val || "").trim().replace(/\s+/g, " "); }
+    function cleanGradeLevel(val) { return normalizeGradeLevel(val); }
     function cleanTeacherRole(val) { return val === "female" ? "female" : "male"; }
     function isDirectorRole(val) { return ["director", "principal", "admin"].includes(String(val || "").trim().toLowerCase()); }
+    function isDisallowedAppRole(val) {
+      const v = String(val || "").trim().toLowerCase();
+      return Boolean(v) && v !== "teacher";
+    }
     function isLegacyLongPin(pin) { return /^0110\d{5,}$/.test(String(pin || "").trim()); }
     function pinDocKey(schoolNum, pin) { return `${cleanSchoolNum(schoolNum)}__${cleanPin(pin)}`; }
 
@@ -1624,14 +1678,25 @@
       return `${fallbackPrefix}: ${code || err?.message || "unknown"}`;
     }
 
-    async function isAccountRegisteredAsDirector(uid) {
+    async function isAccountRegisteredAsDirector(uid, email = "") {
       if (!uid) return false;
       try {
-        const [dirUserSnap, schoolDirSnap] = await Promise.all([
+        const checks = [
           getDoc(doc(db, "director_users", uid)),
           getDoc(doc(db, "school_directors", uid))
-        ]);
-        return dirUserSnap.exists() || schoolDirSnap.exists();
+        ];
+        const [dirUserSnap, schoolDirSnap] = await Promise.all(checks);
+        if (dirUserSnap.exists() || schoolDirSnap.exists()) return true;
+
+        const emailKey = normalizeEmailKey(email);
+        if (emailKey) {
+          const dirSnap = await getDoc(doc(db, DIRECTORY_COLLECTION, emailKey));
+          if (dirSnap.exists()) {
+            const d = dirSnap.data() || {};
+            if (isDirectorRole(d.role) || isDisallowedAppRole(d.appRole)) return true;
+          }
+        }
+        return false;
       } catch (_) { return false; }
     }
 
@@ -1663,17 +1728,20 @@
       galleryDropzoneEl?.classList.toggle("locked", !Boolean(isSignedIn && isVerified && !window.__wadiaaSubscriptionSuspended));
     }
 
-    async function syncSchoolTeacherRecord(uid, profile = {}) {
+    async function syncSchoolTeacherRecord(uid, profile = {}, email = "") {
       if (!uid) return;
       const schoolNum = cleanSchoolNum(profile.schoolNum);
       if (!schoolNum) return;
       const pin = cleanPin(profile.pin);
       await setDoc(doc(db, SCHOOL_TEACHERS_COLLECTION, uid), {
-        uid, schoolNum,
+        uid,
+        email: normalizeEmailKey(email || currentAuthUser?.email || ""),
+        schoolNum,
         firstName: cleanText(profile.firstName),
         lastName: cleanText(profile.lastName),
-        section: cleanText(profile.section),
+        section: cleanGradeLevel(profile.section),
         role: cleanTeacherRole(profile.role),
+        appRole: "teacher",
         pin,
         updatedAt: Date.now()
       }, { merge: true });
@@ -1724,10 +1792,10 @@
           schoolNum = requesterSchool;
 
           tx.set(doc(db, "pins", targetKey), { uid: requesterUid, pin: targetPin, schoolNum: requesterSchool, mode: "transferred_via_email", transferredFromUid: user.uid, updatedAt: Date.now() }, { merge: true });
-          tx.set(doc(db, "users", requesterUid), { pin: targetPin, pinSource: "transferred_via_email", pendingPinTransfer: null, updatedAt: Date.now() }, { merge: true });
+          tx.set(doc(db, "users", requesterUid), { pin: targetPin, pinSource: "transferred_via_email", pendingPinTransfer: null, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
           tx.delete(doc(db, RESERVED_PINS_COLLECTION, targetKey));
           tx.delete(doc(db, BURNED_PINS_COLLECTION, targetKey));
-          tx.set(doc(db, "users", user.uid), { pin: "", pinSource: "released_after_transfer_approval", releasedPin: targetPin, updatedAt: Date.now() }, { merge: true });
+          tx.set(doc(db, "users", user.uid), { pin: "", pinSource: "released_after_transfer_approval", releasedPin: targetPin, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
 
           if (requesterPrevPin && requesterPrevPin !== targetPin) {
             const prevKey = pinDocKey(requesterSchool, requesterPrevPin);
@@ -1744,7 +1812,7 @@
         const clearedOwnerProfile = { ...cached, pin: "", schoolNum: schoolNum || cached.schoolNum || "", isVerified: true };
         localStorage.setItem(uidLocalKey, JSON.stringify(clearedOwnerProfile));
         window.wadiaaSyncProfile(clearedOwnerProfile);
-        await syncSchoolTeacherRecord(user.uid, clearedOwnerProfile);
+        await syncSchoolTeacherRecord(user.uid, clearedOwnerProfile, user.email);
 
         window.wadiaaSetAuthModalOpen(true);
         showAuthMsg(`تمت الموافقة ونقل PIN (${transferredPin}). حسابك الآن بلا PIN — أدخل يدوياً رقماً غير محجوز لمدرستك الجديدة.`, false);
@@ -1767,14 +1835,21 @@
       const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
       const nextFirst = firstName !== undefined ? cleanText(firstName) : cleanText(cached.firstName);
       const nextLast = lastName !== undefined ? cleanText(lastName) : cleanText(cached.lastName);
-      const nextSection = section !== undefined ? cleanText(section) : cleanText(cached.section);
+      const nextSection = section !== undefined ? cleanGradeLevel(section) : cleanGradeLevel(cached.section);
       const nextRole = role !== undefined ? cleanTeacherRole(role) : cleanTeacherRole(cached.role);
-      const updated = { ...cached, firstName: nextFirst, lastName: nextLast, section: nextSection, role: nextRole, isVerified: Boolean(currentAuthUser.emailVerified) };
+      const updated = { ...cached, firstName: nextFirst, lastName: nextLast, section: nextSection, role: nextRole, appRole: "teacher", isVerified: Boolean(currentAuthUser.emailVerified) };
       localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
       window.wadiaaSyncProfile(updated);
       try {
-        await setDoc(doc(db, "users", uid), { firstName: nextFirst, lastName: nextLast, section: nextSection, role: nextRole, updatedAt: Date.now() }, { merge: true });
-        if (currentAuthUser.emailVerified) await syncSchoolTeacherRecord(uid, updated);
+        await setDoc(doc(db, "users", uid), {
+          firstName: nextFirst,
+          lastName: nextLast,
+          section: nextSection,
+          role: nextRole,
+          appRole: "teacher",
+          updatedAt: Date.now()
+        }, { merge: true });
+        if (currentAuthUser.emailVerified) await syncSchoolTeacherRecord(uid, updated, currentAuthUser.email);
       } catch (err) { return { ok: false, message: "تعذر الحفظ: " + (err.code || err.message) }; }
       return { ok: true };
     };
@@ -1832,6 +1907,10 @@
         await currentAuthUser.getIdToken(true);
         const userSnap = await getDoc(doc(db, "users", uid));
         const userData = userSnap.exists() ? (userSnap.data() || {}) : {};
+        if (isDirectorRole(userData.role) || isDisallowedAppRole(userData.appRole)) {
+          await blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
+          return { ok: false, message: "هذا التطبيق مخصص للمعلمين" };
+        }
         const schoolNum = cleanSchoolNum(userData.schoolNum || localStorage.getItem("wadiaa_fixed_school_num_v1"));
         if (!schoolNum) return { ok: false, message: "رقم المدرسة غير محدد." };
 
@@ -1855,17 +1934,17 @@
             tx.delete(doc(db, BURNED_PINS_COLLECTION, oldKey));
           }
           tx.set(doc(db, "pins", targetKey), { uid, pin: cleaned, schoolNum, mode: "manual_override", updatedAt: Date.now() }, { merge: true });
-          tx.set(doc(db, "users", uid), { pin: cleaned, pinSource: "manual_override", pendingPinTransfer: null, updatedAt: Date.now() }, { merge: true });
+          tx.set(doc(db, "users", uid), { pin: cleaned, pinSource: "manual_override", pendingPinTransfer: null, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
           tx.delete(doc(db, RESERVED_PINS_COLLECTION, targetKey));
           tx.delete(doc(db, BURNED_PINS_COLLECTION, targetKey));
         });
 
         window.wadiaaSetPendingTransferBanner("");
         const cached = JSON.parse(localStorage.getItem("wadiaa_user_profile_" + uid) || "{}");
-        const updated = { ...cached, pin: cleaned, schoolNum, isVerified: true };
+        const updated = { ...cached, pin: cleaned, schoolNum, appRole: "teacher", isVerified: true };
         localStorage.setItem("wadiaa_user_profile_" + uid, JSON.stringify(updated));
         window.wadiaaSyncProfile(updated);
-        await syncSchoolTeacherRecord(uid, updated);
+        await syncSchoolTeacherRecord(uid, updated, currentAuthUser.email);
         return { ok: true, pin: cleaned, message: `تم اعتماد PIN (${cleaned}).` };
       } catch (err) {
         if (err && err.code === "permission-denied") await blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
@@ -1878,23 +1957,23 @@
       const emailKey = normalizeEmailKey(user.email);
       const uidLocalKey = "wadiaa_user_profile_" + user.uid;
       const draft = preferredProfile || JSON.parse(sessionStorage.getItem("wadiaa_pending_teacher_draft_" + user.uid) || "{}");
-      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanText(draft.section), role = cleanTeacherRole(draft.role), releasedAfterTransfer = false;
+      let foundPin = "", cloudSchool = "", firstName = cleanText(draft.firstName), lastName = cleanText(draft.lastName), section = cleanGradeLevel(draft.section), role = cleanTeacherRole(draft.role), releasedAfterTransfer = false;
       let userData = {};
       let schoolData = {};
 
-      if (await isAccountRegisteredAsDirector(user.uid)) return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
+      if (await isAccountRegisteredAsDirector(user.uid, user.email)) return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
 
       try {
         const snap = await getDoc(doc(db, "users", user.uid));
         if (snap.exists()) {
           userData = snap.data() || {};
-          if (isDirectorRole(userData.role) || userData.appRole === "director") return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
+          if (isDirectorRole(userData.role) || isDisallowedAppRole(userData.appRole)) return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
           foundPin = cleanPin(userData.pin);
           releasedAfterTransfer = userData.pinSource === "released_after_transfer_approval";
           cloudSchool = cleanSchoolNum(userData.schoolNum);
           firstName = firstName || cleanText(userData.firstName);
           lastName = lastName || cleanText(userData.lastName);
-          section = section || cleanText(userData.section);
+          section = section || cleanGradeLevel(userData.section);
           role = cleanTeacherRole(userData.role || role);
         }
       } catch (err) {
@@ -1906,7 +1985,7 @@
       const schoolNum = cloudSchool || cleanSchoolNum(draft.schoolNum) || cleanSchoolNum(cached.schoolNum) || cleanSchoolNum(localStorage.getItem("wadiaa_fixed_school_num_v1"));
       firstName = firstName || cleanText(cached.firstName);
       lastName = lastName || cleanText(cached.lastName);
-      section = section || cleanText(cached.section);
+      section = section || cleanGradeLevel(cached.section);
       role = cleanTeacherRole(draft.role || cached.role || role);
       const displayPin = releasedAfterTransfer ? "" : (foundPin || cleanPin(draft.pin) || cleanPin(cached.pin) || "");
 
@@ -1933,17 +2012,29 @@
       }
 
       const finalPin = (releasedAfterTransfer && !forceAllocate) ? "" : (foundPin || displayPin);
-      const finalProfile = { pin: finalPin, schoolNum, firstName, lastName, section, role, isVerified: true, subscriptionSuspended };
+      const finalProfile = { pin: finalPin, schoolNum, firstName, lastName, section, role, appRole: "teacher", isVerified: true, subscriptionSuspended };
       localStorage.setItem(uidLocalKey, JSON.stringify(finalProfile));
       window.wadiaaSyncProfile(finalProfile);
       setAccountStatusUI(true, true, subscriptionSuspended ? "متوقف" : "متصل");
 
       try {
-        const userPayload = { uid: user.uid, email: emailKey, pin: finalPin, schoolNum, firstName, lastName, section, role, appRole: "teacher", emailVerified: true, updatedAt: Date.now() };
+        const userPayload = {
+          uid: user.uid,
+          email: emailKey,
+          pin: finalPin,
+          schoolNum,
+          firstName,
+          lastName,
+          section,
+          role,
+          appRole: "teacher",
+          emailVerified: true,
+          updatedAt: Date.now()
+        };
         if (forceAllocate && finalPin) userPayload.pinSource = "sequential_school_bound_recycled";
         await setDoc(doc(db, "users", user.uid), userPayload, { merge: true });
-        await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", emailVerified: true }, { merge: true });
-        await syncSchoolTeacherRecord(user.uid, finalProfile);
+        await setDoc(doc(db, DIRECTORY_COLLECTION, emailKey), { uid: user.uid, appRole: "teacher", role, emailVerified: true }, { merge: true });
+        await syncSchoolTeacherRecord(user.uid, finalProfile, user.email);
         if (finalPin && schoolNum) await setDoc(doc(db, "pins", pinDocKey(schoolNum, finalPin)), { uid: user.uid, pin: finalPin, schoolNum, updatedAt: Date.now() }, { merge: true });
       } catch (err) {
         if (err && err.code === "permission-denied") return blockAndSignOutRoleConflict("هذا التطبيق مخصص للمعلمين");
@@ -1972,20 +2063,21 @@
       const role = cleanTeacherRole(document.getElementById("signup-role").value);
       const firstName = cleanText(document.getElementById("signup-first-name").value);
       const lastName = cleanText(document.getElementById("signup-last-name").value);
-      const section = cleanText(document.getElementById("signup-section").value);
+      const section = cleanGradeLevel(document.getElementById("signup-section").value);
       const schoolNum = cleanSchoolNum(document.getElementById("signup-school-num").value);
       const email = normalizeEmailKey(document.getElementById("signup-email").value);
       const password = document.getElementById("signup-password").value;
+      if (!section) return showAuthMsg("اختر المستوى الدراسي أولاً.", true);
       if (!schoolNum) return showAuthMsg("أدخل رقم المدرسة أولاً.", true);
       if (password !== document.getElementById("signup-password-confirm").value) return showAuthMsg("كلمتا المرور غير متطابقتين.", true);
       signupSubmitBtn.disabled = true;
       try {
         clearLocalSessionCache();
         const cred = await createUserWithEmailAndPassword(auth, email, password);
-        sessionStorage.setItem("wadiaa_pending_teacher_draft_" + cred.user.uid, JSON.stringify({ firstName, lastName, section, schoolNum, role }));
+        sessionStorage.setItem("wadiaa_pending_teacher_draft_" + cred.user.uid, JSON.stringify({ firstName, lastName, section, schoolNum, role, appRole: "teacher" }));
         setAccountStatusUI(true, false, "بانتظار التفعيل");
         try { await sendEmailVerification(cred.user); } catch (_) {}
-        const syncPromise = syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role });
+        const syncPromise = syncUserProfileAfterVerification(cred.user, { firstName, lastName, section, schoolNum, role, appRole: "teacher" });
         window.__wadiaaAuthSyncPromise = syncPromise;
         await syncPromise;
         verifyAlertBox.style.display = "block";
