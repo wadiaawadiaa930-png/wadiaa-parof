@@ -98,15 +98,15 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
+    /* المربع الكبير فقط بدون أي مربع صغير في الوسط */
     .camera-viewport {
       position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px;
-      background: linear-gradient(160deg, var(--navy), #071f36); border: 2px solid var(--border);
+      background: linear-gradient(160deg, var(--navy), #071f36); border: 2.5px solid var(--amber);
       overflow: hidden; cursor: pointer; display: flex; align-items: center; justify-content: center;
     }
     .camera-viewport.live { border-color: var(--teal); cursor: default; }
     #video-preview { width: 100%; height: 100%; object-fit: cover; display: none; }
     #video-preview.visible { display: block; }
-    .scan-frame-guide { position: absolute; inset: 16%; border-radius: 18px; border: 2px solid rgba(227, 158, 43, 0.72); box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.25); pointer-events: none; z-index: 1; }
     .camera-prompt { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background-color: rgba(11, 45, 77, 0.92); color: #ffffff; }
     .camera-prompt.hidden { display: none; }
     .prompt-dot { width: 11px; height: 11px; border-radius: 999px; background-color: var(--amber); box-shadow: 0 0 0 5px rgba(227, 158, 43, 0.22); }
@@ -178,6 +178,12 @@
     }
     .gear-lock-panel.open, .gear-settings-panel.open { display: block; }
 
+    .toggle-option-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--border);
+      margin-bottom: 10px; font-size: 12.5px; font-weight: 800; color: var(--navy);
+    }
+
     .pin-status-badge { display: none; margin-top: 6px; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 800; }
     .pin-status-badge.reserved { display: block; background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }
     .pin-status-badge.available { display: block; background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
@@ -229,20 +235,11 @@
       padding-bottom: 28px;
     }
 
-    .student-hero-card {
-      background: #ffffff; border: 1px solid #dbe4ee; border-radius: 20px;
-      padding: 14px 16px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
-      display: flex; align-items: center; gap: 12px;
-    }
+    /* إخفاء صورة التلميذ بالكامل من الواجهة */
+    .student-hero-card,
     .student-photo-box {
-      width: 66px; height: 66px; border-radius: 16px; border: 1px solid #cbd5e1;
-      background: #f1f5f9; display: flex; align-items: center; justify-content: center;
-      overflow: hidden; flex-shrink: 0; font-size: 11px; font-weight: 800; color: var(--muted);
+      display: none !important;
     }
-    .student-photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .student-hero-meta { min-width: 0; flex: 1; }
-    .student-hero-name { font-size: 16px; font-weight: 800; color: var(--navy); }
-    .student-hero-sub { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-top: 2px; }
 
     .dossier-card {
       background: #ffffff; border: 1px solid #dbe4ee; border-radius: 20px;
@@ -344,7 +341,6 @@
       <section id="panel-camera" class="tab-panel active">
         <div id="camera-viewport" class="camera-viewport" role="button" tabindex="0">
           <video id="video-preview" playsinline muted></video>
-          <div class="scan-frame-guide" aria-hidden="true"></div>
           <div id="camera-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
             <p id="camera-prompt-text" class="prompt-label">اضغط هنا لتشغيل الكاميرا</p>
@@ -419,6 +415,11 @@
 
         <div id="gear-settings-panel" class="gear-settings-panel">
           <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:6px;">إعدادات الحساب</div>
+
+          <label class="toggle-option-row" for="toggle-identity-box">
+            <span>إظهار هوية التلميذ (الاسم، اللقب، الميلاد، المكان)</span>
+            <input id="toggle-identity-box" type="checkbox" checked />
+          </label>
 
           <div class="name-row" style="margin-bottom:8px;">
             <div>
@@ -556,7 +557,7 @@
     </div>
   </div>
 
-  <!-- وضع القراءة الكامل — مطابق لبطاقات حساب الطفل (قراءة فقط) -->
+  <!-- وضع القراءة الكامل — مطابق لبطاقات حساب الطفل (قراءة فقط، بدون صورة) -->
   <section id="file-page" class="file-page">
     <header class="file-topbar">
       <div class="file-topbar-right">
@@ -587,17 +588,10 @@
       <div class="child-reader-container">
         <div id="reader-note-bar" class="reader-note-bar"></div>
 
-        <section class="student-hero-card">
-          <div id="val-student-photo" class="student-photo-box">صورة</div>
-          <div class="student-hero-meta">
-            <div id="val-student-fullname" class="student-hero-name">—</div>
-            <div id="val-student-meta" class="student-hero-sub">—</div>
-          </div>
-        </section>
-
-        <section class="dossier-card">
-          <div class="dossier-field-label">مكان الولادة</div>
-          <div id="val-birthplace" class="frozen-field">—</div>
+        <!-- خانة موحدة: هوية التلميذ (الاسم، اللقب، تاريخ الميلاد، مكان الولادة) -->
+        <section id="student-identity-card" class="dossier-card">
+          <h3 class="dossier-section-title">هوية التلميذ</h3>
+          <div id="val-student-identity" class="frozen-field">—</div>
         </section>
 
         <section class="dossier-card">
@@ -625,7 +619,7 @@
         </section>
 
         <section class="dossier-card medical">
-          <h3 class="dossier-section-title">البيانات الطبية والنفسية والحسية</h3>
+          <h3 class="dossier-section-title">بيانات التربية والنفسية والحسية</h3>
           <div>
             <div class="dossier-field-label">فصيلة الدم</div>
             <div id="val-blood-type" class="frozen-field pill-half ltr">—</div>
@@ -712,6 +706,7 @@
       FIXED_SCHOOL_KEY: "wadiaa_fixed_school_num_v1",
       PROFILE_KEY: "wadiaa_profile_v1",
       SUBSCRIPTION_SUSPENDED_KEY: "wadiaa_subscription_suspended_v1",
+      SHOW_IDENTITY_BOX_KEY: "wadiaa_show_identity_box_v1",
       ALLOWED_APP_ROLE: "teacher"
     });
 
@@ -736,6 +731,8 @@
     const filePage = document.getElementById("file-page");
     const fileTopbarSub = document.getElementById("file-topbar-sub");
     const readerNoteBar = document.getElementById("reader-note-bar");
+    const studentIdentityCard = document.getElementById("student-identity-card");
+    const toggleIdentityBox = document.getElementById("toggle-identity-box");
 
     const scanFeedback = document.getElementById("scan-feedback");
     const subscriptionBanner = document.getElementById("subscription-banner");
@@ -763,6 +760,23 @@
     let manualPinLockedByReservation = false;
     window.__wadiaaProfileReady = false;
     window.__wadiaaSubscriptionSuspended = localStorage.getItem(WADIAA_PROTOCOL.SUBSCRIPTION_SUSPENDED_KEY) === "1";
+
+    function isIdentityBoxEnabled() {
+      const saved = localStorage.getItem(WADIAA_PROTOCOL.SHOW_IDENTITY_BOX_KEY);
+      return saved === null ? true : saved === "1";
+    }
+
+    function applyIdentityBoxPreference() {
+      const enabled = isIdentityBoxEnabled();
+      if (toggleIdentityBox) toggleIdentityBox.checked = enabled;
+      if (studentIdentityCard) studentIdentityCard.style.display = enabled ? "flex" : "none";
+    }
+    applyIdentityBoxPreference();
+
+    toggleIdentityBox?.addEventListener("change", () => {
+      localStorage.setItem(WADIAA_PROTOCOL.SHOW_IDENTITY_BOX_KEY, toggleIdentityBox.checked ? "1" : "0");
+      applyIdentityBoxPreference();
+    });
 
     function escapeHtml(str) {
       return String(str ?? "").replace(/[&<>"']/g, (m) => ({
@@ -1132,25 +1146,16 @@
     }
 
     function renderChildDossierReader(rec) {
-      const heroNameEl = document.getElementById("val-student-fullname");
-      const heroMetaEl = document.getElementById("val-student-meta");
-      const photoBoxEl = document.getElementById("val-student-photo");
-
+      const identityEl = document.getElementById("val-student-identity");
       const fullName = rec.studentName && rec.studentName !== "—" ? rec.studentName : "ملف التلميذ";
-      const genderLabel = rec.gender === "female" ? "تلميذة" : "تلميذ";
-      const metaParts = [
-        genderLabel,
-        rec.grade && rec.grade !== "—" ? rec.grade : "",
-        rec.studentNum && rec.studentNum !== "—" ? `رقم ${rec.studentNum}` : "",
-        rec.dob ? `ميلاد: ${rec.dob}` : ""
-      ].filter(Boolean);
+      const dobText = rec.dob ? `تاريخ الميلاد: ${rec.dob}` : "تاريخ الميلاد: —";
+      const placeText = rec.birthplace && rec.birthplace !== "—" ? `مكان الولادة: ${rec.birthplace}` : "مكان الولادة: —";
 
-      heroNameEl.textContent = fullName;
-      heroMetaEl.textContent = metaParts.join(" • ") || "وضع القراءة";
-      photoBoxEl.innerHTML = rec.studentPhoto
-        ? `<img src="${escapeHtml(rec.studentPhoto)}" alt="${escapeHtml(fullName)}" />`
-        : "صورة";
+      if (identityEl) {
+        identityEl.textContent = `${fullName} — ${dobText} — ${placeText}`;
+      }
 
+      applyIdentityBoxPreference();
       fileTopbarSub.textContent = `${fullName}${rec.grade && rec.grade !== "—" ? ` — ${rec.grade}` : ""}`;
 
       if (rec._foundInFirestore) {
@@ -1164,7 +1169,6 @@
         readerNoteBar.classList.add("show");
       }
 
-      document.getElementById("val-birthplace").textContent = rec.birthplace || "—";
       document.getElementById("val-father-name").textContent = rec.fatherName || "—";
       document.getElementById("val-mother-name").textContent = rec.motherName || "—";
       document.getElementById("val-mother-surname").textContent = rec.motherSurname || "—";
@@ -1303,6 +1307,7 @@
         securityUnlockGranted = true;
         gearLockPanel?.classList.remove("open");
         gearSettingsPanel?.classList.add("open");
+        applyIdentityBoxPreference();
         if (gearUnlockPasswordInput) gearUnlockPasswordInput.value = "";
       } finally { confirmGearUnlockBtn.disabled = false; }
     });
@@ -1437,13 +1442,51 @@
       } finally { isVerifyingScan = false; }
     }
 
+    function decodeImageWithJsQr(img, maxDim = 1280) {
+      const natW = img.naturalWidth || img.width;
+      const natH = img.naturalHeight || img.height;
+      const scale = Math.min(1, maxDim / Math.max(natW, natH));
+      const w = Math.max(1, Math.floor(natW * scale));
+      const h = Math.max(1, Math.floor(natH * scale));
+      offscreenCanvas.width = w;
+      offscreenCanvas.height = h;
+      offscreenCtx.drawImage(img, 0, 0, w, h);
+
+      const modes = ["dontInvert", "attemptBoth"];
+      for (const mode of modes) {
+        const data = offscreenCtx.getImageData(0, 0, w, h);
+        const res = jsQR(data.data, w, h, { inversionAttempts: mode });
+        if (res && res.data) return res.data;
+      }
+
+      // محاولة قصّ المنطقة العلوية/الوسطى (حيث يتركز الـ QR في بطاقة PVC)
+      const cropCanvas = document.createElement("canvas");
+      const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
+      const crops = [
+        { sx: 0, sy: 0, sw: natW, sh: Math.floor(natH * 0.78) },
+        { sx: Math.floor(natW * 0.08), sy: Math.floor(natH * 0.08), sw: Math.floor(natW * 0.84), sh: Math.floor(natH * 0.84) }
+      ];
+      for (const c of crops) {
+        const cScale = Math.min(1.5, 1200 / Math.max(c.sw, c.sh));
+        cropCanvas.width = Math.max(1, Math.floor(c.sw * cScale));
+        cropCanvas.height = Math.max(1, Math.floor(c.sh * cScale));
+        cropCtx.drawImage(img, c.sx, c.sy, c.sw, c.sh, 0, 0, cropCanvas.width, cropCanvas.height);
+        const cData = cropCtx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
+        const res = jsQR(cData.data, cropCanvas.width, cropCanvas.height, { inversionAttempts: "attemptBoth" });
+        if (res && res.data) return res.data;
+      }
+      return null;
+    }
+
     async function launchCamera() {
       if (isStarting || isScanning) return;
       isStarting = true;
       setCameraPrompt("جاري تشغيل الكاميرا...");
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } }, audio: false })
-          .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        }).catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
         activeStream = stream;
         videoPreview.srcObject = stream;
         await videoPreview.play();
@@ -1451,40 +1494,35 @@
         cameraViewport.classList.add("live");
         cameraPrompt.classList.add("hidden");
         isScanning = true;
+        let tick = 0;
         const scanStep = async () => {
           if (!isScanning) return;
           if (videoPreview.readyState === videoPreview.HAVE_ENOUGH_DATA && videoPreview.videoWidth > 0) {
-            const maxDim = 640;
+            const maxDim = 768;
             const scale = Math.min(1, maxDim / Math.max(videoPreview.videoWidth, videoPreview.videoHeight));
             offscreenCanvas.width = Math.max(1, Math.floor(videoPreview.videoWidth * scale));
             offscreenCanvas.height = Math.max(1, Math.floor(videoPreview.videoHeight * scale));
             offscreenCtx.drawImage(videoPreview, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
             const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
-            const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "dontInvert" });
+            const mode = (tick++ % 4 === 0) ? "attemptBoth" : "dontInvert";
+            const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: mode });
             if (code && code.data && await handleScannedDataAsync(code.data, "الكاميرا")) return;
           }
-          scanTimerId = setTimeout(scanStep, 250);
+          scanTimerId = setTimeout(scanStep, 120);
         };
-        scanTimerId = setTimeout(scanStep, 250);
+        scanTimerId = setTimeout(scanStep, 120);
       } catch (_) { stopCameraTracks(); setCameraPrompt(DEFAULT_CAMERA_LABEL); }
       finally { isStarting = false; }
     }
 
     function scanGalleryFile(file, sourceLabel = "المعرض") {
-      showScanFeedback("جاري قراءة الرمز...", false);
+      showScanFeedback("جاري قراءة الرمز تلقائياً...", false);
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = async () => {
-          const maxDim = 1024;
-          const natW = img.naturalWidth || img.width, natH = img.naturalHeight || img.height;
-          const scale = Math.min(1, maxDim / Math.max(natW, natH));
-          offscreenCanvas.width = Math.max(1, Math.floor(natW * scale));
-          offscreenCanvas.height = Math.max(1, Math.floor(natH * scale));
-          offscreenCtx.drawImage(img, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-          const imgData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
-          const code = jsQR(imgData.data, offscreenCanvas.width, offscreenCanvas.height, { inversionAttempts: "attemptBoth" });
-          if (code && code.data) await handleScannedDataAsync(code.data, sourceLabel);
+          const decoded = decodeImageWithJsQr(img, 1280);
+          if (decoded) await handleScannedDataAsync(decoded, sourceLabel);
           else showScanFeedback("لم يتم العثور على رمز QR في الصورة.", true);
         };
         img.src = reader.result;
@@ -1540,7 +1578,7 @@
         grade: d.classNum || d.section || d.gradeLevel || "",
         gender: d.gender || "male",
         dob: d.dob || "",
-        studentPhoto: d.studentPhoto || "",
+        studentPhoto: "",
         email: d.guardianEmail || d.email || "",
         birthplace: d.birthPlace || d.birthplace || "—",
         fatherName: d.fatherName || "—",
