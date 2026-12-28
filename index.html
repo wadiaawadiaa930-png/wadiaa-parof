@@ -197,7 +197,8 @@
     #auth-msg.success { display: block; background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
     .hidden-view { display: none !important; }
 
-    .file-page { display: none; position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 50; background-color: var(--bg); flex-direction: column; overflow: hidden; }
+    /* وضع القراءة الكامل — مطابق لبطاقات حساب الطفل (قراءة فقط) */
+    .file-page { display: none; position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 50; background-color: #eef3f8; flex-direction: column; overflow: hidden; }
     .file-page.active { display: flex; }
 
     .file-topbar {
@@ -220,76 +221,85 @@
     .wadiaa-mini-label { font-size: 12px; font-weight: 800; color: #ffffff; }
     .top-btn { padding: 8px 13px; border-radius: var(--radius-sm); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; border: none; background-color: #ffffff; color: var(--navy); }
 
-    .reader-shell {
+    .child-reader-scroll {
       flex: 1; min-height: 0; overflow-y: auto; padding: 16px;
-      display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px;
-      align-items: start;
+      display: flex; justify-content: center;
     }
-    .student-dynamic-card {
-      background: #ffffff; border: 1px solid var(--border); border-radius: 18px;
-      padding: 18px; box-shadow: 0 10px 26px rgba(11, 45, 77, 0.08);
-      display: flex; flex-direction: column; gap: 14px;
-    }
-    .student-card-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding-bottom: 12px; border-bottom: 1px solid var(--border);
-    }
-    .student-badge {
-      background: #e8f5f2; color: var(--teal); border: 1px solid #99f6e4;
-      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
-    }
-    .student-name-heading { margin: 0; font-size: 18px; font-weight: 800; color: var(--navy); }
-    .student-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .student-meta-box {
-      background: #e9eff5; border: 1px dashed var(--border); border-radius: 11px; padding: 9px 11px;
-      user-select: none;
-    }
-    .student-meta-box span { display: block; font-size: 11px; color: var(--muted); }
-    .student-meta-box strong { font-size: 13.5px; color: var(--navy); word-break: break-word; }
-
-    .actions-section-title { font-size: 12.5px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
-    .contact-actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .contact-btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border);
-      background: #f4f8fc; color: var(--navy); font-family: inherit; font-size: 13px;
-      font-weight: 800; text-decoration: none; cursor: pointer;
-    }
-    .contact-btn.primary { background: var(--teal); color: #ffffff; border-color: var(--teal); }
-    .contact-btn.authorized { background: var(--navy); color: #ffffff; border-color: var(--navy); }
-    .contact-btn[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
-
-    .authorized-status-note {
-      font-size: 12px; font-weight: 700; color: #065f46;
-      background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 8px 10px;
-      line-height: 1.5;
+    .child-reader-container {
+      width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 16px;
+      padding-bottom: 28px;
     }
 
-    .file-stage {
-      position: relative; width: 100%; min-height: 520px; height: 100%;
-      background-color: #ffffff; border: 1px solid var(--border); border-radius: 18px;
-      overflow: hidden; box-shadow: 0 10px 26px rgba(11, 45, 77, 0.06);
+    .dossier-card {
+      background: #ffffff; border: 1px solid #dbe4ee; border-radius: 20px;
+      padding: 18px 16px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
+      display: flex; flex-direction: column; gap: 12px;
     }
-    #file-frame { width: 100%; height: 100%; border: 0; display: block; background-color: #ffffff; }
-    .reader-fallback-card {
-      display: none; max-width: 620px; margin: 24px auto; padding: 22px;
-      background: #ffffff; border: 1px solid var(--border); border-radius: 18px;
+    .dossier-card.medical {
+      background: #fdf6f8; border-color: #f3d4dc;
     }
-    .reader-fallback-card.visible { display: block; }
-    .reader-fallback-card h3 { margin: 0 0 12px; color: var(--navy); font-size: 17px; }
-    .reader-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .reader-box { background: #e9eff5; border: 1px dashed var(--border); border-radius: 12px; padding: 10px 12px; }
-    .reader-box span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
-    .reader-box strong { font-size: 14px; color: var(--navy); word-break: break-word; }
+    .dossier-section-title {
+      margin: 0; font-size: 15px; font-weight: 800; color: #0f2235; text-align: right;
+    }
+    .dossier-card.medical .dossier-section-title {
+      color: #8b2643;
+    }
+    .dossier-field-label {
+      font-size: 13px; font-weight: 700; color: #1e293b; text-align: right; margin-bottom: 4px;
+    }
+    .dossier-card.medical .dossier-field-label {
+      color: #7c2d44;
+    }
+    .frozen-field {
+      width: 100%; min-height: 48px; padding: 12px 16px;
+      border-radius: 14px; border: 1px solid #e2e8f0; background: #f8fafc;
+      color: #0f2235; font-size: 15px; font-weight: 800;
+      display: flex; align-items: center; justify-content: flex-end;
+      text-align: right; word-break: break-word; user-select: none;
+    }
+    .frozen-field.ltr { direction: ltr; justify-content: flex-end; font-family: 'Inter', 'Tajawal', sans-serif; }
+    .frozen-field.pill-half { width: 52%; margin-right: auto; justify-content: center; text-align: center; }
+    .dossier-card.medical .frozen-field {
+      background: #ffffff; border-color: #efd4dc; color: #1f2937;
+    }
 
-    .file-status-msg { display: none; position: absolute; inset: 0; background-color: #ffffff; color: var(--navy); align-items: center; justify-content: center; z-index: 15; }
-    .file-status-msg.visible { display: flex; }
+    .authorized-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    .authorized-person-card {
+      background: #f4fbf9; border: 1px solid #bfe6dc; border-radius: 16px;
+      padding: 14px 10px; text-align: center; display: flex; flex-direction: column;
+      align-items: center; gap: 6px;
+    }
+    .authorized-role-badge {
+      background: #d5f3ec; color: #0b8a74; font-size: 12.5px; font-weight: 800;
+      padding: 3px 12px; border-radius: 999px;
+    }
+    .authorized-person-name { font-size: 14px; font-weight: 800; color: #0f2235; }
+    .authorized-person-id { font-size: 13px; font-weight: 700; color: #475569; direction: ltr; }
+
+    .contact-grid-4 {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    .contact-tile {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 16px 12px; text-decoration: none; color: #0f2235;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 4px 12px rgba(15, 34, 53, 0.04); cursor: pointer;
+    }
+    .contact-tile:active { transform: scale(0.98); }
+    .contact-tile-title { font-size: 14px; font-weight: 800; color: #0f2235; }
+    .contact-tile-sub {
+      background: #e3f4f8; color: #0b5c74; font-size: 12px; font-weight: 800;
+      padding: 2px 12px; border-radius: 999px;
+    }
+    .home-address-bar {
+      margin-top: 2px; padding: 13px 16px; border-radius: 14px;
+      border: 1px dashed #cbd5e1; background: #f8fafc;
+      text-align: center; font-size: 13.5px; font-weight: 700; color: #334155;
+      direction: ltr; word-break: break-word;
+    }
     .drive-corner-guard { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 0; width: 78px; height: 78px; background: transparent; z-index: 9999; pointer-events: auto; touch-action: none; }
-
-    @media (max-width: 820px) {
-      .reader-shell { grid-template-columns: 1fr; }
-      .file-stage { min-height: 420px; }
-    }
   </style>
 </head>
 <body>
@@ -538,7 +548,7 @@
     </div>
   </div>
 
-  <!-- وضع القراءة الكامل -->
+  <!-- وضع القراءة الكامل — مطابق لبطاقات حساب الطفل -->
   <section id="file-page" class="file-page">
     <header class="file-topbar">
       <div class="file-topbar-right">
@@ -565,41 +575,108 @@
 
     <div class="drive-corner-guard" aria-hidden="true"></div>
 
-    <div class="reader-shell">
-      <aside class="student-dynamic-card" aria-label="بطاقة التلميذ">
-        <div class="student-card-head">
-          <h3 id="reader-student-name" class="student-name-heading">ملف التلميذ</h3>
-          <span id="reader-student-badge" class="student-badge">تلميذ</span>
-        </div>
+    <div class="child-reader-scroll">
+      <div class="child-reader-container">
+        <!-- بطاقة مكان الولادة -->
+        <section class="dossier-card">
+          <div class="dossier-field-label">مكان الولادة</div>
+          <div id="val-birthplace" class="frozen-field">—</div>
+        </section>
 
-        <div id="reader-meta-grid" class="student-meta-grid"></div>
-
-        <div>
-          <div class="actions-section-title">المخولون والتواصل مع الأهل</div>
-          <div class="contact-actions-grid">
-            <button id="btn-toggle-authorized" class="contact-btn authorized" type="button">المخولون</button>
-            <a id="btn-contact-email" class="contact-btn primary" href="#" aria-disabled="true">بريد الأهل</a>
-            <a id="btn-contact-whatsapp" class="contact-btn" href="#" target="_blank" rel="noopener" aria-disabled="true">واتساب</a>
-            <a id="btn-contact-call" class="contact-btn" href="#" aria-disabled="true">اتصال</a>
+        <!-- بطاقة بيانات الوالدين -->
+        <section class="dossier-card">
+          <h3 class="dossier-section-title">بيانات الوالدين</h3>
+          <div>
+            <div class="dossier-field-label">اسم الأب</div>
+            <div id="val-father-name" class="frozen-field ltr">—</div>
           </div>
-        </div>
+          <div>
+            <div class="dossier-field-label">اسم الأم</div>
+            <div id="val-mother-name" class="frozen-field ltr">—</div>
+          </div>
+          <div>
+            <div class="dossier-field-label">لقب الأم</div>
+            <div id="val-mother-surname" class="frozen-field ltr">—</div>
+          </div>
+          <div>
+            <div class="dossier-field-label">وظيفة الأب</div>
+            <div id="val-father-job" class="frozen-field ltr">—</div>
+          </div>
+          <div>
+            <div class="dossier-field-label">وظيفة الأم</div>
+            <div id="val-mother-job" class="frozen-field ltr">—</div>
+          </div>
+        </section>
 
-        <div id="authorized-status-note" class="authorized-status-note" style="display:none;"></div>
-      </aside>
+        <!-- بطاقة البيانات الطبية والنفسية والحسية -->
+        <section class="dossier-card medical">
+          <h3 class="dossier-section-title">البيانات الطبية والنفسية والحسية</h3>
+          <div>
+            <div class="dossier-field-label">فصيلة الدم</div>
+            <div id="val-blood-type" class="frozen-field pill-half ltr">—</div>
+          </div>
+          <div>
+            <div class="dossier-field-label">الحساسية</div>
+            <div id="val-allergies" class="frozen-field">—</div>
+          </div>
+          <div>
+            <div class="dossier-field-label">الأمراض</div>
+            <div id="val-diseases" class="frozen-field">—</div>
+          </div>
+          <div>
+            <div class="dossier-field-label">الملاحظات النفسية</div>
+            <div id="val-psych-notes" class="frozen-field ltr">—</div>
+          </div>
+          <div>
+            <div class="dossier-field-label">القدرات الحسية</div>
+            <div id="val-sensory-notes" class="frozen-field ltr">—</div>
+          </div>
+        </section>
 
-      <div class="file-stage">
-        <div id="file-status-msg" class="file-status-msg"></div>
-        <div id="reader-fallback-card" class="reader-fallback-card">
-          <h3>ملف الحساب المستخرج من وديعة (Firestore)</h3>
-          <div id="reader-grid" class="reader-grid"></div>
-        </div>
-        <iframe
-          id="file-frame"
-          src="about:blank"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads"
-          allow="autoplay; fullscreen"
-          referrerpolicy="no-referrer"
-        ></iframe>
+        <!-- بطاقة الأشخاص المخولون -->
+        <section class="dossier-card">
+          <h3 class="dossier-section-title">الأشخاص المخولون</h3>
+          <div id="authorized-persons-grid" class="authorized-grid"></div>
+        </section>
+
+        <!-- بطاقة Contact -->
+        <section class="dossier-card">
+          <h3 class="dossier-section-title" style="text-align:left;direction:ltr;">Contact</h3>
+          <div class="contact-grid-4">
+            <a id="tile-whatsapp" class="contact-tile" href="#" target="_blank" rel="noopener">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="#25D366">
+                <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.3c-.2.6-1.3 1.2-1.8 1.2-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.8-.6-3.1-1.3-5.1-4.5-5.3-4.7-.2-.2-1.3-1.7-1.3-3.2 0-1.5.8-2.3 1.1-2.6.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.2.6.9 2.1 1 2.3.1.2.1.4 0 .6-.1.2-.2.4-.4.6l-.6.7c-.2.2-.4.4-.2.8.2.4.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.9 1.8.4.1.6.1.8-.1.2-.2.9-1.1 1.2-1.5.2-.4.5-.3.8-.2.3.1 2.1 1 2.4 1.2.3.2.5.3.6.4.1.2.1.9-.1 1.5z"/>
+              </svg>
+              <span class="contact-tile-title">WhatsApp</span>
+              <span class="contact-tile-sub">أب</span>
+            </a>
+
+            <a id="tile-phone" class="contact-tile" href="#">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="#16a34a">
+                <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.3 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.3 1.1l-2.2 1.9z"/>
+              </svg>
+              <span class="contact-tile-title">Téléphone</span>
+              <span class="contact-tile-sub">أب</span>
+            </a>
+
+            <a id="tile-maps" class="contact-tile" href="#" target="_blank" rel="noopener">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="#0284c7">
+                <path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>
+              </svg>
+              <span class="contact-tile-title">Google Maps</span>
+              <span class="contact-tile-sub">المنزل</span>
+            </a>
+
+            <a id="tile-gmail" class="contact-tile" href="#">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="#dc2626">
+                <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>
+              </svg>
+              <span class="contact-tile-title">Gmail</span>
+              <span class="contact-tile-sub">أب</span>
+            </a>
+          </div>
+          <div id="val-home-address" class="home-address-bar">عنوان المنزل: —</div>
+        </section>
       </div>
     </div>
   </section>
@@ -640,24 +717,11 @@
       SALT: "WADIAA_SALT_V1"
     });
 
-    const GH_PAGES_BASE = "https://wadiaawadiaa930-png.github.io/wadiaa-server-files/pdfs";
     const DEFAULT_CAMERA_LABEL = "اضغط هنا لتشغيل الكاميرا";
 
     const scannerScreen = document.getElementById("scanner-screen");
     const filePage = document.getElementById("file-page");
-    const fileFrame = document.getElementById("file-frame");
-    const fileStatusMsg = document.getElementById("file-status-msg");
     const fileTopbarSub = document.getElementById("file-topbar-sub");
-    const readerStudentName = document.getElementById("reader-student-name");
-    const readerStudentBadge = document.getElementById("reader-student-badge");
-    const readerMetaGrid = document.getElementById("reader-meta-grid");
-    const readerFallbackCard = document.getElementById("reader-fallback-card");
-    const readerGrid = document.getElementById("reader-grid");
-    const btnToggleAuthorized = document.getElementById("btn-toggle-authorized");
-    const btnContactEmail = document.getElementById("btn-contact-email");
-    const btnContactWhatsapp = document.getElementById("btn-contact-whatsapp");
-    const btnContactCall = document.getElementById("btn-contact-call");
-    const authorizedStatusNote = document.getElementById("authorized-status-note");
 
     const scanFeedback = document.getElementById("scan-feedback");
     const subscriptionBanner = document.getElementById("subscription-banner");
@@ -683,7 +747,6 @@
     let verifiedToastTimer = null;
     let pinCheckTimer = null;
     let manualPinLockedByReservation = false;
-    let authorizedContactsEnabled = false;
     window.__wadiaaProfileReady = false;
     window.__wadiaaSubscriptionSuspended = localStorage.getItem(WADIAA_PROTOCOL.SUBSCRIPTION_SUSPENDED_KEY) === "1";
 
@@ -965,34 +1028,34 @@
 
         const docId = qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`;
         let record = {
-          url: `${GH_PAGES_BASE}/${encodeURIComponent(docId)}.pdf`,
-          ref: qrName ? `${qrName}${qrStudent ? ` (#${qrStudent})` : ""}` : (qrStudent ? `تلميذ #${qrStudent}` : ""),
+          docId,
           studentName: qrName || "—",
           studentNum: qrStudent || "—",
           grade: qrGrade || "—",
           pin: qrPin || activePin,
           schoolNum: qrSchool || activeSchoolNum,
           email: qrEmail || "—",
-          phone: "",
+          birthplace: "—",
+          fatherName: "—",
+          motherName: "—",
+          motherSurname: "—",
+          fatherJob: "—",
+          motherJob: "—",
+          bloodType: "—",
+          allergies: "—",
+          diseases: "—",
+          psychNotes: "—",
+          sensoryNotes: "—",
           authorizedPersons: [],
-          docId,
-          source: "QR"
+          phone: "",
+          whatsapp: "",
+          mapsUrl: "",
+          homeAddress: ""
         };
 
         if (typeof window.wadiaaLookupStudentAccount === "function") {
           const remote = await window.wadiaaLookupStudentAccount(record);
-          if (remote) {
-            record = {
-              ...record,
-              studentName: remote.name || record.studentName,
-              grade: remote.section || record.grade,
-              email: remote.email || record.email,
-              phone: remote.phone || "",
-              authorizedPersons: Array.isArray(remote.authorizedPersons) ? remote.authorizedPersons : [],
-              ref: `${remote.name || record.studentName}${record.studentNum !== "—" ? ` (#${record.studentNum})` : ""}`,
-              source: "Firestore"
-            };
-          }
+          if (remote) record = { ...record, ...remote };
         }
         return record;
       }
@@ -1001,70 +1064,79 @@
       return null;
     }
 
-    function applyContactLinks(decrypted, enabled) {
-      const email = String(decrypted.email || "").trim();
-      const phoneDigits = String(decrypted.phone || "").replace(/[^0-9+]/g, "");
-      const subject = encodeURIComponent(`وديعة — متابعة التلميذ: ${decrypted.studentName}`);
-      const body = encodeURIComponent(`رقم المدرسة: ${decrypted.schoolNum} | PIN: ${decrypted.pin} | رقم التلميذ: ${decrypted.studentNum}`);
-
-      btnContactEmail.href = email && email !== "—" ? `mailto:${email}?subject=${subject}&body=${body}` : "#";
-      btnContactWhatsapp.href = phoneDigits
-        ? `https://wa.me/${phoneDigits.replace(/^\+/, "")}?text=${subject}%20-%20${body}`
-        : `https://wa.me/?text=${subject}%20-%20${body}`;
-      btnContactCall.href = phoneDigits ? `tel:${phoneDigits}` : "tel:";
-
-      [btnContactEmail, btnContactWhatsapp, btnContactCall].forEach((el) => {
-        el.setAttribute("aria-disabled", enabled ? "false" : "true");
+    function normalizeAuthorizedPersons(raw) {
+      if (!Array.isArray(raw)) return [];
+      return raw.slice(0, 4).map((p, idx) => {
+        if (typeof p === "string") {
+          return { relation: "مخول", name: p, id: String(1000 + idx) };
+        }
+        return {
+          relation: p.relation || p.role || p.type || "مخول",
+          name: p.name || p.fullName || "—",
+          id: p.id || p.nationalId || p.code || "—"
+        };
       });
-
-      if (enabled) {
-        const authList = Array.isArray(decrypted.authorizedPersons) && decrypted.authorizedPersons.length
-          ? `الأشخاص المخولون: ${decrypted.authorizedPersons.join("، ")}`
-          : "تم تفعيل أيقونات المخولين والتواصل للأهل لهذا الملف.";
-        authorizedStatusNote.textContent = authList;
-        authorizedStatusNote.style.display = "block";
-      } else {
-        authorizedStatusNote.style.display = "none";
-      }
-      btnToggleAuthorized.textContent = enabled ? "المخولون مفعّلون" : "المخولون";
     }
 
-    function renderReaderFields(decrypted) {
-      readerStudentName.textContent = decrypted.studentName || "ملف التلميذ";
-      readerStudentBadge.textContent = decrypted.grade && decrypted.grade !== "—" ? decrypted.grade : "تلميذ / تلميذة";
+    function renderChildDossierReader(rec) {
+      fileTopbarSub.textContent = rec.studentName && rec.studentName !== "—"
+        ? `${rec.studentName}${rec.grade && rec.grade !== "—" ? ` — ${rec.grade}` : ""}`
+        : "وضع القراءة";
 
-      const items = [
-        ["الاسم", decrypted.studentName],
-        ["رقم التلميذ", decrypted.studentNum],
-        ["المستوى الدراسي", decrypted.grade],
-        ["رقم المدرسة", decrypted.schoolNum],
-        ["PIN", decrypted.pin],
-        ["بريد ولي الأمر", decrypted.email]
-      ];
-      readerMetaGrid.innerHTML = items.map(([k, v]) =>
-        `<div class="student-meta-box"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v || "—")}</strong></div>`
-      ).join("");
-      readerGrid.innerHTML = [
-        ...items,
-        ["الهاتف", decrypted.phone || "غير مسجل"],
-        ["المصدر", decrypted.source || "QR"]
-      ].map(([k, v]) =>
-        `<div class="reader-box"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v || "—")}</strong></div>`
-      ).join("");
+      document.getElementById("val-birthplace").textContent = rec.birthplace || "—";
+      document.getElementById("val-father-name").textContent = rec.fatherName || "—";
+      document.getElementById("val-mother-name").textContent = rec.motherName || "—";
+      document.getElementById("val-mother-surname").textContent = rec.motherSurname || "—";
+      document.getElementById("val-father-job").textContent = rec.fatherJob || "—";
+      document.getElementById("val-mother-job").textContent = rec.motherJob || "—";
 
-      authorizedContactsEnabled = false;
-      applyContactLinks(decrypted, false);
-      btnToggleAuthorized.onclick = () => {
-        authorizedContactsEnabled = !authorizedContactsEnabled;
-        applyContactLinks(decrypted, authorizedContactsEnabled);
-      };
+      document.getElementById("val-blood-type").textContent = rec.bloodType || "—";
+      document.getElementById("val-allergies").textContent = rec.allergies || "—";
+      document.getElementById("val-diseases").textContent = rec.diseases || "—";
+      document.getElementById("val-psych-notes").textContent = rec.psychNotes || "—";
+      document.getElementById("val-sensory-notes").textContent = rec.sensoryNotes || "—";
+
+      const persons = normalizeAuthorizedPersons(rec.authorizedPersons);
+      const gridEl = document.getElementById("authorized-persons-grid");
+      if (!persons.length) {
+        gridEl.innerHTML = `<div class="authorized-person-card" style="grid-column:1/-1;"><span class="authorized-person-name">لا يوجد أشخاص مخولون مسجلون</span></div>`;
+      } else {
+        gridEl.innerHTML = persons.map((p) => `
+          <div class="authorized-person-card">
+            <span class="authorized-role-badge">${escapeHtml(p.relation)}</span>
+            <div class="authorized-person-name">${escapeHtml(p.name)}</div>
+            <div class="authorized-person-id">ID: ${escapeHtml(p.id)}</div>
+          </div>
+        `).join("");
+      }
+
+      const rawPhone = String(rec.phone || "").replace(/[^0-9+]/g, "");
+      const rawWa = String(rec.whatsapp || rec.phone || "").replace(/[^0-9]/g, "");
+      const email = String(rec.email || "").trim();
+      const homeAddr = String(rec.homeAddress || "").trim();
+      const mapsHref = rec.mapsUrl
+        ? String(rec.mapsUrl)
+        : (homeAddr ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(homeAddr)}` : "#");
+
+      const waTile = document.getElementById("tile-whatsapp");
+      const phoneTile = document.getElementById("tile-phone");
+      const mapsTile = document.getElementById("tile-maps");
+      const gmailTile = document.getElementById("tile-gmail");
+
+      waTile.href = rawWa ? `https://wa.me/${rawWa}` : "#";
+      phoneTile.href = rawPhone ? `tel:${rawPhone}` : "#";
+      mapsTile.href = mapsHref;
+      gmailTile.href = email && email !== "—"
+        ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`وديعة — ${rec.studentName || ""}`)}`
+        : "#";
+
+      document.getElementById("val-home-address").textContent = homeAddr
+        ? `عنوان المنزل: ${homeAddr}`
+        : (email && email !== "—" ? `عنوان المنزل: ${email}` : "عنوان المنزل: غير مسجل");
     }
 
     function purgeTransientSession() {
-      fileStatusMsg.classList.remove("visible");
-      readerFallbackCard.classList.remove("visible");
       filePage.classList.remove("active");
-      try { fileFrame.src = "about:blank"; } catch (_) {}
     }
 
     const modal = document.getElementById("auth-modal");
@@ -1209,32 +1281,12 @@
       if (c) ctx.drawImage(c, 0, 0, qrMiniCanvas.width, qrMiniCanvas.height);
     }
 
-    async function openReaderMode(rawQrValue, decrypted) {
+    function openReaderMode(rawQrValue, decrypted) {
       stopCameraTracks();
       renderMiniQr(rawQrValue);
-      renderReaderFields(decrypted);
+      renderChildDossierReader(decrypted);
       scannerScreen.style.display = "none";
       filePage.classList.add("active");
-      fileStatusMsg.classList.remove("visible");
-      readerFallbackCard.classList.remove("visible");
-      fileTopbarSub.textContent = decrypted.ref || "وضع القراءة";
-
-      let pdfExists = false;
-      try {
-        const res = await fetch(decrypted.url, { method: "HEAD", cache: "no-store" });
-        pdfExists = res.ok;
-      } catch (_) {
-        pdfExists = false;
-      }
-
-      if (!pdfExists) {
-        fileFrame.style.display = "none";
-        readerFallbackCard.classList.add("visible");
-        return;
-      }
-
-      fileFrame.style.display = "block";
-      fileFrame.src = decrypted.url;
     }
 
     function isAccountReady() {
@@ -1263,7 +1315,7 @@
         if (!(await ensureAuthReadyForAction())) return false;
         const decrypted = await decryptPayloadAsync(rawQrValue, sourceLabel);
         if (!decrypted) return false;
-        await openReaderMode(rawQrValue, decrypted);
+        openReaderMode(rawQrValue, decrypted);
         return true;
       } finally { isVerifyingScan = false; }
     }
@@ -1362,6 +1414,30 @@
     const db = getFirestore(app);
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
+    function mapDocToDossier(d = {}) {
+      return {
+        studentName: d.fullName || d.name || d.studentName || "",
+        grade: d.section || d.gradeLevel || d.level || "",
+        email: d.guardianEmail || d.email || d.gmail || "",
+        birthplace: d.birthplace || d.birthPlace || d.lieuNaissance || "—",
+        fatherName: d.fatherName || d.prenomPere || "—",
+        motherName: d.motherName || d.prenomMere || "—",
+        motherSurname: d.motherSurname || d.nomMere || "—",
+        fatherJob: d.fatherJob || d.professionPere || "—",
+        motherJob: d.motherJob || d.professionMere || "—",
+        bloodType: d.bloodType || d.groupeSanguin || "—",
+        allergies: d.allergies || d.allergie || "—",
+        diseases: d.diseases || d.maladies || "—",
+        psychNotes: d.psychNotes || d.psychologicalNotes || "—",
+        sensoryNotes: d.sensoryNotes || d.sensoryAbilities || "—",
+        authorizedPersons: Array.isArray(d.authorizedPersons) ? d.authorizedPersons : [],
+        phone: d.guardianPhone || d.phone || d.telephone || "",
+        whatsapp: d.whatsapp || d.guardianWhatsapp || d.phone || "",
+        mapsUrl: d.mapsUrl || d.googleMapsUrl || "",
+        homeAddress: d.homeAddress || d.address || ""
+      };
+    }
+
     window.wadiaaLookupStudentAccount = async (record) => {
       if (!record) return null;
       const cols = ["parent_cards", "students", "profiles", "public_cards"];
@@ -1369,16 +1445,7 @@
         try {
           if (record.docId) {
             const snap = await getDoc(doc(db, colName, record.docId));
-            if (snap.exists()) {
-              const d = snap.data() || {};
-              return {
-                name: d.fullName || d.name || d.studentName || "",
-                section: d.section || d.gradeLevel || d.level || "",
-                email: d.guardianEmail || d.email || "",
-                phone: d.guardianPhone || d.phone || d.whatsapp || "",
-                authorizedPersons: Array.isArray(d.authorizedPersons) ? d.authorizedPersons : []
-              };
-            }
+            if (snap.exists()) return mapDocToDossier(snap.data() || {});
           }
           if (record.studentNum && record.studentNum !== "—") {
             const q = query(
@@ -1388,16 +1455,7 @@
               limit(1)
             );
             const qSnap = await getDocs(q);
-            if (!qSnap.empty) {
-              const d = qSnap.docs[0].data() || {};
-              return {
-                name: d.fullName || d.name || d.studentName || "",
-                section: d.section || d.gradeLevel || d.level || "",
-                email: d.guardianEmail || d.email || "",
-                phone: d.guardianPhone || d.phone || d.whatsapp || "",
-                authorizedPersons: Array.isArray(d.authorizedPersons) ? d.authorizedPersons : []
-              };
-            }
+            if (!qSnap.empty) return mapDocToDossier(qSnap.docs[0].data() || {});
           }
         } catch (_) {}
       }
