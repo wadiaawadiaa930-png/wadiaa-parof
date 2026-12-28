@@ -241,7 +241,8 @@
     .student-name-heading { margin: 0; font-size: 18px; font-weight: 800; color: var(--navy); }
     .student-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .student-meta-box {
-      background: #f8fafc; border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px;
+      background: #e9eff5; border: 1px dashed var(--border); border-radius: 11px; padding: 9px 11px;
+      user-select: none;
     }
     .student-meta-box span { display: block; font-size: 11px; color: var(--muted); }
     .student-meta-box strong { font-size: 13.5px; color: var(--navy); word-break: break-word; }
@@ -261,6 +262,7 @@
     .authorized-status-note {
       font-size: 12px; font-weight: 700; color: #065f46;
       background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 8px 10px;
+      line-height: 1.5;
     }
 
     .file-stage {
@@ -276,7 +278,7 @@
     .reader-fallback-card.visible { display: block; }
     .reader-fallback-card h3 { margin: 0 0 12px; color: var(--navy); font-size: 17px; }
     .reader-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .reader-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .reader-box { background: #e9eff5; border: 1px dashed var(--border); border-radius: 12px; padding: 10px 12px; }
     .reader-box span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
     .reader-box strong { font-size: 14px; color: var(--navy); word-break: break-word; }
 
@@ -575,16 +577,14 @@
         <div>
           <div class="actions-section-title">المخولون والتواصل مع الأهل</div>
           <div class="contact-actions-grid">
-            <button id="btn-toggle-authorized" class="contact-btn authorized" type="button">تفعيل المخولين</button>
+            <button id="btn-toggle-authorized" class="contact-btn authorized" type="button">المخولون</button>
             <a id="btn-contact-email" class="contact-btn primary" href="#" aria-disabled="true">بريد الأهل</a>
             <a id="btn-contact-whatsapp" class="contact-btn" href="#" target="_blank" rel="noopener" aria-disabled="true">واتساب</a>
             <a id="btn-contact-call" class="contact-btn" href="#" aria-disabled="true">اتصال</a>
           </div>
         </div>
 
-        <div id="authorized-status-note" class="authorized-status-note" style="display:none;">
-          تم تفعيل أيقونات المخولين والتواصل للأهل لهذا الملف.
-        </div>
+        <div id="authorized-status-note" class="authorized-status-note" style="display:none;"></div>
       </aside>
 
       <div class="file-stage">
@@ -963,8 +963,9 @@
           return null;
         }
 
+        const docId = qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`;
         let record = {
-          url: `${GH_PAGES_BASE}/${encodeURIComponent(qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`)}.pdf`,
+          url: `${GH_PAGES_BASE}/${encodeURIComponent(docId)}.pdf`,
           ref: qrName ? `${qrName}${qrStudent ? ` (#${qrStudent})` : ""}` : (qrStudent ? `تلميذ #${qrStudent}` : ""),
           studentName: qrName || "—",
           studentNum: qrStudent || "—",
@@ -974,7 +975,7 @@
           email: qrEmail || "—",
           phone: "",
           authorizedPersons: [],
-          docId: qrDocId || `${qrSchool || activeSchoolNum}_${qrPin || activePin}_${qrStudent}`,
+          docId,
           source: "QR"
         };
 
@@ -1015,16 +1016,17 @@
       [btnContactEmail, btnContactWhatsapp, btnContactCall].forEach((el) => {
         el.setAttribute("aria-disabled", enabled ? "false" : "true");
       });
+
       if (enabled) {
         const authList = Array.isArray(decrypted.authorizedPersons) && decrypted.authorizedPersons.length
-          ? `المخولون: ${decrypted.authorizedPersons.join("، ")}`
+          ? `الأشخاص المخولون: ${decrypted.authorizedPersons.join("، ")}`
           : "تم تفعيل أيقونات المخولين والتواصل للأهل لهذا الملف.";
         authorizedStatusNote.textContent = authList;
         authorizedStatusNote.style.display = "block";
       } else {
         authorizedStatusNote.style.display = "none";
       }
-      btnToggleAuthorized.textContent = enabled ? "المخولون مفعّلون" : "تفعيل المخولين";
+      btnToggleAuthorized.textContent = enabled ? "المخولون مفعّلون" : "المخولون";
     }
 
     function renderReaderFields(decrypted) {
@@ -1362,7 +1364,7 @@
 
     window.wadiaaLookupStudentAccount = async (record) => {
       if (!record) return null;
-      const cols = ["students", "profiles", "parent_cards"];
+      const cols = ["parent_cards", "students", "profiles", "public_cards"];
       for (const colName of cols) {
         try {
           if (record.docId) {
@@ -1379,7 +1381,12 @@
             }
           }
           if (record.studentNum && record.studentNum !== "—") {
-            const q = query(collection(db, colName), where("studentNum", "==", String(record.studentNum)), limit(1));
+            const q = query(
+              collection(db, colName),
+              where("schoolNum", "==", String(record.schoolNum)),
+              where("studentNum", "==", String(record.studentNum)),
+              limit(1)
+            );
             const qSnap = await getDocs(q);
             if (!qSnap.empty) {
               const d = qSnap.docs[0].data() || {};
