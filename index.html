@@ -140,7 +140,6 @@
     .medical .pill-val { border-color: #fca5a5; }
     .blood-val { width: auto; min-width: 72px; text-align: center; direction: ltr; font-family: 'Inter', sans-serif; }
 
-    /* العمر التلقائي مدمج داخل خانة تاريخ الميلاد */
     .dob-combined-val {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
       width: 100%; padding: 8px 12px; border-radius: var(--radius-sm);
@@ -152,7 +151,6 @@
       background: #e8f5f2; color: #065f46; border: 1px solid #6ee7b7; line-height: 1.3;
     }
 
-    /* الأشخاص المخولون — مرصوفون جنباً إلى جنب مثل الأيقونات */
     .auth-section-card {
       background: #f3faf8; border: 1px solid #99f6e4; border-radius: 20px;
       padding: 14px; display: flex; flex-direction: column; gap: 10px;
@@ -173,7 +171,6 @@
     .auth-person-name { font-size: 12.5px; font-weight: 800; color: var(--navy); line-height: 1.25; word-break: break-word; }
     .auth-person-id { font-size: 11px; font-weight: 800; color: #475569; direction: ltr; letter-spacing: 1px; font-family: 'Inter', monospace; }
 
-    /* Contact — بنفس أسلوب الكود المرجعي */
     .contact-icons-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
     .contact-icons-grid > .contact-tile { flex: 1 1 calc(25% - 6px); min-width: 118px; }
     .contact-tile {
@@ -287,7 +284,6 @@
     </header>
     <div class="scroll">
       <div class="container">
-        <!-- 1. هوية التلميذ (العمر التلقائي مدمج داخل خانة تاريخ الميلاد + مكان الولادة) -->
         <div class="section-card">
           <h2 class="section-title">هوية التلميذ</h2>
           <div class="identity-grid">
@@ -304,7 +300,6 @@
           <div class="pill-field"><span class="pill-label">مكان الولادة</span><div id="f-birthplace" class="pill-val">—</div></div>
         </div>
 
-        <!-- 2. بيانات الوالدين -->
         <div class="section-card parents">
           <h2 class="section-title">بيانات الوالدين</h2>
           <div class="parents-grid-3">
@@ -318,7 +313,6 @@
           </div>
         </div>
 
-        <!-- 3. البيانات الطبية والنفسية والصحية -->
         <div class="section-card medical">
           <h2 class="section-title danger">البيانات الطبية والنفسية والصحية</h2>
           <div class="medical-grid-top">
@@ -332,13 +326,11 @@
           </div>
         </div>
 
-        <!-- 4. الأشخاص المخولون -->
         <div class="auth-section-card">
           <h2 class="section-title">الأشخاص المخولون</h2>
           <div id="f-authorized-grid" class="auth-cards-grid"></div>
         </div>
 
-        <!-- 5. Contact -->
         <div class="section-card contact-card">
           <h2 class="section-title">Contact</h2>
           <div class="contact-icons-grid">
@@ -449,11 +441,11 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const EMAILJS_CFG = {
-      publicKey: "YOUR_EMAILJS_PUBLIC_KEY",
+      publicKey: "BGpzO6JDh61fk6o1Y",
       serviceId: "service_4q9eseo",
       templateId: "template_c9p5uke"
     };
-    if (window.emailjs && !EMAILJS_CFG.publicKey.startsWith("YOUR_")) {
+    if (window.emailjs && EMAILJS_CFG.publicKey) {
       window.emailjs.init({ publicKey: EMAILJS_CFG.publicKey });
     }
 
@@ -486,7 +478,7 @@
     let unsubUser = null;
     let teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "", section: "", role: "male" };
     let activeStream = null;
-    let activeMode = null; // 'files' | 'att' | null
+    let activeMode = null;
     let scanTimer = null;
     let scanning = false;
     let busy = false;
@@ -499,6 +491,9 @@
     const greenFlash = document.getElementById("green-flash");
 
     const cleanDigits = (v) => String(v || "").replace(/[^0-9]/g, "");
+    function isValidEmail(v) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());
+    }
     function normalizeEmailKey(email) {
       return String(email || "").trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
     }
@@ -643,7 +638,7 @@
 
       const phoneRaw = String(docData.phone || docData.fatherPhone || docData.guardianPhone || first.phone || docData.motherPhone || second.phone || "").trim();
       const waRaw = String(docData.whatsapp || phoneRaw || "").trim();
-      const guardianEmail = String(docData.guardianEmail || docData.email || payload.e || first.email || "").trim();
+      const guardianEmail = resolveGuardianEmail(docData, payload);
       const manualAddress = String(docData.manualAddress || docData.homeAddress || "").trim();
       const mapsUrl = String(docData.homeMaps || docData.googleMapsUrl || docData.mapsUrl || "").trim()
         || (manualAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(manualAddress)}` : "");
@@ -884,20 +879,46 @@
       return action;
     }
 
-    function setRowMailStatus(badgeEl, status) {
+    function setRowMailStatus(badgeEl, status, reason = "") {
       if (!badgeEl) return;
       badgeEl.className = `mail-status ${status}`;
       if (status === "sent") badgeEl.textContent = "Gmail: تم الإرسال";
-      else if (status === "failed") badgeEl.textContent = "Gmail: فشل";
+      else if (status === "failed") badgeEl.textContent = reason ? `Gmail: فشل (${reason})` : "Gmail: فشل";
       else badgeEl.textContent = "Gmail: جارٍ الإرسال";
+    }
+
+    function resolveGuardianEmail(student = {}, payload = {}) {
+      const authList = Array.isArray(student.authorizedPersons)
+        ? student.authorizedPersons
+        : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
+      const firstAuthEmail = authList[0]?.email || "";
+      const candidates = [
+        payload.e,
+        payload.email,
+        payload.guardianEmail,
+        student.guardianEmail,
+        student.email,
+        student.parentEmail,
+        student.fatherEmail,
+        firstAuthEmail
+      ];
+      for (const c of candidates) {
+        const trimmed = String(c || "").trim();
+        if (isValidEmail(trimmed)) return trimmed;
+      }
+      return "";
     }
 
     async function sendParentAttendanceEmail(logRef, params, badgeEl) {
       const guardianEmail = String(params.to_email || "").trim();
-      const canSend = Boolean(guardianEmail && window.emailjs && !EMAILJS_CFG.publicKey.startsWith("YOUR_"));
-      if (!canSend) {
-        setRowMailStatus(badgeEl, "failed");
-        await setDoc(logRef, { emailStatus: "failed", emailError: !guardianEmail ? "missing_email" : "missing_public_key" }, { merge: true }).catch(() => {});
+      if (!isValidEmail(guardianEmail)) {
+        setRowMailStatus(badgeEl, "failed", "بريد غير صالح");
+        await setDoc(logRef, { emailStatus: "failed", emailError: "invalid_or_missing_email" }, { merge: true }).catch(() => {});
+        return;
+      }
+      if (!window.emailjs || !EMAILJS_CFG.publicKey) {
+        setRowMailStatus(badgeEl, "failed", "EmailJS");
+        await setDoc(logRef, { emailStatus: "failed", emailError: "missing_emailjs_config" }, { merge: true }).catch(() => {});
         return;
       }
       try {
@@ -905,25 +926,9 @@
         setRowMailStatus(badgeEl, "sent");
         await setDoc(logRef, { emailStatus: "sent", emailSentAt: serverTimestamp() }, { merge: true }).catch(() => {});
       } catch (err) {
-        setRowMailStatus(badgeEl, "failed");
-        await setDoc(logRef, { emailStatus: "failed", emailError: String(err?.message || "send_error") }, { merge: true }).catch(() => {});
+        setRowMailStatus(badgeEl, "failed", "إرسال");
+        await setDoc(logRef, { emailStatus: "failed", emailError: String(err?.text || err?.message || "send_error") }, { merge: true }).catch(() => {});
       }
-    }
-
-    function resolveGuardianEmail(student, payload) {
-      const authList = Array.isArray(student.authorizedPersons)
-        ? student.authorizedPersons
-        : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
-      const firstAuthEmail = authList[0]?.email || "";
-      return String(
-        student.guardianEmail
-        || student.email
-        || student.parentEmail
-        || student.fatherEmail
-        || firstAuthEmail
-        || payload.e
-        || ""
-      ).trim();
     }
 
     async function handleAttendancePayload(raw, payload) {
@@ -947,7 +952,12 @@
       });
 
       flashGreen(document.getElementById("att-cam-box"));
-      showFeedback(`${actionLabel} — ${fullName} (${dt.full})`, "ok");
+      showFeedback(
+        guardianEmail
+          ? `${actionLabel} — ${fullName} (${dt.full}) • إرسال إلى ${guardianEmail}`
+          : `${actionLabel} — ${fullName} (${dt.full}) • لم يُعثر على بريد ولي الأمر في QR`,
+        guardianEmail ? "ok" : "info"
+      );
 
       const row = document.createElement("div");
       row.className = "log-row";
