@@ -540,7 +540,7 @@
     </div>
   </div>
 
-  <!-- وضع القراءة الكامل — مطابق لبطاقات حساب الطفل -->
+  <!-- وضع القراءة الكامل — مطابق لبطاقات حساب الطفل (قراءة فقط) -->
   <section id="file-page" class="file-page">
     <header class="file-topbar">
       <div class="file-topbar-right">
@@ -571,13 +571,11 @@
       <div class="child-reader-container">
         <div id="reader-note-bar" class="reader-note-bar"></div>
 
-        <!-- بطاقة مكان الولادة -->
         <section class="dossier-card">
           <div class="dossier-field-label">مكان الولادة</div>
           <div id="val-birthplace" class="frozen-field">—</div>
         </section>
 
-        <!-- بطاقة بيانات الوالدين -->
         <section class="dossier-card">
           <h3 class="dossier-section-title">بيانات الوالدين</h3>
           <div>
@@ -602,7 +600,6 @@
           </div>
         </section>
 
-        <!-- بطاقة البيانات الطبية والنفسية والحسية -->
         <section class="dossier-card medical">
           <h3 class="dossier-section-title">البيانات الطبية والنفسية والحسية</h3>
           <div>
@@ -627,13 +624,11 @@
           </div>
         </section>
 
-        <!-- بطاقة الأشخاص المخولون -->
         <section class="dossier-card">
           <h3 class="dossier-section-title">الأشخاص المخولون</h3>
           <div id="authorized-persons-grid" class="authorized-grid"></div>
         </section>
 
-        <!-- بطاقة Contact -->
         <section class="dossier-card">
           <h3 class="dossier-section-title" style="text-align:left;direction:ltr;">Contact</h3>
           <div class="contact-grid-4">
@@ -1046,7 +1041,8 @@
           whatsapp: "",
           mapsUrl: "",
           homeAddress: "",
-          _foundInFirestore: false
+          _foundInFirestore: false,
+          _permissionDenied: false
         };
 
         if (typeof window.wadiaaLookupStudentAccount === "function") {
@@ -1061,6 +1057,7 @@
               }
             });
             merged._foundInFirestore = Boolean(remote._foundInFirestore);
+            merged._permissionDenied = Boolean(remote._permissionDenied);
             record = merged;
           }
         }
@@ -1108,8 +1105,11 @@
       if (rec._foundInFirestore) {
         readerNoteBar.textContent = "";
         readerNoteBar.classList.remove("show");
+      } else if (rec._permissionDenied) {
+        readerNoteBar.textContent = "تم فك تشفير الكود، لكن Firestore رفض قراءة الوثيقة (permission-denied). تأكد من نشر قواعد rules_version = '2' وتفعيل البريد الإلكتروني.";
+        readerNoteBar.classList.add("show");
       } else {
-        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في Firestore مطابقة لـ (schoolNum / studentNum / email) — تحقق من صلاحيات القراءة أو تطابق الحقول.";
+        readerNoteBar.textContent = "تم فك تشفير الكود، لكن لم يتم العثور على وثيقة كاملة في Firestore مطابقة لـ (schoolNum / studentNum / email).";
         readerNoteBar.classList.add("show");
       }
 
@@ -1491,16 +1491,23 @@
         whatsapp: pickFirst(d, ["whatsapp", "guardianWhatsapp", "wa", "contact.whatsapp", "dossier.whatsapp"], ""),
         mapsUrl: pickFirst(d, ["mapsUrl", "googleMapsUrl", "maps_url", "contact.mapsUrl", "dossier.mapsUrl"], ""),
         homeAddress: pickFirst(d, ["homeAddress", "address", "home_address", "contact.homeAddress", "dossier.homeAddress"], ""),
-        _foundInFirestore: true
+        _foundInFirestore: true,
+        _permissionDenied: false
       };
+    }
+
+    function isPermissionError(err) {
+      const code = String(err?.code || "").toLowerCase();
+      return code.includes("permission-denied") || code.includes("unauthenticated");
     }
 
     window.wadiaaLookupStudentAccount = async (record) => {
       if (!record) return null;
-      const cols = ["parent_cards", "students", "profiles", "public_cards"];
+      const cols = ["parent_cards", "students", "files", "public_cards", "profiles"];
       const schoolStr = String(record.schoolNum || "").trim();
       const studentStr = String(record.studentNum || "").trim();
       const emailStr = String(record.email || "").trim().toLowerCase();
+      let permissionDenied = false;
 
       for (const colName of cols) {
         try {
@@ -1509,6 +1516,7 @@
             if (snap.exists()) return mapDocToDossier(snap.data() || {});
           }
         } catch (err) {
+          if (isPermissionError(err)) permissionDenied = true;
           console.warn(`[WADIAA] getDoc ${colName}/${record.docId}:`, err?.code || err?.message || err);
         }
 
@@ -1524,6 +1532,7 @@
             if (!s1.empty) return mapDocToDossier(s1.docs[0].data() || {});
           }
         } catch (err) {
+          if (isPermissionError(err)) permissionDenied = true;
           console.warn(`[WADIAA] query school+student ${colName}:`, err?.code || err?.message || err);
         }
 
@@ -1538,18 +1547,24 @@
               }
             }
           }
-        } catch (_) {}
+        } catch (err) {
+          if (isPermissionError(err)) permissionDenied = true;
+        }
 
-        try {
-          if (emailStr && emailStr !== "—") {
-            const q3 = query(collection(db, colName), where("guardianEmail", "==", emailStr), limit(1));
-            const s3 = await getDocs(q3);
-            if (!s3.empty) return mapDocToDossier(s3.docs[0].data() || {});
+        for (const fieldName of ["guardianEmail", "email"]) {
+          try {
+            if (emailStr && emailStr !== "—") {
+              const q3 = query(collection(db, colName), where(fieldName, "==", emailStr), limit(1));
+              const s3 = await getDocs(q3);
+              if (!s3.empty) return mapDocToDossier(s3.docs[0].data() || {});
+            }
+          } catch (err) {
+            if (isPermissionError(err)) permissionDenied = true;
           }
-        } catch (_) {}
+        }
       }
 
-      return { _foundInFirestore: false };
+      return { _foundInFirestore: false, _permissionDenied: permissionDenied };
     };
 
     const openAuthBtn = document.getElementById("open-auth-modal-btn");
