@@ -102,6 +102,12 @@
     .mail-status.sent { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .mail-status.failed { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
+    .verify-banner {
+      border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; font-weight: 800;
+    }
+    .verify-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+
     /* صفحة قراءة ملف التلميذ */
     .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: #eef3f8; flex-direction: column; }
     .file-page.active { display: flex; }
@@ -401,6 +407,14 @@
 
       <div id="auth-session" class="hidden">
         <div id="session-overview">
+          <div id="verify-banner" class="verify-banner hidden">
+            <div>البريد الإلكتروني غير مفعّل بعد. يرجى تأكيد الحساب من صندوق الوارد أو الرسائل غير المرغوب فيها.</div>
+            <div class="verify-actions">
+              <button id="btn-resend-verify" class="btn amber" type="button">إعادة إرسال الرابط</button>
+              <button id="btn-refresh-verify" class="btn primary" type="button">تحديث الحالة</button>
+            </div>
+          </div>
+
           <div class="profile-grid">
             <div class="profile-item"><span class="profile-label">الاسم</span><strong id="p-first" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">اللقب</span><strong id="p-last" class="profile-val">—</strong></div>
@@ -793,6 +807,7 @@
       chip.classList.toggle("ok", ok);
       document.getElementById("auth-chip-text").textContent = currentUser ? (ok ? "متصل" : "تفعيل") : "الحساب";
       document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser);
+      document.getElementById("verify-banner").classList.toggle("hidden", !currentUser || ok);
     }
 
     function stopCam() {
@@ -1074,6 +1089,23 @@
       ].filter(Boolean).join(" | ");
 
       try {
+        const schoolNum = activeStudentContext.schoolNum || teacher.schoolNum || "";
+        const reportRef = doc(collection(db, "teacher_reports"));
+        await setDoc(reportRef, {
+          teacherUid: currentUser.uid,
+          teacherEmail: teacher.email,
+          teacherName: getTeacherFullName(),
+          schoolNum,
+          studentNum: activeStudentContext.studentNum || "",
+          studentName: activeStudentContext.fullName,
+          guardianEmail,
+          kind: activeReportKind,
+          subject,
+          score,
+          note,
+          createdAt: serverTimestamp()
+        }).catch(() => {});
+
         if (!window.emailjs || !EMAILJS_CFG.publicKey) throw new Error("missing_emailjs");
         await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, {
           parentEmail: guardianEmail,
@@ -1081,7 +1113,7 @@
           email: guardianEmail,
           student_name: activeStudentContext.fullName,
           status: label,
-          school_num: activeStudentContext.schoolNum || "",
+          school_num: schoolNum,
           name: getTeacherFullName(),
           from_name: getTeacherFullName(),
           time: dt.full,
@@ -1342,6 +1374,31 @@
       document.getElementById("btn-edit-role-male").classList.remove("active");
     });
 
+    document.getElementById("btn-resend-verify").addEventListener("click", async () => {
+      if (!currentUser) return;
+      try {
+        await sendEmailVerification(currentUser);
+        showAuthMsg("تم إرسال رابط التفعيل إلى بريدك الإلكتروني.");
+      } catch (_) {
+        showAuthMsg("تعذر إرسال رابط التفعيل الآن، حاول بعد قليل.", true);
+      }
+    });
+
+    document.getElementById("btn-refresh-verify").addEventListener("click", async () => {
+      if (!currentUser) return;
+      try {
+        await currentUser.reload();
+        currentUser = auth.currentUser;
+        syncTeacherUI();
+        showAuthMsg(
+          currentUser?.emailVerified ? "تم تأكيد البريد الإلكتروني بنجاح." : "لم يتم تأكيد البريد الإلكتروني بعد.",
+          !currentUser?.emailVerified
+        );
+      } catch (_) {
+        showAuthMsg("تعذر تحديث حالة التفعيل.", true);
+      }
+    });
+
     document.getElementById("btn-toggle-settings").addEventListener("click", () => {
       const btn = document.getElementById("btn-toggle-settings");
       const gate = document.getElementById("settings-password-gate");
@@ -1381,8 +1438,13 @@
       }
     });
 
-    document.getElementById("btn-open-auth").addEventListener("click", () => {
+    document.getElementById("btn-open-auth").addEventListener("click", async () => {
+      if (currentUser && !currentUser.emailVerified) {
+        await currentUser.reload().catch(() => {});
+        currentUser = auth.currentUser;
+      }
       resetAuthModalViews();
+      syncTeacherUI();
       authModal.classList.add("open");
     });
     document.getElementById("btn-close-auth").addEventListener("click", () => {
