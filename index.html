@@ -536,7 +536,7 @@
 
     let currentUser = null;
     let unsubUser = null;
-    let teacher = { email: "", schoolNum: "", pin: "", subject: "جميع المواد", firstName: "", lastName: "", section: "", role: "male" };
+    let teacher = { email: "", schoolNum: "", pin: "", subject: "جميع المواد", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
     let settingsUnlocked = false;
     let activeStream = null;
     let activeMode = null;
@@ -722,7 +722,7 @@
     }
 
     function applyDynamicRoleBranding() {
-      const isFemale = teacher.role === "female";
+      const isFemale = teacher.gender === "female";
       const roleLabel = isFemale ? "معلمة" : "معلم";
       const appTitle = isFemale ? "تطبيق معلمة — وديعة" : "تطبيق معلم — وديعة";
       document.title = `${appTitle} | WADIAA`;
@@ -732,7 +732,7 @@
     }
 
     function syncEditFormFromTeacher() {
-      const isFemale = teacher.role === "female";
+      const isFemale = teacher.gender === "female";
       document.getElementById("e-role").value = isFemale ? "female" : "male";
       document.getElementById("btn-edit-role-male").classList.toggle("active", !isFemale);
       document.getElementById("btn-edit-role-female").classList.toggle("active", isFemale);
@@ -1241,13 +1241,13 @@
     });
 
     document.getElementById("btn-role-male").addEventListener("click", () => {
-      teacher.role = "male"; document.getElementById("r-role").value = "male";
+      teacher.gender = "male"; document.getElementById("r-role").value = "male";
       document.getElementById("btn-role-male").classList.add("active");
       document.getElementById("btn-role-female").classList.remove("active");
       applyDynamicRoleBranding();
     });
     document.getElementById("btn-role-female").addEventListener("click", () => {
-      teacher.role = "female"; document.getElementById("r-role").value = "female";
+      teacher.gender = "female"; document.getElementById("r-role").value = "female";
       document.getElementById("btn-role-female").classList.add("active");
       document.getElementById("btn-role-male").classList.remove("active");
       applyDynamicRoleBranding();
@@ -1322,9 +1322,13 @@
 
     document.getElementById("form-login").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await signInWithEmailAndPassword(auth, document.getElementById("l-email").value.trim().toLowerCase(), document.getElementById("l-pass").value);
-      resetAuthModalViews();
-      authModal.classList.remove("open");
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById("l-email").value.trim().toLowerCase(), document.getElementById("l-pass").value);
+        resetAuthModalViews();
+        authModal.classList.remove("open");
+      } catch (err) {
+        showAuthMsg(`تعذر تسجيل الدخول (${err?.code || "auth"}).`, true);
+      }
     });
 
     document.getElementById("form-signup").addEventListener("submit", async (e) => {
@@ -1335,16 +1339,45 @@
       const firstName = document.getElementById("r-first").value.trim();
       const lastName = document.getElementById("r-last").value.trim();
       const section = document.getElementById("r-section").value;
-      const role = document.getElementById("r-role").value === "female" ? "female" : "male";
+      const gender = document.getElementById("r-role").value === "female" ? "female" : "male";
 
-      const cred = await createUserWithEmailAndPassword(auth, email, document.getElementById("r-pass").value);
-      await sendEmailVerification(cred.user).catch(() => {});
-      const pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
-      const payload = { uid: cred.user.uid, email, firstName, lastName, section, subject, role, schoolNum, pin, appRole: "teacher", updatedAt: Date.now() };
-      await setDoc(doc(db, "users", cred.user.uid), payload, { merge: true });
-      await setDoc(doc(db, "school_teachers", cred.user.uid), payload, { merge: true });
-      await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), { uid: cred.user.uid, email, schoolNum, pin, subject, role, appRole: "teacher", updatedAt: Date.now() }, { merge: true });
-      showAuthMsg(`تم إنشاء الحساب وتعيين PIN تسلسلي (${pin}) وإرسال رابط التفعيل.`);
+      if (!schoolNum) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
+
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, document.getElementById("r-pass").value);
+        await sendEmailVerification(cred.user).catch(() => {});
+        const pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
+        const payload = {
+          uid: cred.user.uid,
+          email,
+          firstName,
+          lastName,
+          section,
+          subject,
+          gender,
+          role: "teacher",
+          appRole: "teacher",
+          schoolNum,
+          pin,
+          updatedAt: Date.now()
+        };
+        await setDoc(doc(db, "users", cred.user.uid), payload, { merge: true });
+        await setDoc(doc(db, "school_teachers", cred.user.uid), payload, { merge: true });
+        await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), {
+          uid: cred.user.uid,
+          email,
+          schoolNum,
+          pin,
+          subject,
+          gender,
+          role: "teacher",
+          appRole: "teacher",
+          updatedAt: Date.now()
+        }, { merge: true });
+        showAuthMsg(`تم إنشاء الحساب بدور teacher وتعيين PIN تسلسلي (${pin}) وإرسال رابط التفعيل.`);
+      } catch (err) {
+        showAuthMsg(err?.code === "auth/email-already-in-use" ? "البريد الإلكتروني مستخدم مسبقاً." : `تعذر إنشاء الحساب (${err?.code || "error"}).`, true);
+      }
     });
 
     document.getElementById("btn-save-settings").addEventListener("click", async () => {
@@ -1353,7 +1386,7 @@
       const lastName = document.getElementById("e-last").value.trim();
       const section = document.getElementById("e-section").value;
       const subject = document.getElementById("e-subject").value || "جميع المواد";
-      const role = document.getElementById("e-role").value === "female" ? "female" : "male";
+      const gender = document.getElementById("e-role").value === "female" ? "female" : "male";
       const nextSchool = cleanDigits(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
 
@@ -1362,14 +1395,28 @@
       if (!claim.ok) return showAuthMsg(claim.error, true);
 
       const payload = {
-        firstName, lastName, section, subject, role,
-        schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
+        firstName,
+        lastName,
+        section,
+        subject,
+        gender,
+        role: "teacher",
+        appRole: "teacher",
+        schoolNum: claim.schoolNum,
+        pin: claim.pin,
+        updatedAt: Date.now()
       };
       await setDoc(doc(db, "users", currentUser.uid), payload, { merge: true });
       await setDoc(doc(db, "school_teachers", currentUser.uid), payload, { merge: true });
       if (teacher.email) {
         await setDoc(doc(db, "account_directory", normalizeEmailKey(teacher.email)), {
-          schoolNum: claim.schoolNum, pin: claim.pin, subject, role, updatedAt: Date.now()
+          schoolNum: claim.schoolNum,
+          pin: claim.pin,
+          subject,
+          gender,
+          role: "teacher",
+          appRole: "teacher",
+          updatedAt: Date.now()
         }, { merge: true }).catch(() => {});
       }
       resetAuthModalViews();
@@ -1414,12 +1461,13 @@
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
       if (!user) {
-        teacher = { email: "", schoolNum: "", pin: "", subject: "جميع المواد", firstName: "", lastName: "", section: "", role: "male" };
+        teacher = { email: "", schoolNum: "", pin: "", subject: "جميع المواد", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
         return syncTeacherUI();
       }
       teacher.email = user.email || "";
       unsubUser = onSnapshot(doc(db, "users", user.uid), (snap) => {
         const d = snap.exists() ? snap.data() : {};
+        const resolvedGender = (d.gender === "female" || d.role === "female") ? "female" : "male";
         teacher = {
           email: user.email || d.email || "",
           schoolNum: cleanDigits(d.schoolNum),
@@ -1428,7 +1476,8 @@
           firstName: d.firstName || "",
           lastName: d.lastName || "",
           section: d.section || "",
-          role: d.role === "female" ? "female" : "male"
+          gender: resolvedGender,
+          role: "teacher"
         };
         syncTeacherUI();
       });
