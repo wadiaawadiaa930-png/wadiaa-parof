@@ -109,7 +109,6 @@
     }
     .verify-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
-    /* صفحة قراءة ملف التلميذ */
     .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: #eef3f8; flex-direction: column; }
     .file-page.active { display: flex; }
     .topbar {
@@ -249,7 +248,6 @@
         <button id="tab-attendance" class="tab-btn" type="button">المنبه / الحضور والانصراف</button>
       </nav>
 
-      <!-- تبويب 1: تلاميذ -->
       <section id="panel-files" class="panel active">
         <div id="files-cam-box" class="cam-box">
           <video id="files-video" playsinline muted></video>
@@ -257,7 +255,6 @@
         <button id="btn-files-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
       </section>
 
-      <!-- تبويب 2: المنبه / الحضور والانصراف -->
       <section id="panel-attendance" class="panel">
         <div id="att-cam-box" class="cam-box">
           <video id="att-video" playsinline muted></video>
@@ -270,7 +267,6 @@
     </main>
   </div>
 
-  <!-- صفحة قراءة ملف التلميذ -->
   <section id="file-page" class="file-page">
     <header class="topbar">
       <div>
@@ -369,7 +365,6 @@
     </div>
   </section>
 
-  <!-- نافذة الاستدراك وإرسال النتائج -->
   <div id="report-modal" class="modal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -395,7 +390,6 @@
     </div>
   </div>
 
-  <!-- نافذة حساب المعلم / المعلمة -->
   <div id="auth-modal" class="modal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -537,6 +531,9 @@
     const db = getFirestore(app);
     setPersistence(auth, browserLocalPersistence).catch(() => {});
 
+    const TEACHERS_COLLECTION = "school_teachers";
+    const STUDENTS_COLLECTION = "students";
+
     const CRYPTO_CFG = {
       header: "9",
       passphrase: "WADIAA_ULTRA_SECURE_2026_KEY",
@@ -547,7 +544,7 @@
     const DEFAULT_MEDICAL_TEXT = "لا شيء، الحمد لله";
 
     let currentUser = null;
-    let unsubUser = null;
+    let unsubTeacher = null;
     let resendCooldownTimer = null;
     let teacher = { email: "", schoolNum: null, pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
     let activeStudentContext = null;
@@ -1008,21 +1005,25 @@
       const schoolNum = parseSchoolNum(payload.s || payload.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || payload.studentNumber || payload.studentNum || "");
       const docId = String(payload.i || payload.docId || "").trim();
-      const colHint = String(payload.c || "").trim();
-      const cols = Array.from(new Set([colHint, "students", "profiles", "public_cards", "parent_cards"].filter(Boolean)));
 
-      for (const colName of cols) {
-        if (docId) {
-          try { const snap = await getDoc(doc(db, colName, docId)); if (snap.exists()) return snap.data(); } catch (_) {}
-        }
-        if (schoolNum && studentNum) {
-          for (const sVal of [schoolNum, String(schoolNum)]) {
-            try {
-              const q = query(collection(db, colName), where("schoolNum", "==", sVal), where("studentNum", "==", studentNum), limit(1));
-              const s = await getDocs(q);
-              if (!s.empty) return s.docs[0].data();
-            } catch (_) {}
-          }
+      if (docId) {
+        try {
+          const snap = await getDoc(doc(db, STUDENTS_COLLECTION, docId));
+          if (snap.exists()) return snap.data();
+        } catch (_) {}
+      }
+      if (schoolNum && studentNum) {
+        for (const sVal of [schoolNum, String(schoolNum)]) {
+          try {
+            const q = query(
+              collection(db, STUDENTS_COLLECTION),
+              where("schoolNum", "==", sVal),
+              where("studentNum", "==", studentNum),
+              limit(1)
+            );
+            const s = await getDocs(q);
+            if (!s.empty) return s.docs[0].data();
+          } catch (_) {}
         }
       }
       return {
@@ -1545,8 +1546,7 @@
           pin,
           updatedAt: Date.now()
         };
-        await setDoc(doc(db, "users", cred.user.uid), payload, { merge: true });
-        await setDoc(doc(db, "school_teachers", cred.user.uid), payload, { merge: true });
+        await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
         await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), {
           uid: cred.user.uid,
           email,
@@ -1556,11 +1556,11 @@
           role: "teacher",
           appRole: "teacher",
           updatedAt: Date.now()
-        }, { merge: true });
+        }, { merge: true }).catch(() => {});
         showAuthMsg(
           verifySent
-            ? `تم إنشاء الحساب وتعيين PIN (${pin}) وإرسال رابط التفعيل.`
-            : `تم إنشاء الحساب وتعيين PIN (${pin})، لكن تعذر إرسال رابط التفعيل فوراً؛ استخدم إعادة الإرسال.`
+            ? `تم إنشاء الحساب في ${TEACHERS_COLLECTION} وتعيين PIN (${pin}) وإرسال رابط التفعيل.`
+            : `تم إنشاء الحساب في ${TEACHERS_COLLECTION} وتعيين PIN (${pin})، لكن تعذر إرسال رابط التفعيل فوراً؛ استخدم إعادة الإرسال.`
         );
       } catch (err) {
         showAuthMsg(
@@ -1594,6 +1594,8 @@
       if (!claim.ok) return showAuthMsg(claim.error, true);
 
       const payload = {
+        uid: currentUser.uid,
+        email: teacher.email || currentUser.email || "",
         firstName,
         lastName,
         section,
@@ -1605,10 +1607,9 @@
         updatedAt: Date.now()
       };
       try {
-        await setDoc(doc(db, "users", currentUser.uid), payload, { merge: true });
-        await setDoc(doc(db, "school_teachers", currentUser.uid), payload, { merge: true });
-        if (teacher.email) {
-          await setDoc(doc(db, "account_directory", normalizeEmailKey(teacher.email)), {
+        await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
+        if (payload.email) {
+          await setDoc(doc(db, "account_directory", normalizeEmailKey(payload.email)), {
             schoolNum: claim.schoolNum,
             pin: claim.pin,
             gender,
@@ -1631,7 +1632,7 @@
       const pin = normalizePin(teacher.pin);
       const email = teacher.email;
       stopCam();
-      if (unsubUser) { unsubUser(); unsubUser = null; }
+      if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
 
       try {
         if (schoolNum && pin) {
@@ -1640,8 +1641,7 @@
           }, { merge: true }).catch(() => {});
           await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin))).catch(() => {});
         }
-        await deleteDoc(doc(db, "users", uid)).catch(() => {});
-        await deleteDoc(doc(db, "school_teachers", uid)).catch(() => {});
+        await deleteDoc(doc(db, TEACHERS_COLLECTION, uid)).catch(() => {});
         if (email) await deleteDoc(doc(db, "account_directory", normalizeEmailKey(email))).catch(() => {});
         await deleteUser(currentUser);
         resetAuthModalViews();
@@ -1653,14 +1653,14 @@
 
     document.getElementById("btn-logout").addEventListener("click", async () => {
       stopCam();
-      if (unsubUser) { unsubUser(); unsubUser = null; }
+      if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       await signOut(auth);
       resetAuthModalViews();
       authModal.classList.remove("open");
     });
 
     onAuthStateChanged(auth, (user) => {
-      if (unsubUser) { unsubUser(); unsubUser = null; }
+      if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       currentUser = user || null;
       resetAuthModalViews();
       document.getElementById("auth-session").classList.toggle("hidden", !user);
@@ -1670,7 +1670,7 @@
         return syncTeacherUI();
       }
       teacher.email = user.email || "";
-      unsubUser = onSnapshot(doc(db, "users", user.uid), (snap) => {
+      unsubTeacher = onSnapshot(doc(db, TEACHERS_COLLECTION, user.uid), (snap) => {
         const d = snap.exists() ? snap.data() : {};
         const resolvedGender = (d.gender === "female" || d.role === "female") ? "female" : "male";
         teacher = {
