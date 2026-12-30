@@ -77,6 +77,7 @@
       color: var(--navy); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
     }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
     .btn.teal { background: var(--teal); color: #fff; border-color: var(--teal); }
     .btn.amber { background: var(--amber); color: #fff; border-color: var(--amber); }
@@ -437,8 +438,8 @@
         </div>
 
         <div id="account-settings-panel" class="settings-box hidden">
-          <div class="f"><label for="e-school">رقم المدرسة</label><input id="e-school" type="text" inputmode="numeric" dir="ltr" required /></div>
-          <div class="f"><label for="e-pin">PIN</label><input id="e-pin" type="text" inputmode="numeric" dir="ltr" required /></div>
+          <div class="f"><label for="e-school">رقم المدرسة</label><input id="e-school" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
+          <div class="f"><label for="e-pin">PIN</label><input id="e-pin" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
           <div class="role-row">
             <button id="btn-edit-role-male" type="button" class="role-btn active">معلم</button>
             <button id="btn-edit-role-female" type="button" class="role-btn">معلمة</button>
@@ -489,7 +490,7 @@
               <option value="السنة الخامسة">السنة الخامسة</option>
             </select>
           </div>
-          <div class="f"><label>رقم المدرسة</label><input id="r-school" type="text" inputmode="numeric" required /></div>
+          <div class="f"><label>رقم المدرسة</label><input id="r-school" type="number" min="1" step="1" inputmode="numeric" required /></div>
           <div class="f"><label>البريد الإلكتروني</label><input id="r-email" type="email" required /></div>
           <div class="f"><label>كلمة المرور</label><input id="r-pass" type="password" minlength="6" required /></div>
           <button class="btn teal" style="width:100%;" type="submit">إنشاء الحساب</button>
@@ -547,7 +548,8 @@
 
     let currentUser = null;
     let unsubUser = null;
-    let teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
+    let resendCooldownTimer = null;
+    let teacher = { email: "", schoolNum: null, pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
     let activeStudentContext = null;
     let activeReportKind = "remedial";
     let settingsUnlocked = false;
@@ -566,6 +568,11 @@
     const greenFlash = document.getElementById("green-flash");
 
     const cleanDigits = (v) => String(v || "").replace(/[^0-9]/g, "");
+    function parseSchoolNum(val) {
+      if (typeof val === "number" && Number.isInteger(val) && val > 0) return val;
+      const n = parseInt(cleanDigits(val), 10);
+      return Number.isInteger(n) && n > 0 ? n : null;
+    }
     function isValidEmail(v) {
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());
     }
@@ -581,7 +588,8 @@
       return Number.isFinite(n) && n >= 1 ? String(n) : "";
     }
     function pinKey(schoolNum, pin) {
-      return `${cleanDigits(schoolNum)}__${normalizePin(pin)}`;
+      const s = parseSchoolNum(schoolNum);
+      return `${s ?? cleanDigits(schoolNum)}__${normalizePin(pin)}`;
     }
     function getDayKey(d = new Date()) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -609,6 +617,25 @@
       greenFlash.classList.add("show");
       boxEl?.classList.add("flash");
       setTimeout(() => { greenFlash.classList.remove("show"); boxEl?.classList.remove("flash"); }, 280);
+    }
+
+    function startResendCooldown(seconds = 60) {
+      const btn = document.getElementById("btn-resend-verify");
+      if (!btn) return;
+      clearInterval(resendCooldownTimer);
+      let left = seconds;
+      btn.disabled = true;
+      btn.textContent = `إعادة الإرسال (${left}ث)`;
+      resendCooldownTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(resendCooldownTimer);
+          btn.disabled = false;
+          btn.textContent = "إعادة إرسال الرابط";
+        } else {
+          btn.textContent = `إعادة الإرسال (${left}ث)`;
+        }
+      }, 1000);
     }
 
     function getTeacherFullName() {
@@ -780,7 +807,7 @@
       document.getElementById("e-first").value = teacher.firstName || "";
       document.getElementById("e-last").value = teacher.lastName || "";
       document.getElementById("e-section").value = teacher.section || "تحضيري";
-      document.getElementById("e-school").value = teacher.schoolNum || "";
+      document.getElementById("e-school").value = teacher.schoolNum ? String(teacher.schoolNum) : "";
       document.getElementById("e-pin").value = teacher.pin || "";
     }
 
@@ -798,7 +825,7 @@
       document.getElementById("p-first").textContent = teacher.firstName || "—";
       document.getElementById("p-last").textContent = teacher.lastName || "—";
       document.getElementById("p-section").textContent = teacher.section || "—";
-      document.getElementById("p-school").textContent = teacher.schoolNum || "—";
+      document.getElementById("p-school").textContent = teacher.schoolNum ? String(teacher.schoolNum) : "—";
       document.getElementById("p-pin").textContent = teacher.pin || "—";
       syncEditFormFromTeacher();
 
@@ -821,45 +848,46 @@
     }
 
     async function allocateNextPinForSchool(uid, schoolNum) {
-      const sClean = cleanDigits(schoolNum);
-      const counterRef = doc(db, "counters", sClean);
+      const sNum = parseSchoolNum(schoolNum);
+      if (!sNum) throw new Error("invalid_school_num");
+      const counterRef = doc(db, "counters", String(sNum));
       return runTransaction(db, async (tx) => {
         const snap = await tx.get(counterRef);
         let candidate = snap.exists() ? (Number(snap.data().lastSeq || 0) + 1) : 1;
-        if (String(candidate) === sClean) candidate += 1;
+        if (candidate === sNum) candidate += 1;
         let pin = String(candidate);
-        let pRef = doc(db, "pins", pinKey(sClean, pin));
+        let pRef = doc(db, "pins", pinKey(sNum, pin));
         let pSnap = await tx.get(pRef);
         while (pSnap.exists() && pSnap.data().uid !== uid) {
           candidate += 1;
-          if (String(candidate) === sClean) candidate += 1;
+          if (candidate === sNum) candidate += 1;
           pin = String(candidate);
-          pRef = doc(db, "pins", pinKey(sClean, pin));
+          pRef = doc(db, "pins", pinKey(sNum, pin));
           pSnap = await tx.get(pRef);
         }
-        const fRef = doc(db, "freed_pins", pinKey(sClean, pin));
+        const fRef = doc(db, "freed_pins", pinKey(sNum, pin));
         const fSnap = await tx.get(fRef);
         if (fSnap.exists()) tx.delete(fRef);
-        tx.set(counterRef, { schoolNum: sClean, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
-        tx.set(pRef, { uid, pin, schoolNum: sClean, createdAt: Date.now() }, { merge: true });
+        tx.set(counterRef, { schoolNum: sNum, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
+        tx.set(pRef, { uid, pin, schoolNum: sNum, createdAt: Date.now() }, { merge: true });
         return pin;
       });
     }
 
-    async function validateAndClaimSchoolPin(uid, schoolNum, pin, prevSchoolNum = "", prevPin = "") {
-      const sClean = cleanDigits(schoolNum);
+    async function validateAndClaimSchoolPin(uid, schoolNum, pin, prevSchoolNum = null, prevPin = "") {
+      const sNum = parseSchoolNum(schoolNum);
       const pClean = normalizePin(pin);
-      if (!sClean) return { ok: false, error: "أدخل رقم مدرسة صحيحاً." };
+      if (!sNum) return { ok: false, error: "أدخل رقم مدرسة صحيحاً." };
       if (!pClean) return { ok: false, error: "أدخل رقم PIN صحيحاً." };
-      if (pClean === sClean) {
+      if (pClean === String(sNum)) {
         return { ok: false, error: "لا يجوز أن يتطابق رقم PIN مع رقم المدرسة." };
       }
 
-      const targetRef = doc(db, "pins", pinKey(sClean, pClean));
-      const freedRef = doc(db, "freed_pins", pinKey(sClean, pClean));
-      const prevClean = cleanDigits(prevSchoolNum);
+      const targetRef = doc(db, "pins", pinKey(sNum, pClean));
+      const freedRef = doc(db, "freed_pins", pinKey(sNum, pClean));
+      const prevNum = parseSchoolNum(prevSchoolNum);
       const prevPinClean = normalizePin(prevPin);
-      const changed = prevClean && prevPinClean && (prevClean !== sClean || prevPinClean !== pClean);
+      const changed = prevNum && prevPinClean && (prevNum !== sNum || prevPinClean !== pClean);
 
       try {
         await runTransaction(db, async (tx) => {
@@ -871,19 +899,19 @@
             tx.delete(freedRef);
           }
           if (changed) {
-            const oldPinRef = doc(db, "pins", pinKey(prevClean, prevPinClean));
-            const oldFreedRef = doc(db, "freed_pins", pinKey(prevClean, prevPinClean));
+            const oldPinRef = doc(db, "pins", pinKey(prevNum, prevPinClean));
+            const oldFreedRef = doc(db, "freed_pins", pinKey(prevNum, prevPinClean));
             tx.delete(oldPinRef);
-            tx.set(oldFreedRef, { schoolNum: prevClean, pin: prevPinClean, previousOwnerUid: uid, freedAt: Date.now() }, { merge: true });
+            tx.set(oldFreedRef, { schoolNum: prevNum, pin: prevPinClean, previousOwnerUid: uid, freedAt: Date.now() }, { merge: true });
           }
-          tx.set(targetRef, { uid, pin: pClean, schoolNum: sClean, updatedAt: Date.now() }, { merge: true });
+          tx.set(targetRef, { uid, pin: pClean, schoolNum: sNum, updatedAt: Date.now() }, { merge: true });
         });
-        return { ok: true, schoolNum: sClean, pin: pClean };
+        return { ok: true, schoolNum: sNum, pin: pClean };
       } catch (err) {
         if (err?.message === "PIN_TAKEN") {
           return { ok: false, error: "رقم PIN محجوز مسبقاً في هذه المدرسة." };
         }
-        return { ok: false, error: "تعذر التحقق من رقم PIN." };
+        return { ok: false, error: `تعذر التحقق من رقم PIN (${err?.code || err?.message || "error"}).` };
       }
     }
 
@@ -977,7 +1005,7 @@
     }
 
     async function lookupStudent(payload) {
-      const schoolNum = cleanDigits(payload.s || payload.schoolNum || teacher.schoolNum || "");
+      const schoolNum = parseSchoolNum(payload.s || payload.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || payload.studentNumber || payload.studentNum || "");
       const docId = String(payload.i || payload.docId || "").trim();
       const colHint = String(payload.c || "").trim();
@@ -988,11 +1016,13 @@
           try { const snap = await getDoc(doc(db, colName, docId)); if (snap.exists()) return snap.data(); } catch (_) {}
         }
         if (schoolNum && studentNum) {
-          try {
-            const q = query(collection(db, colName), where("schoolNum", "==", schoolNum), where("studentNum", "==", studentNum), limit(1));
-            const s = await getDocs(q);
-            if (!s.empty) return s.docs[0].data();
-          } catch (_) {}
+          for (const sVal of [schoolNum, String(schoolNum)]) {
+            try {
+              const q = query(collection(db, colName), where("schoolNum", "==", sVal), where("studentNum", "==", studentNum), limit(1));
+              const s = await getDocs(q);
+              if (!s.empty) return s.docs[0].data();
+            } catch (_) {}
+          }
         }
       }
       return {
@@ -1010,16 +1040,17 @@
       const lastName = docData.lastName || nameParts.slice(1).join(" ") || "—";
       const dob = docData.dob || docData.birthDate || "—";
       const fullName = `${firstName} ${lastName}`.trim() || "تلميذ";
+      const schoolNum = parseSchoolNum(payload.s || docData.schoolNum || teacher.schoolNum);
 
       activeStudentContext = {
         fullName,
-        schoolNum: cleanDigits(payload.s || docData.schoolNum || teacher.schoolNum),
+        schoolNum,
         studentNum: normalizeStudentNo(payload.n || docData.studentNum),
         guardianEmail: resolveGuardianEmail(docData, payload)
       };
 
       document.getElementById("file-title").textContent = fullName;
-      document.getElementById("file-sub").textContent = `المدرسة ${payload.s || teacher.schoolNum} — PIN ${payload.p || teacher.pin}`;
+      document.getElementById("file-sub").textContent = `المدرسة ${schoolNum ?? "—"} — PIN ${payload.p || teacher.pin}`;
 
       document.getElementById("f-first-name").textContent = firstName;
       document.getElementById("f-last-name").textContent = lastName;
@@ -1089,7 +1120,7 @@
       ].filter(Boolean).join(" | ");
 
       try {
-        const schoolNum = activeStudentContext.schoolNum || teacher.schoolNum || "";
+        const schoolNum = parseSchoolNum(activeStudentContext.schoolNum || teacher.schoolNum);
         const reportRef = doc(collection(db, "teacher_reports"));
         await setDoc(reportRef, {
           teacherUid: currentUser.uid,
@@ -1104,7 +1135,7 @@
           score,
           note,
           createdAt: serverTimestamp()
-        }).catch(() => {});
+        });
 
         if (!window.emailjs || !EMAILJS_CFG.publicKey) throw new Error("missing_emailjs");
         await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, {
@@ -1113,7 +1144,7 @@
           email: guardianEmail,
           student_name: activeStudentContext.fullName,
           status: label,
-          school_num: schoolNum,
+          school_num: schoolNum ?? "",
           name: getTeacherFullName(),
           from_name: getTeacherFullName(),
           time: dt.full,
@@ -1124,13 +1155,14 @@
         });
         showReportMsg(`تم الإرسال بنجاح إلى ${guardianEmail}.`);
         document.getElementById("form-report").reset();
-      } catch (_) {
-        showReportMsg("تعذر إرسال التقرير عبر EmailJS.", true);
+      } catch (err) {
+        showReportMsg(`تعذر إرسال التقرير (${err?.code || err?.message || "error"}).`, true);
       }
     });
 
     async function resolveAutoAction(schoolNum, studentKey, dayKey) {
-      const stateRef = doc(db, "attendance_daily_state", `${schoolNum}_${dayKey}_${studentKey}`);
+      const sKey = schoolNum ?? "0";
+      const stateRef = doc(db, "attendance_daily_state", `${sKey}_${dayKey}_${studentKey}`);
       let lastAction = "";
       try {
         const snap = await getDoc(stateRef);
@@ -1168,7 +1200,7 @@
         email: guardianEmail,
         student_name: params.student_name,
         status: params.status,
-        school_num: params.school_num || "",
+        school_num: params.school_num ?? "",
         name: senderLabel,
         from_name: senderLabel,
         time: params.time,
@@ -1193,7 +1225,7 @@
       const student = await lookupStudent(payload);
       const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
         || student.studentName || student.name || payload.t || "تلميذ";
-      const schoolNum = cleanDigits(payload.s || student.schoolNum || teacher.schoolNum);
+      const schoolNum = parseSchoolNum(payload.s || student.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || student.studentNum);
       const studentKey = String(studentNum || payload.i || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
       const dayKey = getDayKey(new Date());
@@ -1202,7 +1234,7 @@
       const actionLabel = action === "entry" ? "تسجيل دخول" : "تسجيل خروج";
       const guardianEmail = resolveGuardianEmail(student, payload);
 
-      const logRef = doc(db, "attendance_logs", `${schoolNum}_${studentKey}_${Date.now()}`);
+      const logRef = doc(db, "attendance_logs", `${schoolNum ?? "0"}_${studentKey}_${Date.now()}`);
       await setDoc(logRef, {
         teacherUid: currentUser.uid, teacherEmail: teacher.email, schoolNum,
         studentNum, studentName: fullName, guardianEmail,
@@ -1236,7 +1268,7 @@
         email: guardianEmail,
         student_name: fullName,
         status: actionLabel,
-        school_num: schoolNum,
+        school_num: schoolNum ?? "",
         name: getTeacherFullName(),
         time: dt.full,
         date_str: dt.dateStr,
@@ -1379,8 +1411,15 @@
       try {
         await sendEmailVerification(currentUser);
         showAuthMsg("تم إرسال رابط التفعيل إلى بريدك الإلكتروني.");
-      } catch (_) {
-        showAuthMsg("تعذر إرسال رابط التفعيل الآن، حاول بعد قليل.", true);
+        startResendCooldown(60);
+      } catch (err) {
+        const code = err?.code || "unknown";
+        if (code === "auth/too-many-requests") {
+          showAuthMsg("تم تجاوز حد الإرسال المؤقت (too-many-requests). انتظر قليلاً ثم أعد المحاولة.", true);
+          startResendCooldown(60);
+        } else {
+          showAuthMsg(`تعذر إرسال رابط التفعيل (${code}).`, true);
+        }
       }
     });
 
@@ -1394,8 +1433,8 @@
           currentUser?.emailVerified ? "تم تأكيد البريد الإلكتروني بنجاح." : "لم يتم تأكيد البريد الإلكتروني بعد.",
           !currentUser?.emailVerified
         );
-      } catch (_) {
-        showAuthMsg("تعذر تحديث حالة التفعيل.", true);
+      } catch (err) {
+        showAuthMsg(`تعذر تحديث حالة التفعيل (${err?.code || "error"}).`, true);
       }
     });
 
@@ -1433,8 +1472,8 @@
         document.getElementById("settings-password-gate").classList.add("hidden");
         document.getElementById("account-settings-panel").classList.remove("hidden");
         document.getElementById("auth-msg").className = "feedback";
-      } catch (_) {
-        showAuthMsg("كلمة السر غير صحيحة.", true);
+      } catch (err) {
+        showAuthMsg(`كلمة السر غير صحيحة (${err?.code || "auth"}).`, true);
       }
     });
 
@@ -1474,7 +1513,7 @@
     document.getElementById("form-signup").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("r-email").value.trim().toLowerCase();
-      const schoolNum = cleanDigits(document.getElementById("r-school").value);
+      const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
       const firstName = document.getElementById("r-first").value.trim();
       const lastName = document.getElementById("r-last").value.trim();
       const section = document.getElementById("r-section").value;
@@ -1484,7 +1523,14 @@
 
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, document.getElementById("r-pass").value);
-        await sendEmailVerification(cred.user).catch(() => {});
+        let verifySent = false;
+        try {
+          await sendEmailVerification(cred.user);
+          verifySent = true;
+          startResendCooldown(60);
+        } catch (vErr) {
+          console.warn("Verification email error:", vErr?.code || vErr);
+        }
         const pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
         const payload = {
           uid: cred.user.uid,
@@ -1511,9 +1557,18 @@
           appRole: "teacher",
           updatedAt: Date.now()
         }, { merge: true });
-        showAuthMsg(`تم إنشاء الحساب بدور teacher وتعيين PIN تسلسلي (${pin}) وإرسال رابط التفعيل.`);
+        showAuthMsg(
+          verifySent
+            ? `تم إنشاء الحساب وتعيين PIN (${pin}) وإرسال رابط التفعيل.`
+            : `تم إنشاء الحساب وتعيين PIN (${pin})، لكن تعذر إرسال رابط التفعيل فوراً؛ استخدم إعادة الإرسال.`
+        );
       } catch (err) {
-        showAuthMsg(err?.code === "auth/email-already-in-use" ? "البريد الإلكتروني مستخدم مسبقاً." : `تعذر إنشاء الحساب (${err?.code || "error"}).`, true);
+        showAuthMsg(
+          err?.code === "auth/email-already-in-use"
+            ? "البريد الإلكتروني مستخدم مسبقاً."
+            : `تعذر إنشاء الحساب (${err?.code || err?.message || "error"}).`,
+          true
+        );
       }
     });
 
@@ -1523,10 +1578,12 @@
       const lastName = document.getElementById("e-last").value.trim();
       const section = document.getElementById("e-section").value;
       const gender = document.getElementById("e-role").value === "female" ? "female" : "male";
-      const nextSchool = cleanDigits(document.getElementById("e-school").value);
+      const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
 
       if (!firstName || !lastName) return showAuthMsg("أدخل الاسم واللقب.", true);
+      if (!nextSchool) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
+
       const claim = await validateAndClaimSchoolPin(
         currentUser.uid,
         nextSchool,
@@ -1547,43 +1604,51 @@
         pin: claim.pin,
         updatedAt: Date.now()
       };
-      await setDoc(doc(db, "users", currentUser.uid), payload, { merge: true });
-      await setDoc(doc(db, "school_teachers", currentUser.uid), payload, { merge: true });
-      if (teacher.email) {
-        await setDoc(doc(db, "account_directory", normalizeEmailKey(teacher.email)), {
-          schoolNum: claim.schoolNum,
-          pin: claim.pin,
-          gender,
-          role: "teacher",
-          appRole: "teacher",
-          updatedAt: Date.now()
-        }, { merge: true }).catch(() => {});
+      try {
+        await setDoc(doc(db, "users", currentUser.uid), payload, { merge: true });
+        await setDoc(doc(db, "school_teachers", currentUser.uid), payload, { merge: true });
+        if (teacher.email) {
+          await setDoc(doc(db, "account_directory", normalizeEmailKey(teacher.email)), {
+            schoolNum: claim.schoolNum,
+            pin: claim.pin,
+            gender,
+            role: "teacher",
+            appRole: "teacher",
+            updatedAt: Date.now()
+          }, { merge: true }).catch(() => {});
+        }
+        resetAuthModalViews();
+        showAuthMsg("تم حفظ الإعدادات.");
+      } catch (err) {
+        showAuthMsg(`تعذر حفظ الإعدادات (${err?.code || err?.message || "error"}).`, true);
       }
-      resetAuthModalViews();
-      showAuthMsg("تم حفظ الإعدادات.");
     });
 
     document.getElementById("btn-delete-account").addEventListener("click", async () => {
       if (!currentUser) return;
       const uid = currentUser.uid;
-      const schoolNum = teacher.schoolNum;
+      const schoolNum = parseSchoolNum(teacher.schoolNum);
       const pin = normalizePin(teacher.pin);
       const email = teacher.email;
       stopCam();
       if (unsubUser) { unsubUser(); unsubUser = null; }
 
-      if (schoolNum && pin) {
-        await setDoc(doc(db, "freed_pins", pinKey(schoolNum, pin)), {
-          schoolNum, pin, previousOwnerUid: uid, freedAt: Date.now()
-        }, { merge: true }).catch(() => {});
-        await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin))).catch(() => {});
+      try {
+        if (schoolNum && pin) {
+          await setDoc(doc(db, "freed_pins", pinKey(schoolNum, pin)), {
+            schoolNum, pin, previousOwnerUid: uid, freedAt: Date.now()
+          }, { merge: true }).catch(() => {});
+          await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin))).catch(() => {});
+        }
+        await deleteDoc(doc(db, "users", uid)).catch(() => {});
+        await deleteDoc(doc(db, "school_teachers", uid)).catch(() => {});
+        if (email) await deleteDoc(doc(db, "account_directory", normalizeEmailKey(email))).catch(() => {});
+        await deleteUser(currentUser);
+        resetAuthModalViews();
+        authModal.classList.remove("open");
+      } catch (err) {
+        showAuthMsg(`تعذر حذف الحساب (${err?.code || err?.message || "error"}).`, true);
       }
-      await deleteDoc(doc(db, "users", uid)).catch(() => {});
-      await deleteDoc(doc(db, "school_teachers", uid)).catch(() => {});
-      if (email) await deleteDoc(doc(db, "account_directory", normalizeEmailKey(email))).catch(() => {});
-      await deleteUser(currentUser);
-      resetAuthModalViews();
-      authModal.classList.remove("open");
     });
 
     document.getElementById("btn-logout").addEventListener("click", async () => {
@@ -1601,7 +1666,7 @@
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
       if (!user) {
-        teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
+        teacher = { email: "", schoolNum: null, pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
         return syncTeacherUI();
       }
       teacher.email = user.email || "";
@@ -1610,7 +1675,7 @@
         const resolvedGender = (d.gender === "female" || d.role === "female") ? "female" : "male";
         teacher = {
           email: user.email || d.email || "",
-          schoolNum: cleanDigits(d.schoolNum),
+          schoolNum: parseSchoolNum(d.schoolNum),
           pin: normalizePin(d.pin),
           firstName: d.firstName || "",
           lastName: d.lastName || "",
