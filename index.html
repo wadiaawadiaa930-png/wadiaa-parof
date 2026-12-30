@@ -79,6 +79,7 @@
     }
     .btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
     .btn.teal { background: var(--teal); color: #fff; border-color: var(--teal); }
+    .btn.amber { background: var(--amber); color: #fff; border-color: var(--amber); }
     .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
     .btn-full-scanner { width: 100%; margin-bottom: 10px; }
 
@@ -110,6 +111,8 @@
     }
     .scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; justify-content: center; }
     .container { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 12px; }
+
+    .actions-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .section-card {
       background: #ffffff; border: 1px solid var(--border); border-radius: 20px;
@@ -206,7 +209,7 @@
     .profile-val { font-size: 13px; font-weight: 800; color: var(--navy); }
     .f { margin-bottom: 10px; }
     .f label { display: block; font-size: 12px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
-    .f input, .f select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); font-family: inherit; }
+    .f input, .f select, .f textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); font-family: inherit; }
     .role-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .role-btn { padding: 9px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; color: var(--navy); font-family: inherit; font-weight: 800; cursor: pointer; }
     .role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
@@ -274,6 +277,11 @@
     </header>
     <div class="scroll">
       <div class="container">
+        <div class="actions-bar">
+          <button id="btn-open-remedial" class="btn amber" type="button">الاستدراك</button>
+          <button id="btn-open-results" class="btn teal" type="button">إرسال النتائج</button>
+        </div>
+
         <div class="section-card">
           <h2 class="section-title">هوية التلميذ</h2>
           <div class="identity-grid">
@@ -353,6 +361,32 @@
       </div>
     </div>
   </section>
+
+  <!-- نافذة الاستدراك وإرسال النتائج -->
+  <div id="report-modal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="report-modal-title" style="margin:0;font-size:16px;color:var(--navy);">إرسال تقرير</h2>
+        <button id="btn-close-report" class="btn" type="button">إغلاق</button>
+      </div>
+      <form id="form-report">
+        <div id="remedial-fields" class="f hidden">
+          <label for="rep-subject">المادة / المحور الاستدراكي</label>
+          <input id="rep-subject" type="text" placeholder="مثال: الرياضيات — الكسور" />
+        </div>
+        <div id="results-fields" class="f hidden">
+          <label for="rep-score">المعدل أو النتيجة</label>
+          <input id="rep-score" type="text" placeholder="مثال: 16.5 / 20" />
+        </div>
+        <div class="f">
+          <label for="rep-note">ملاحظة لولي الأمر</label>
+          <textarea id="rep-note" rows="4" required placeholder="اكتب الملاحظة أو التوجيه..."></textarea>
+        </div>
+        <button class="btn teal" style="width:100%;" type="submit">إرسال إلى ولي الأمر</button>
+      </form>
+      <div id="report-msg" class="feedback" style="margin-top:10px;"></div>
+    </div>
+  </div>
 
   <!-- نافذة حساب المعلم / المعلمة -->
   <div id="auth-modal" class="modal" role="dialog" aria-modal="true">
@@ -500,6 +534,8 @@
     let currentUser = null;
     let unsubUser = null;
     let teacher = { email: "", schoolNum: "", pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
+    let activeStudentContext = null;
+    let activeReportKind = "remedial";
     let settingsUnlocked = false;
     let activeStream = null;
     let activeMode = null;
@@ -512,6 +548,7 @@
 
     const feedbackEl = document.getElementById("feedback");
     const authModal = document.getElementById("auth-modal");
+    const reportModal = document.getElementById("report-modal");
     const greenFlash = document.getElementById("green-flash");
 
     const cleanDigits = (v) => String(v || "").replace(/[^0-9]/g, "");
@@ -546,6 +583,11 @@
     }
     function showAuthMsg(msg, isErr = false) {
       const el = document.getElementById("auth-msg");
+      el.textContent = msg;
+      el.className = `feedback ${isErr ? "err" : "ok"}`;
+    }
+    function showReportMsg(msg, isErr = false) {
+      const el = document.getElementById("report-msg");
       el.textContent = msg;
       el.className = `feedback ${isErr ? "err" : "ok"}`;
     }
@@ -624,6 +666,28 @@
       el.textContent = isMother ? "أم" : fallbackLabel;
       el.classList.toggle("mother", isMother);
       el.classList.toggle("father", !isMother);
+    }
+
+    function resolveGuardianEmail(student = {}, payload = {}) {
+      const authList = Array.isArray(student.authorizedPersons)
+        ? student.authorizedPersons
+        : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
+      const firstAuthEmail = authList[0]?.email || "";
+      const candidates = [
+        payload.e,
+        payload.email,
+        payload.guardianEmail,
+        student.guardianEmail,
+        student.email,
+        student.parentEmail,
+        student.fatherEmail,
+        firstAuthEmail
+      ];
+      for (const c of candidates) {
+        const trimmed = String(c || "").trim();
+        if (isValidEmail(trimmed)) return trimmed;
+      }
+      return "";
     }
 
     function renderAuthorizedAndContact(docData, payload) {
@@ -758,13 +822,16 @@
           pRef = doc(db, "pins", pinKey(sClean, pin));
           pSnap = await tx.get(pRef);
         }
+        const fRef = doc(db, "freed_pins", pinKey(sClean, pin));
+        const fSnap = await tx.get(fRef);
+        if (fSnap.exists()) tx.delete(fRef);
         tx.set(counterRef, { schoolNum: sClean, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
         tx.set(pRef, { uid, pin, schoolNum: sClean, createdAt: Date.now() }, { merge: true });
         return pin;
       });
     }
 
-    async function validateAndClaimSchoolPin(uid, schoolNum, pin) {
+    async function validateAndClaimSchoolPin(uid, schoolNum, pin, prevSchoolNum = "", prevPin = "") {
       const sClean = cleanDigits(schoolNum);
       const pClean = normalizePin(pin);
       if (!sClean) return { ok: false, error: "أدخل رقم مدرسة صحيحاً." };
@@ -775,6 +842,9 @@
 
       const targetRef = doc(db, "pins", pinKey(sClean, pClean));
       const freedRef = doc(db, "freed_pins", pinKey(sClean, pClean));
+      const prevClean = cleanDigits(prevSchoolNum);
+      const prevPinClean = normalizePin(prevPin);
+      const changed = prevClean && prevPinClean && (prevClean !== sClean || prevPinClean !== pClean);
 
       try {
         await runTransaction(db, async (tx) => {
@@ -784,6 +854,12 @@
           }
           if (fSnap.exists()) {
             tx.delete(freedRef);
+          }
+          if (changed) {
+            const oldPinRef = doc(db, "pins", pinKey(prevClean, prevPinClean));
+            const oldFreedRef = doc(db, "freed_pins", pinKey(prevClean, prevPinClean));
+            tx.delete(oldPinRef);
+            tx.set(oldFreedRef, { schoolNum: prevClean, pin: prevPinClean, previousOwnerUid: uid, freedAt: Date.now() }, { merge: true });
           }
           tx.set(targetRef, { uid, pin: pClean, schoolNum: sClean, updatedAt: Date.now() }, { merge: true });
         });
@@ -918,8 +994,16 @@
       const firstName = docData.firstName || nameParts[0] || "—";
       const lastName = docData.lastName || nameParts.slice(1).join(" ") || "—";
       const dob = docData.dob || docData.birthDate || "—";
+      const fullName = `${firstName} ${lastName}`.trim() || "تلميذ";
 
-      document.getElementById("file-title").textContent = `${firstName} ${lastName}`.trim();
+      activeStudentContext = {
+        fullName,
+        schoolNum: cleanDigits(payload.s || docData.schoolNum || teacher.schoolNum),
+        studentNum: normalizeStudentNo(payload.n || docData.studentNum),
+        guardianEmail: resolveGuardianEmail(docData, payload)
+      };
+
+      document.getElementById("file-title").textContent = fullName;
       document.getElementById("file-sub").textContent = `المدرسة ${payload.s || teacher.schoolNum} — PIN ${payload.p || teacher.pin}`;
 
       document.getElementById("f-first-name").textContent = firstName;
@@ -955,6 +1039,64 @@
       document.getElementById("file-page").classList.add("active");
     }
 
+    function openReportModal(kind) {
+      activeReportKind = kind;
+      const isRemedial = kind === "remedial";
+      document.getElementById("report-modal-title").textContent = isRemedial ? "إرسال ملف استدراك" : "إرسال نتائج التلميذ";
+      document.getElementById("remedial-fields").classList.toggle("hidden", !isRemedial);
+      document.getElementById("results-fields").classList.toggle("hidden", isRemedial);
+      document.getElementById("report-msg").className = "feedback";
+      reportModal.classList.add("open");
+    }
+
+    document.getElementById("btn-open-remedial").addEventListener("click", () => openReportModal("remedial"));
+    document.getElementById("btn-open-results").addEventListener("click", () => openReportModal("results"));
+    document.getElementById("btn-close-report").addEventListener("click", () => reportModal.classList.remove("open"));
+
+    document.getElementById("form-report").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUser || !activeStudentContext) return;
+      const guardianEmail = activeStudentContext.guardianEmail;
+      if (!isValidEmail(guardianEmail)) {
+        return showReportMsg("لا يوجد بريد إلكتروني صالح لولي الأمر في ملف التلميذ.", true);
+      }
+      const subject = document.getElementById("rep-subject").value.trim();
+      const score = document.getElementById("rep-score").value.trim();
+      const note = document.getElementById("rep-note").value.trim();
+      const dt = formatDateTimeExact(new Date());
+      const label = activeReportKind === "remedial" ? "استدراك" : "نتائج دراسية";
+      const message = [
+        `${label} للتلميذ: ${activeStudentContext.fullName}`,
+        subject ? `المادة: ${subject}` : "",
+        score ? `النتيجة: ${score}` : "",
+        `الملاحظة: ${note}`,
+        `التاريخ: ${dt.full}`
+      ].filter(Boolean).join(" | ");
+
+      try {
+        if (!window.emailjs || !EMAILJS_CFG.publicKey) throw new Error("missing_emailjs");
+        await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, {
+          parentEmail: guardianEmail,
+          to_email: guardianEmail,
+          email: guardianEmail,
+          student_name: activeStudentContext.fullName,
+          status: label,
+          school_num: activeStudentContext.schoolNum || "",
+          name: getTeacherFullName(),
+          from_name: getTeacherFullName(),
+          time: dt.full,
+          date_str: dt.dateStr,
+          time_str: dt.timeStr,
+          timestamp: dt.full,
+          message
+        });
+        showReportMsg(`تم الإرسال بنجاح إلى ${guardianEmail}.`);
+        document.getElementById("form-report").reset();
+      } catch (_) {
+        showReportMsg("تعذر إرسال التقرير عبر EmailJS.", true);
+      }
+    });
+
     async function resolveAutoAction(schoolNum, studentKey, dayKey) {
       const stateRef = doc(db, "attendance_daily_state", `${schoolNum}_${dayKey}_${studentKey}`);
       let lastAction = "";
@@ -973,28 +1115,6 @@
       if (status === "sent") badgeEl.textContent = "Gmail: تم الإرسال";
       else if (status === "failed") badgeEl.textContent = reason ? `Gmail: فشل (${reason})` : "Gmail: فشل";
       else badgeEl.textContent = "Gmail: جارٍ الإرسال";
-    }
-
-    function resolveGuardianEmail(student = {}, payload = {}) {
-      const authList = Array.isArray(student.authorizedPersons)
-        ? student.authorizedPersons
-        : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
-      const firstAuthEmail = authList[0]?.email || "";
-      const candidates = [
-        payload.e,
-        payload.email,
-        payload.guardianEmail,
-        student.guardianEmail,
-        student.email,
-        student.parentEmail,
-        student.fatherEmail,
-        firstAuthEmail
-      ];
-      for (const c of candidates) {
-        const trimmed = String(c || "").trim();
-        if (isValidEmail(trimmed)) return trimmed;
-      }
-      return "";
     }
 
     async function sendParentAttendanceEmail(logRef, params, rowEl, badgeEl) {
@@ -1029,7 +1149,7 @@
         await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, templateParams);
         setRowMailStatus(badgeEl, "sent");
         await setDoc(logRef, { emailStatus: "sent", emailSentAt: serverTimestamp() }, { merge: true }).catch(() => {});
-        setTimeout(() => { rowEl?.remove(); }, 600);
+        setTimeout(() => { rowEl?.remove(); }, 1800);
       } catch (err) {
         console.error("EmailJS send error:", err);
         setRowMailStatus(badgeEl, "failed", "إرسال");
@@ -1066,7 +1186,6 @@
       );
 
       const logsEl = document.getElementById("att-logs");
-      logsEl.innerHTML = "";
       const row = document.createElement("div");
       row.className = "log-row";
       row.innerHTML = `
@@ -1346,7 +1465,13 @@
       const nextPin = normalizePin(document.getElementById("e-pin").value);
 
       if (!firstName || !lastName) return showAuthMsg("أدخل الاسم واللقب.", true);
-      const claim = await validateAndClaimSchoolPin(currentUser.uid, nextSchool, nextPin);
+      const claim = await validateAndClaimSchoolPin(
+        currentUser.uid,
+        nextSchool,
+        nextPin,
+        teacher.schoolNum,
+        teacher.pin
+      );
       if (!claim.ok) return showAuthMsg(claim.error, true);
 
       const payload = {
