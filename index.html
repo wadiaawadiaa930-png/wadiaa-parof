@@ -12,7 +12,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 
   <style>
     :root {
@@ -89,7 +88,7 @@
     .feedback.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .feedback.info { display: block; background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 
-    .logs { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+    .logs { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
     .log-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #f8fafc; font-size: 12.5px;
@@ -98,10 +97,7 @@
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
     .badge.entry { background: #dcfce7; color: #15803d; }
     .badge.exit { background: #dbeafe; color: #1d4ed8; }
-    .mail-status { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
-    .mail-status.sending { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-    .mail-status.sent { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .mail-status.failed { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .sync-status { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; background: #e8f5f2; color: #0f766e; border: 1px solid #99f6e4; }
 
     .verify-banner {
       border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
@@ -417,6 +413,8 @@
             <div class="profile-item"><span class="profile-label">الصفة</span><strong id="p-role" class="profile-val">معلم</strong></div>
             <div class="profile-item"><span class="profile-label">رقم المدرسة</span><strong id="p-school" class="profile-val" dir="ltr">—</strong></div>
             <div class="profile-item"><span class="profile-label">PIN</span><strong id="p-pin" class="profile-val" dir="ltr">—</strong></div>
+            <div class="profile-item"><span class="profile-label">رقم الهاتف</span><strong id="p-phone" class="profile-val" dir="ltr">—</strong></div>
+            <div class="profile-item"><span class="profile-label">الواتساب</span><strong id="p-whatsapp" class="profile-val" dir="ltr">—</strong></div>
           </div>
 
           <button id="btn-delete-account" class="btn danger" style="width:100%;margin-bottom:8px;" type="button">حذف الحساب وتحرير الـ PIN</button>
@@ -441,6 +439,8 @@
           <input id="e-role" type="hidden" value="male" />
           <div class="f"><label for="e-first">الاسم</label><input id="e-first" type="text" required /></div>
           <div class="f"><label for="e-last">اللقب</label><input id="e-last" type="text" required /></div>
+          <div class="f"><label for="e-phone">رقم الهاتف</label><input id="e-phone" type="tel" inputmode="tel" dir="ltr" required /></div>
+          <div class="f"><label for="e-whatsapp">رقم الواتساب</label><input id="e-whatsapp" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f">
             <label for="e-section">المستوى الدراسي</label>
             <select id="e-section">
@@ -474,6 +474,8 @@
           <input id="r-role" type="hidden" value="male" />
           <div class="f"><label>الاسم</label><input id="r-first" type="text" required /></div>
           <div class="f"><label>اللقب</label><input id="r-last" type="text" required /></div>
+          <div class="f"><label>رقم الهاتف</label><input id="r-phone" type="tel" inputmode="tel" dir="ltr" required /></div>
+          <div class="f"><label>رقم الواتساب</label><input id="r-whatsapp" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f"><label>المستوى الدراسي</label>
             <select id="r-section" required>
               <option value="تحضيري">تحضيري</option>
@@ -506,15 +508,6 @@
       collection, query, where, getDocs, limit, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const EMAILJS_CFG = {
-      publicKey: "BGpzO6JDh61fk6o1Y",
-      serviceId: "service_4q9eseo",
-      templateId: "template_c9p5uke"
-    };
-    if (window.emailjs && EMAILJS_CFG.publicKey) {
-      window.emailjs.init({ publicKey: EMAILJS_CFG.publicKey });
-    }
-
     const firebaseConfig = {
       apiKey: "AIzaSyC7no9G8E9uhrmeRTc7_iI5MlV6dq16gBI",
       authDomain: "wadiaa-e1cfb.firebaseapp.com",
@@ -543,10 +536,21 @@
 
     const DEFAULT_MEDICAL_TEXT = "لا شيء، الحمد لله";
 
+    const SCAN_CYCLE = [
+      { key: "entry_morning", kind: "entry", shortLabel: "دخول صباح", fullLabel: "تسجيل دخول صباح" },
+      { key: "exit_morning", kind: "exit", shortLabel: "خروج صباح", fullLabel: "تسجيل خروج صباح" },
+      { key: "entry_evening", kind: "entry", shortLabel: "دخول مساء", fullLabel: "تسجيل دخول مساء" },
+      { key: "exit_evening", kind: "exit", shortLabel: "خروج مساء", fullLabel: "تسجيل خروج مساء" }
+    ];
+
     let currentUser = null;
     let unsubTeacher = null;
     let resendCooldownTimer = null;
-    let teacher = { email: "", schoolNum: null, pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
+    let summaryCheckTimer = null;
+    let teacher = {
+      email: "", schoolNum: null, pin: "", firstName: "", lastName: "",
+      phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
+    };
     let activeStudentContext = null;
     let activeReportKind = "remedial";
     let settingsUnlocked = false;
@@ -565,6 +569,7 @@
     const greenFlash = document.getElementById("green-flash");
 
     const cleanDigits = (v) => String(v || "").replace(/[^0-9]/g, "");
+    const cleanPhone = (v) => String(v || "").replace(/[^+\d]/g, "");
     function parseSchoolNum(val) {
       if (typeof val === "number" && Number.isInteger(val) && val > 0) return val;
       const n = parseInt(cleanDigits(val), 10);
@@ -712,20 +717,31 @@
         : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
       const firstAuthEmail = authList[0]?.email || "";
       const candidates = [
-        payload.e,
-        payload.email,
-        payload.guardianEmail,
-        student.guardianEmail,
-        student.email,
-        student.parentEmail,
-        student.fatherEmail,
-        firstAuthEmail
+        payload.e, payload.email, payload.guardianEmail,
+        student.guardianEmail, student.email, student.parentEmail, student.fatherEmail, firstAuthEmail
       ];
       for (const c of candidates) {
         const trimmed = String(c || "").trim();
         if (isValidEmail(trimmed)) return trimmed;
       }
       return "";
+    }
+
+    function resolveGuardianPhone(student = {}, payload = {}) {
+      const authList = Array.isArray(student.authorizedPersons)
+        ? student.authorizedPersons
+        : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
+      return String(
+        student.phone || student.fatherPhone || student.guardianPhone || student.parentPhone
+        || authList[0]?.phone || student.motherPhone || payload.ph || ""
+      ).trim();
+    }
+
+    function resolveGuardianWhatsapp(student = {}, payload = {}) {
+      return String(
+        student.whatsapp || student.guardianWhatsapp || student.parentWhatsapp
+        || resolveGuardianPhone(student, payload) || payload.wa || ""
+      ).trim();
     }
 
     function renderAuthorizedAndContact(docData, payload) {
@@ -752,10 +768,10 @@
       };
 
       [first, second].forEach((person, idx) => {
-        const cleanPhone = String(person.phone || "").replace(/[^+\d]/g, "");
+        const pHref = cleanPhone(person.phone);
         const card = document.createElement("a");
-        card.className = `auth-person-tile${cleanPhone ? "" : " disabled"}`;
-        if (cleanPhone) card.href = `tel:${cleanPhone}`;
+        card.className = `auth-person-tile${pHref ? "" : " disabled"}`;
+        if (pHref) card.href = `tel:${pHref}`;
         else card.setAttribute("aria-disabled", "true");
         const nid = String(person.nationalIdLast4 || person.id || "").replace(/\D/g, "").slice(0, 4) || "----";
         card.innerHTML = `
@@ -766,8 +782,8 @@
         grid.appendChild(card);
       });
 
-      const phoneRaw = String(docData.phone || docData.fatherPhone || docData.guardianPhone || first.phone || docData.motherPhone || second.phone || "").trim();
-      const waRaw = String(docData.whatsapp || phoneRaw || "").trim();
+      const phoneRaw = resolveGuardianPhone(docData, payload) || teacher.phone;
+      const waRaw = resolveGuardianWhatsapp(docData, payload) || teacher.whatsapp || phoneRaw;
       const guardianEmail = resolveGuardianEmail(docData, payload);
       const manualAddress = String(docData.manualAddress || docData.homeAddress || "").trim();
       const mapsUrl = String(docData.homeMaps || docData.googleMapsUrl || docData.mapsUrl || "").trim()
@@ -777,8 +793,8 @@
       setOwnerTag(document.getElementById("c-whatsapp-sub"), docData.whatsappOwner || "father", "أب");
       setOwnerTag(document.getElementById("c-gmail-sub"), docData.emailOwner || "father", "أب");
 
-      configureTileLink(document.getElementById("c-phone"), phoneRaw ? `tel:${phoneRaw.replace(/[^+\d]/g, "")}` : "");
-      configureTileLink(document.getElementById("c-whatsapp"), waRaw ? `https://wa.me/${waRaw.replace(/\D/g, "")}` : "");
+      configureTileLink(document.getElementById("c-phone"), phoneRaw ? `tel:${cleanPhone(phoneRaw)}` : "");
+      configureTileLink(document.getElementById("c-whatsapp"), waRaw ? `https://wa.me/${cleanDigits(waRaw)}` : "");
       configureTileLink(document.getElementById("c-gmail"), guardianEmail ? `mailto:${guardianEmail}` : "");
       configureTileLink(document.getElementById("c-maps"), mapsUrl);
 
@@ -803,6 +819,8 @@
       document.getElementById("btn-edit-role-female").classList.toggle("active", isFemale);
       document.getElementById("e-first").value = teacher.firstName || "";
       document.getElementById("e-last").value = teacher.lastName || "";
+      document.getElementById("e-phone").value = teacher.phone || "";
+      document.getElementById("e-whatsapp").value = teacher.whatsapp || "";
       document.getElementById("e-section").value = teacher.section || "تحضيري";
       document.getElementById("e-school").value = teacher.schoolNum ? String(teacher.schoolNum) : "";
       document.getElementById("e-pin").value = teacher.pin || "";
@@ -824,6 +842,8 @@
       document.getElementById("p-section").textContent = teacher.section || "—";
       document.getElementById("p-school").textContent = teacher.schoolNum ? String(teacher.schoolNum) : "—";
       document.getElementById("p-pin").textContent = teacher.pin || "—";
+      document.getElementById("p-phone").textContent = teacher.phone || "—";
+      document.getElementById("p-whatsapp").textContent = teacher.whatsapp || "—";
       syncEditFormFromTeacher();
 
       const chip = document.getElementById("btn-open-auth");
@@ -851,13 +871,12 @@
       return runTransaction(db, async (tx) => {
         const snap = await tx.get(counterRef);
         let candidate = snap.exists() ? (Number(snap.data().lastSeq || 0) + 1) : 1;
-        if (candidate === sNum) candidate += 1;
+        if (candidate < 1) candidate = 1;
         let pin = String(candidate);
         let pRef = doc(db, "pins", pinKey(sNum, pin));
         let pSnap = await tx.get(pRef);
         while (pSnap.exists() && pSnap.data().uid !== uid) {
           candidate += 1;
-          if (candidate === sNum) candidate += 1;
           pin = String(candidate);
           pRef = doc(db, "pins", pinKey(sNum, pin));
           pSnap = await tx.get(pRef);
@@ -875,10 +894,7 @@
       const sNum = parseSchoolNum(schoolNum);
       const pClean = normalizePin(pin);
       if (!sNum) return { ok: false, error: "أدخل رقم مدرسة صحيحاً." };
-      if (!pClean) return { ok: false, error: "أدخل رقم PIN صحيحاً." };
-      if (pClean === String(sNum)) {
-        return { ok: false, error: "لا يجوز أن يتطابق رقم PIN مع رقم المدرسة." };
-      }
+      if (!pClean) return { ok: false, error: "أدخل رقم PIN صحيحاً (1 فأعلى)." };
 
       const targetRef = doc(db, "pins", pinKey(sNum, pClean));
       const freedRef = doc(db, "freed_pins", pinKey(sNum, pClean));
@@ -1001,6 +1017,22 @@
       return tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, fallbackScopes, [120000, 60000]);
     }
 
+    function verifyCardMatchesTeacher(payload) {
+      const cardSchool = parseSchoolNum(payload.s || payload.schoolNum);
+      const cardPin = normalizePin(payload.p || payload.pin || payload.teacherPin);
+      const teacherSchool = parseSchoolNum(teacher.schoolNum);
+      const teacherPin = normalizePin(teacher.pin);
+
+      if (!teacherSchool || !teacherPin) return { ok: false, reason: "بيانات المعلم غير مكتملة." };
+      if (cardSchool && cardSchool !== teacherSchool) {
+        return { ok: false, reason: `رقم المدرسة (${cardSchool}) لا يطابق مدرسة المعلم (${teacherSchool}).` };
+      }
+      if (cardPin && cardPin !== teacherPin) {
+        return { ok: false, reason: `رقم PIN (${cardPin}) لا يطابق PIN المعلم (${teacherPin}).` };
+      }
+      return { ok: true };
+    }
+
     async function lookupStudent(payload) {
       const schoolNum = parseSchoolNum(payload.s || payload.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || payload.studentNumber || payload.studentNum || "");
@@ -1009,7 +1041,7 @@
       if (docId) {
         try {
           const snap = await getDoc(doc(db, STUDENTS_COLLECTION, docId));
-          if (snap.exists()) return snap.data();
+          if (snap.exists()) return { id: snap.id, ...snap.data() };
         } catch (_) {}
       }
       if (schoolNum && studentNum) {
@@ -1022,7 +1054,7 @@
               limit(1)
             );
             const s = await getDocs(q);
-            if (!s.empty) return s.docs[0].data();
+            if (!s.empty) return { id: s.docs[0].id, ...s.docs[0].data() };
           } catch (_) {}
         }
       }
@@ -1047,7 +1079,9 @@
         fullName,
         schoolNum,
         studentNum: normalizeStudentNo(payload.n || docData.studentNum),
-        guardianEmail: resolveGuardianEmail(docData, payload)
+        guardianEmail: resolveGuardianEmail(docData, payload),
+        guardianPhone: resolveGuardianPhone(docData, payload),
+        guardianWhatsapp: resolveGuardianWhatsapp(docData, payload)
       };
 
       document.getElementById("file-title").textContent = fullName;
@@ -1104,33 +1138,27 @@
       e.preventDefault();
       if (!currentUser || !activeStudentContext) return;
       const guardianEmail = activeStudentContext.guardianEmail;
-      if (!isValidEmail(guardianEmail)) {
-        return showReportMsg("لا يوجد بريد إلكتروني صالح لولي الأمر في ملف التلميذ.", true);
-      }
       const subject = document.getElementById("rep-subject").value.trim();
       const score = document.getElementById("rep-score").value.trim();
       const note = document.getElementById("rep-note").value.trim();
       const dt = formatDateTimeExact(new Date());
       const label = activeReportKind === "remedial" ? "استدراك" : "نتائج دراسية";
-      const message = [
-        `${label} للتلميذ: ${activeStudentContext.fullName}`,
-        subject ? `المادة: ${subject}` : "",
-        score ? `النتيجة: ${score}` : "",
-        `الملاحظة: ${note}`,
-        `التاريخ: ${dt.full}`
-      ].filter(Boolean).join(" | ");
+      const schoolNum = parseSchoolNum(activeStudentContext.schoolNum || teacher.schoolNum);
 
       try {
-        const schoolNum = parseSchoolNum(activeStudentContext.schoolNum || teacher.schoolNum);
         const reportRef = doc(collection(db, "teacher_reports"));
         await setDoc(reportRef, {
           teacherUid: currentUser.uid,
           teacherEmail: teacher.email,
           teacherName: getTeacherFullName(),
+          teacherPhone: teacher.phone || "",
+          teacherWhatsapp: teacher.whatsapp || "",
           schoolNum,
           studentNum: activeStudentContext.studentNum || "",
           studentName: activeStudentContext.fullName,
           guardianEmail,
+          guardianPhone: activeStudentContext.guardianPhone || "",
+          guardianWhatsapp: activeStudentContext.guardianWhatsapp || "",
           kind: activeReportKind,
           subject,
           score,
@@ -1138,145 +1166,206 @@
           createdAt: serverTimestamp()
         });
 
-        if (!window.emailjs || !EMAILJS_CFG.publicKey) throw new Error("missing_emailjs");
-        await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, {
-          parentEmail: guardianEmail,
-          to_email: guardianEmail,
-          email: guardianEmail,
-          student_name: activeStudentContext.fullName,
-          status: label,
-          school_num: schoolNum ?? "",
-          name: getTeacherFullName(),
-          from_name: getTeacherFullName(),
-          time: dt.full,
-          date_str: dt.dateStr,
-          time_str: dt.timeStr,
-          timestamp: dt.full,
-          message
+        const notifRef = doc(collection(db, "notification_requests"));
+        await setDoc(notifRef, {
+          type: activeReportKind,
+          target: "parent_and_admin",
+          schoolNum,
+          teacherUid: currentUser.uid,
+          teacherName: getTeacherFullName(),
+          teacherPhone: teacher.phone || "",
+          teacherWhatsapp: teacher.whatsapp || "",
+          studentNum: activeStudentContext.studentNum || "",
+          studentName: activeStudentContext.fullName,
+          guardianEmail,
+          guardianPhone: activeStudentContext.guardianPhone || "",
+          guardianWhatsapp: activeStudentContext.guardianWhatsapp || "",
+          title: label,
+          message: [subject ? `المادة: ${subject}` : "", score ? `النتيجة: ${score}` : "", note, dt.full].filter(Boolean).join(" | "),
+          createdAt: serverTimestamp()
         });
-        showReportMsg(`تم الإرسال بنجاح إلى ${guardianEmail}.`);
+
+        showReportMsg(`تم إرسال ${label} إلى حساب ولي الأمر وإدارة المدرسة.`);
         document.getElementById("form-report").reset();
       } catch (err) {
         showReportMsg(`تعذر إرسال التقرير (${err?.code || err?.message || "error"}).`, true);
       }
     });
 
-    async function resolveAutoAction(schoolNum, studentKey, dayKey) {
+    async function resolveFourScanCycleAction(schoolNum, studentKey, dayKey) {
       const sKey = schoolNum ?? "0";
       const stateRef = doc(db, "attendance_daily_state", `${sKey}_${dayKey}_${studentKey}`);
-      let lastAction = "";
+      let scanCount = 0;
       try {
         const snap = await getDoc(stateRef);
-        if (snap.exists()) lastAction = String((snap.data() || {}).lastAction || "");
+        if (snap.exists()) scanCount = Number((snap.data() || {}).scanCount || 0);
       } catch (_) {}
-      const action = lastAction === "entry" ? "exit" : "entry";
-      await setDoc(stateRef, { schoolNum, studentKey, dayKey, lastAction: action, updatedAt: serverTimestamp() }, { merge: true });
-      return action;
-    }
-
-    function setRowMailStatus(badgeEl, status, reason = "") {
-      if (!badgeEl) return;
-      badgeEl.className = `mail-status ${status}`;
-      if (status === "sent") badgeEl.textContent = "Gmail: تم الإرسال";
-      else if (status === "failed") badgeEl.textContent = reason ? `Gmail: فشل (${reason})` : "Gmail: فشل";
-      else badgeEl.textContent = "Gmail: جارٍ الإرسال";
-    }
-
-    async function sendParentAttendanceEmail(logRef, params, rowEl, badgeEl) {
-      const guardianEmail = String(params.parentEmail || params.to_email || "").trim();
-      if (!isValidEmail(guardianEmail)) {
-        setRowMailStatus(badgeEl, "failed", "بريد غير صالح");
-        await setDoc(logRef, { emailStatus: "failed", emailError: "invalid_or_missing_email" }, { merge: true }).catch(() => {});
-        return;
-      }
-      if (!window.emailjs || !EMAILJS_CFG.publicKey) {
-        setRowMailStatus(badgeEl, "failed", "EmailJS");
-        await setDoc(logRef, { emailStatus: "failed", emailError: "missing_emailjs_config" }, { merge: true }).catch(() => {});
-        return;
-      }
-      const senderLabel = params.name || getTeacherFullName();
-      const templateParams = {
-        parentEmail: guardianEmail,
-        to_email: guardianEmail,
-        email: guardianEmail,
-        student_name: params.student_name,
-        status: params.status,
-        school_num: params.school_num ?? "",
-        name: senderLabel,
-        from_name: senderLabel,
-        time: params.time,
-        date_str: params.date_str,
-        time_str: params.time_str,
-        timestamp: params.timestamp,
-        message: params.message || `${params.status} للتلميذ ${params.student_name} بتاريخ ${params.timestamp}`
-      };
-      try {
-        await window.emailjs.send(EMAILJS_CFG.serviceId, EMAILJS_CFG.templateId, templateParams);
-        setRowMailStatus(badgeEl, "sent");
-        await setDoc(logRef, { emailStatus: "sent", emailSentAt: serverTimestamp() }, { merge: true }).catch(() => {});
-        setTimeout(() => { rowEl?.remove(); }, 1800);
-      } catch (err) {
-        console.error("EmailJS send error:", err);
-        setRowMailStatus(badgeEl, "failed", "إرسال");
-        await setDoc(logRef, { emailStatus: "failed", emailError: String(err?.text || err?.message || "send_error") }, { merge: true }).catch(() => {});
-      }
+      const stageIndex = scanCount % SCAN_CYCLE.length;
+      const stage = SCAN_CYCLE[stageIndex];
+      const nextCount = scanCount + 1;
+      await setDoc(stateRef, {
+        schoolNum,
+        studentKey,
+        dayKey,
+        scanCount: nextCount,
+        lastStageKey: stage.key,
+        lastAction: stage.kind,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      return { stage, scanNumber: nextCount };
     }
 
     async function handleAttendancePayload(raw, payload) {
+      const match = verifyCardMatchesTeacher(payload);
+      if (!match.ok) {
+        showFeedback(match.reason, "err");
+        return;
+      }
+
       const student = await lookupStudent(payload);
       const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
         || student.studentName || student.name || payload.t || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || student.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || student.studentNum);
-      const studentKey = String(studentNum || payload.i || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      const studentKey = String(studentNum || student.id || payload.i || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
       const dayKey = getDayKey(new Date());
       const dt = formatDateTimeExact(new Date());
-      const action = await resolveAutoAction(schoolNum, studentKey, dayKey);
-      const actionLabel = action === "entry" ? "تسجيل دخول" : "تسجيل خروج";
-      const guardianEmail = resolveGuardianEmail(student, payload);
+      const { stage, scanNumber } = await resolveFourScanCycleAction(schoolNum, studentKey, dayKey);
 
-      const logRef = doc(db, "attendance_logs", `${schoolNum ?? "0"}_${studentKey}_${Date.now()}`);
-      await setDoc(logRef, {
-        teacherUid: currentUser.uid, teacherEmail: teacher.email, schoolNum,
-        studentNum, studentName: fullName, guardianEmail,
-        action, emailStatus: "sending", dateStr: dt.dateStr, timeStr: dt.timeStr, createdAt: serverTimestamp()
-      });
+      const guardianEmail = resolveGuardianEmail(student, payload);
+      const guardianPhone = resolveGuardianPhone(student, payload);
+      const guardianWhatsapp = resolveGuardianWhatsapp(student, payload);
+
+      const logId = `${schoolNum ?? "0"}_${dayKey}_${studentKey}_${scanNumber}`;
+      const logRef = doc(db, "attendance_logs", logId);
+      const logPayload = {
+        teacherUid: currentUser.uid,
+        teacherEmail: teacher.email,
+        teacherName: getTeacherFullName(),
+        teacherPhone: teacher.phone || "",
+        teacherWhatsapp: teacher.whatsapp || "",
+        schoolNum,
+        studentUid: student.id || payload.i || "",
+        studentNum,
+        studentName: fullName,
+        section: student.section || teacher.section || "",
+        guardianEmail,
+        guardianPhone,
+        guardianWhatsapp,
+        action: stage.kind,
+        stageKey: stage.key,
+        stageLabel: stage.fullLabel,
+        scanNumber,
+        dayKey,
+        dateStr: dt.dateStr,
+        timeStr: dt.timeStr,
+        createdAt: serverTimestamp()
+      };
+      await setDoc(logRef, logPayload, { merge: true });
+
+      const notifRef = doc(db, "notification_requests", `att_${logId}`);
+      await setDoc(notifRef, {
+        type: "attendance",
+        target: "parent_and_admin",
+        schoolNum,
+        teacherUid: currentUser.uid,
+        teacherName: getTeacherFullName(),
+        teacherPhone: teacher.phone || "",
+        teacherWhatsapp: teacher.whatsapp || "",
+        studentUid: student.id || payload.i || "",
+        studentNum,
+        studentName: fullName,
+        guardianEmail,
+        guardianPhone,
+        guardianWhatsapp,
+        action: stage.kind,
+        stageKey: stage.key,
+        stageLabel: stage.fullLabel,
+        scanNumber,
+        dayKey,
+        timestamp: dt.full,
+        createdAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
 
       flashGreen(document.getElementById("att-cam-box"));
-      showFeedback(
-        guardianEmail
-          ? `${actionLabel} — ${fullName} (${dt.full}) • إرسال إلى ${guardianEmail}`
-          : `${actionLabel} — ${fullName} (${dt.full}) • لم يُعثر على بريد ولي الأمر في QR`,
-        guardianEmail ? "ok" : "info"
-      );
+      showFeedback(`${stage.fullLabel} — ${fullName} (${dt.full}) • تم الإرسال للإدارة وولي الأمر`, "ok");
 
       const logsEl = document.getElementById("att-logs");
       const row = document.createElement("div");
       row.className = "log-row";
       row.innerHTML = `
-        <div><strong>${fullName}</strong><div style="color:var(--muted);font-size:11px;">${dt.full}${guardianEmail ? ` • ${guardianEmail}` : ""}</div></div>
+        <div>
+          <strong>${fullName}</strong>
+          <div style="color:var(--muted);font-size:11px;">رقم ${studentNum || "—"} • مدرسة ${schoolNum ?? "—"} • ${dt.full}</div>
+          <div style="color:var(--muted);font-size:10.5px;">هاتف: ${guardianPhone || "—"} | واتساب: ${guardianWhatsapp || "—"}</div>
+        </div>
         <div class="log-badges">
-          <span class="badge ${action}">${action === "entry" ? "دخول" : "انصراف"}</span>
-          <span class="mail-status sending">Gmail: جارٍ الإرسال</span>
+          <span class="badge ${stage.kind}">${stage.shortLabel}</span>
+          <span class="sync-status">إدارة + ولي الأمر</span>
         </div>
       `;
       logsEl.prepend(row);
-      const mailBadge = row.querySelector(".mail-status");
+    }
 
-      sendParentAttendanceEmail(logRef, {
-        parentEmail: guardianEmail,
-        to_email: guardianEmail,
-        email: guardianEmail,
-        student_name: fullName,
-        status: actionLabel,
-        school_num: schoolNum ?? "",
-        name: getTeacherFullName(),
-        time: dt.full,
-        date_str: dt.dateStr,
-        time_str: dt.timeStr,
-        timestamp: dt.full,
-        message: `${actionLabel} للتلميذ ${fullName} بتاريخ ${dt.full}`
-      }, row, mailBadge);
+    async function runSixPmAttendanceSummaryIfNeeded() {
+      if (!currentUser?.emailVerified || !teacher.schoolNum) return;
+      const now = new Date();
+      if (now.getHours() < 18) return;
+
+      const dayKey = getDayKey(now);
+      const schoolNum = parseSchoolNum(teacher.schoolNum);
+      const summaryId = `summary_${schoolNum}_${dayKey}`;
+      const summaryRef = doc(db, "attendance_daily_summaries", summaryId);
+      const existing = await getDoc(summaryRef).catch(() => null);
+      if (existing && existing.exists()) return;
+
+      const [studentsSnap, logsSnap] = await Promise.all([
+        getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", schoolNum))).catch(() => null),
+        getDocs(query(collection(db, "attendance_logs"), where("schoolNum", "==", schoolNum), where("dayKey", "==", dayKey))).catch(() => null)
+      ]);
+
+      const allStudents = studentsSnap ? studentsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
+      const dayLogs = logsSnap ? logsSnap.docs.map((d) => d.data()) : [];
+      const attendedKeys = new Set(dayLogs.map((l) => String(l.studentNum || l.studentUid || l.studentName || "")));
+
+      const entries = dayLogs.filter((l) => l.action === "entry");
+      const exits = dayLogs.filter((l) => l.action === "exit");
+      const absentees = allStudents
+        .filter((s) => !attendedKeys.has(String(s.studentNum || s.id || s.studentName || "")))
+        .map((s) => ({
+          studentNum: s.studentNum || "",
+          studentName: [s.firstName, s.lastName].filter(Boolean).join(" ").trim() || s.studentName || "تلميذ"
+        }));
+
+      const dt = formatDateTimeExact(now);
+      await setDoc(summaryRef, {
+        schoolNum,
+        teacherUid: currentUser.uid,
+        teacherName: getTeacherFullName(),
+        dayKey,
+        generatedAt: dt.full,
+        entriesCount: entries.length,
+        exitsCount: exits.length,
+        absenteesCount: absentees.length,
+        entries,
+        exits,
+        absentees,
+        createdAt: serverTimestamp()
+      }, { merge: true });
+
+      await setDoc(doc(db, "notification_requests", summaryId), {
+        type: "daily_summary_1800",
+        target: "school_admin",
+        schoolNum,
+        teacherUid: currentUser.uid,
+        teacherName: getTeacherFullName(),
+        dayKey,
+        entriesCount: entries.length,
+        exitsCount: exits.length,
+        absenteesCount: absentees.length,
+        message: `تقرير الساعة 18:00 لليوم ${dayKey}: دخول ${entries.length}، خروج ${exits.length}، غياب ${absentees.length}`,
+        createdAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
     }
 
     async function processDecodedRaw(raw, isAttendance, boxEl) {
@@ -1288,6 +1377,11 @@
       if (isAttendance) {
         await handleAttendancePayload(raw, payload);
         return true;
+      }
+      const match = verifyCardMatchesTeacher(payload);
+      if (!match.ok) {
+        showFeedback(match.reason, "err");
+        return false;
       }
       const docData = await lookupStudent(payload);
       flashGreen(boxEl);
@@ -1416,7 +1510,7 @@
       } catch (err) {
         const code = err?.code || "unknown";
         if (code === "auth/too-many-requests") {
-          showAuthMsg("تم تجاوز حد الإرسال المؤقت (too-many-requests). انتظر قليلاً ثم أعد المحاولة.", true);
+          showAuthMsg("تم تجاوز حد الإرسال المؤقت. انتظر قليلاً ثم أعد المحاولة.", true);
           startResendCooldown(60);
         } else {
           showAuthMsg(`تعذر إرسال رابط التفعيل (${code}).`, true);
@@ -1517,6 +1611,8 @@
       const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
       const firstName = document.getElementById("r-first").value.trim();
       const lastName = document.getElementById("r-last").value.trim();
+      const phone = cleanPhone(document.getElementById("r-phone").value);
+      const whatsapp = cleanPhone(document.getElementById("r-whatsapp").value);
       const section = document.getElementById("r-section").value;
       const gender = document.getElementById("r-role").value === "female" ? "female" : "male";
 
@@ -1538,6 +1634,10 @@
           email,
           firstName,
           lastName,
+          phone,
+          whatsapp,
+          parentPhone: phone,
+          parentWhatsapp: whatsapp,
           section,
           gender,
           role: "teacher",
@@ -1550,6 +1650,8 @@
         await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), {
           uid: cred.user.uid,
           email,
+          phone,
+          whatsapp,
           schoolNum,
           pin,
           gender,
@@ -1559,8 +1661,8 @@
         }, { merge: true }).catch(() => {});
         showAuthMsg(
           verifySent
-            ? `تم إنشاء الحساب في ${TEACHERS_COLLECTION} وتعيين PIN (${pin}) وإرسال رابط التفعيل.`
-            : `تم إنشاء الحساب في ${TEACHERS_COLLECTION} وتعيين PIN (${pin})، لكن تعذر إرسال رابط التفعيل فوراً؛ استخدم إعادة الإرسال.`
+            ? `تم إنشاء الحساب وتعيين PIN (${pin}) وإرسال رابط التفعيل.`
+            : `تم إنشاء الحساب وتعيين PIN (${pin})، لكن تعذر إرسال رابط التفعيل فوراً؛ استخدم إعادة الإرسال.`
         );
       } catch (err) {
         showAuthMsg(
@@ -1576,6 +1678,8 @@
       if (!currentUser) return;
       const firstName = document.getElementById("e-first").value.trim();
       const lastName = document.getElementById("e-last").value.trim();
+      const phone = cleanPhone(document.getElementById("e-phone").value);
+      const whatsapp = cleanPhone(document.getElementById("e-whatsapp").value);
       const section = document.getElementById("e-section").value;
       const gender = document.getElementById("e-role").value === "female" ? "female" : "male";
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
@@ -1598,6 +1702,10 @@
         email: teacher.email || currentUser.email || "",
         firstName,
         lastName,
+        phone,
+        whatsapp,
+        parentPhone: phone,
+        parentWhatsapp: whatsapp,
         section,
         gender,
         role: "teacher",
@@ -1610,6 +1718,8 @@
         await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
         if (payload.email) {
           await setDoc(doc(db, "account_directory", normalizeEmailKey(payload.email)), {
+            phone,
+            whatsapp,
             schoolNum: claim.schoolNum,
             pin: claim.pin,
             gender,
@@ -1661,12 +1771,16 @@
 
     onAuthStateChanged(auth, (user) => {
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
+      if (summaryCheckTimer) { clearInterval(summaryCheckTimer); summaryCheckTimer = null; }
       currentUser = user || null;
       resetAuthModalViews();
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
       if (!user) {
-        teacher = { email: "", schoolNum: null, pin: "", firstName: "", lastName: "", section: "", gender: "male", role: "teacher" };
+        teacher = {
+          email: "", schoolNum: null, pin: "", firstName: "", lastName: "",
+          phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
+        };
         return syncTeacherUI();
       }
       teacher.email = user.email || "";
@@ -1679,12 +1793,19 @@
           pin: normalizePin(d.pin),
           firstName: d.firstName || "",
           lastName: d.lastName || "",
+          phone: cleanPhone(d.phone || d.parentPhone || ""),
+          whatsapp: cleanPhone(d.whatsapp || d.parentWhatsapp || ""),
           section: d.section || "",
           gender: resolvedGender,
           role: "teacher"
         };
         syncTeacherUI();
+        runSixPmAttendanceSummaryIfNeeded().catch(() => {});
       });
+
+      summaryCheckTimer = setInterval(() => {
+        runSixPmAttendanceSummaryIfNeeded().catch(() => {});
+      }, 60000);
     });
   </script>
 </body>
