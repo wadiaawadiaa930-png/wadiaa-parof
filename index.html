@@ -577,10 +577,10 @@
     const DEFAULT_MEDICAL_TEXT = "لا شيء، الحمد لله";
 
     const SCAN_CYCLE = [
-      { key: "entry_morning", field: "morningEntryTime", kind: "entry", shortLabel: "دخول صباح", fullLabel: "دخول الصباح" },
-      { key: "exit_morning",  field: "morningExitTime",  kind: "exit",  shortLabel: "خروج صباح", fullLabel: "خروج الصباح" },
-      { key: "entry_evening", field: "eveningEntryTime", kind: "entry", shortLabel: "دخول مساء", fullLabel: "دخول المساء" },
-      { key: "exit_evening",  field: "eveningExitTime",  kind: "exit",  shortLabel: "خروج مساء", fullLabel: "خروج المساء" }
+      { key: "entry_morning", field: "morningEntryTime", parentField: "morningIn", kind: "entry", shortLabel: "دخول صباح", fullLabel: "دخول الصباح" },
+      { key: "exit_morning",  field: "morningExitTime",  parentField: "morningOut", kind: "exit",  shortLabel: "خروج صباح", fullLabel: "خروج الصباح" },
+      { key: "entry_evening", field: "eveningEntryTime", parentField: "eveningIn", kind: "entry", shortLabel: "دخول مساء", fullLabel: "دخول المساء" },
+      { key: "exit_evening",  field: "eveningExitTime",  parentField: "eveningOut", kind: "exit",  shortLabel: "خروج مساء", fullLabel: "خروج المساء" }
     ];
 
     const DUPLICATE_LOCK_MS = 12000;
@@ -1353,6 +1353,36 @@
       return { stage, scanNumber: nextCount };
     }
 
+    async function writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolNum) {
+      if (!studentDocId) return;
+      const dayReportRef = doc(db, STUDENTS_COLLECTION, studentDocId, "attendance", dayKey);
+      const dayReportPayload = {
+        date: dayKey,
+        dayKey,
+        studentName: fullName,
+        schoolNum,
+        teacherUid: currentUser.uid,
+        teacherName: getTeacherFullName(),
+        teacherPin: normalizePin(teacher.pin),
+        [stage.parentField]: dt.timeStr,
+        status: "حاضر",
+        lastStageKey: stage.key,
+        lastStageLabel: stage.fullLabel,
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(dayReportRef, dayReportPayload, { merge: true }).catch(() => {});
+
+      await setDoc(doc(db, STUDENTS_COLLECTION, studentDocId), {
+        attendanceDayKey: dayKey,
+        [stage.field]: dt.timeStr,
+        [`attendance.${dayKey}.${stage.parentField}`]: dt.timeStr,
+        [`attendance.${dayKey}.status`]: "حاضر",
+        lastAttendanceStage: stage.key,
+        lastAttendanceTime: dt.full,
+        updatedAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
+    }
+
     async function handleAttendancePayload(raw, payload) {
       const match = verifyCardMatchesTeacher(payload);
       if (!match.ok) {
@@ -1365,7 +1395,8 @@
         || student.studentName || student.name || payload.t || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || student.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || student.studentNum);
-      const studentKey = String(studentNum || student.id || payload.i || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      const studentDocId = student.id || payload.i || "";
+      const studentKey = String(studentNum || studentDocId || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
       const dayKey = getDayKey(new Date());
       const dt = formatDateTimeExact(new Date());
       const { stage, scanNumber } = await resolveFourScanCycleAction(schoolNum, studentKey, dayKey, dt.timeStr);
@@ -1384,7 +1415,7 @@
         teacherWhatsapp: teacher.whatsapp || "",
         schoolNum,
         schoolName: teacher.schoolName || "",
-        studentUid: student.id || payload.i || "",
+        studentUid: studentDocId,
         studentNum,
         studentName: fullName,
         section: student.section || teacher.section || "",
@@ -1394,26 +1425,19 @@
         action: stage.kind,
         stageKey: stage.key,
         stageField: stage.field,
+        parentField: stage.parentField,
         stageLabel: stage.fullLabel,
         scanNumber,
         dayKey,
         dateStr: dt.dateStr,
         timeStr: dt.timeStr,
         [stage.field]: dt.timeStr,
+        [stage.parentField]: dt.timeStr,
         createdAt: serverTimestamp()
       };
       await setDoc(logRef, logPayload, { merge: true });
 
-      const studentDocId = student.id || payload.i || "";
-      if (studentDocId) {
-        await setDoc(doc(db, STUDENTS_COLLECTION, studentDocId), {
-          attendanceDayKey: dayKey,
-          [stage.field]: dt.timeStr,
-          lastAttendanceStage: stage.key,
-          lastAttendanceTime: dt.full,
-          updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
-      }
+      await writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolNum);
 
       const notifRef = doc(db, "notification_requests", `att_${logId}`);
       await setDoc(notifRef, {
@@ -1434,6 +1458,7 @@
         action: stage.kind,
         stageKey: stage.key,
         stageField: stage.field,
+        parentField: stage.parentField,
         stageLabel: stage.fullLabel,
         scanNumber,
         dayKey,
@@ -1452,7 +1477,7 @@
       row.innerHTML = `
         <div>
           <strong>${fullName}</strong>
-          <div style="color:var(--muted);font-size:11px;">${stage.fullLabel}: ${dt.timeStr} • ${dt.dateStr}</div>
+          <div style="color:var(--muted);font-size:11px;">${stage.fullLabel}: ${dt.timeStr} • ${dayKey}</div>
           <div style="color:var(--muted);font-size:10.5px;">رقم ${studentNum || "—"} • مدرسة ${schoolNum ?? "—"}</div>
         </div>
         <div class="log-badges">
