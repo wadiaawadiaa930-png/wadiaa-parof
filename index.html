@@ -57,7 +57,7 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
-    /* إطار ماسح ثابت بالكامل بدون حركة أو ليزر */
+    /* إطار ماسح وسطي ثابت واحد بدون مربع صغير أو ليزر */
     .cam-box {
       position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px;
       background: #071f36; border: 2.5px solid var(--amber); overflow: hidden; margin-bottom: 10px;
@@ -69,15 +69,11 @@
       position: absolute; inset: 0; pointer-events: none;
       display: flex; align-items: center; justify-content: center;
     }
-    .scan-reticle-outer {
-      position: absolute; inset: 6%;
-      border: 2px dashed rgba(255, 255, 255, 0.55);
-      border-radius: 16px;
-    }
-    .scan-reticle-inner {
-      position: relative; width: 54%; aspect-ratio: 1 / 1;
-      border: 2.5px solid #22c55e; border-radius: 14px;
-      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.24);
+    .scan-reticle-center {
+      position: relative; width: 68%; aspect-ratio: 1 / 1;
+      border: 2.5px solid rgba(255, 255, 255, 0.85);
+      border-radius: 18px;
+      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.22);
     }
 
     .btn {
@@ -254,8 +250,7 @@
         <div id="files-cam-box" class="cam-box">
           <video id="files-video" playsinline muted></video>
           <div class="scan-overlay">
-            <div class="scan-reticle-outer"></div>
-            <div class="scan-reticle-inner"></div>
+            <div class="scan-reticle-center"></div>
           </div>
         </div>
         <button id="btn-files-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
@@ -265,8 +260,7 @@
         <div id="att-cam-box" class="cam-box">
           <video id="att-video" playsinline muted></video>
           <div class="scan-overlay">
-            <div class="scan-reticle-outer"></div>
-            <div class="scan-reticle-inner"></div>
+            <div class="scan-reticle-center"></div>
           </div>
         </div>
         <button id="btn-att-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
@@ -512,6 +506,7 @@
 
     const TEACHERS_COLLECTION = "school_teachers";
     const STUDENTS_COLLECTION = "students";
+    const SCHOOLS_COLLECTION = "schools";
 
     const CRYPTO_CFG = {
       header: "9",
@@ -547,6 +542,7 @@
     let scanning = false;
     let busy = false;
     const seenScans = new Map();
+    const schoolNameCache = new Map();
     const keyCache = new Map();
     const generatorKeyCache = new Map();
     let cachedStudentCandidates = null;
@@ -623,15 +619,56 @@
     function getTeacherFullName() {
       return [teacher.firstName, teacher.lastName].filter(Boolean).join(" ").trim() || "معلم";
     }
-    function getSchoolLabel(schoolNum) {
-      const sName = String(teacher.schoolName || "").trim();
+
+    async function resolveSchoolNameFromFirebase(schoolNum) {
+      const sNum = parseSchoolNum(schoolNum);
+      if (sNum && schoolNameCache.has(sNum)) return schoolNameCache.get(sNum);
+
+      if (sNum && parseSchoolNum(teacher.schoolNum) === sNum && teacher.schoolName) {
+        schoolNameCache.set(sNum, teacher.schoolName);
+        return teacher.schoolName;
+      }
+
+      if (sNum) {
+        try {
+          const schoolSnap = await getDoc(doc(db, SCHOOLS_COLLECTION, String(sNum)));
+          if (schoolSnap.exists()) {
+            const sd = schoolSnap.data() || {};
+            const name = String(sd.schoolName || sd.name || sd.title || "").trim();
+            if (name) {
+              schoolNameCache.set(sNum, name);
+              return name;
+            }
+          }
+        } catch (_) {}
+
+        for (const sVal of [sNum, String(sNum)]) {
+          try {
+            const q = query(collection(db, TEACHERS_COLLECTION), where("schoolNum", "==", sVal), limit(1));
+            const snap = await getDocs(q);
+            if (!snap.empty) {
+              const td = snap.docs[0].data() || {};
+              const name = String(td.schoolName || td.school || "").trim();
+              if (name) {
+                schoolNameCache.set(sNum, name);
+                return name;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      return String(teacher.schoolName || "").trim() || (sNum ? String(sNum) : "وديعة");
+    }
+
+    function getSchoolLabel(schoolNum, resolvedName = "") {
+      const sName = String(resolvedName || teacher.schoolName || "").trim();
       if (sName) return `المدرسة: ${sName}`;
       return schoolNum ? `المدرسة: ${schoolNum}` : "المدرسة: وديعة";
     }
 
-    /* cc يحتوي على اسم ولقب المعلم فقط دون إيميل */
-    function buildMailtoHref(toEmail, schoolNum, bodyText = "") {
-      const subject = encodeURIComponent(getSchoolLabel(schoolNum));
+    function buildMailtoHref(toEmail, schoolLabel, bodyText = "") {
+      const subject = encodeURIComponent(schoolLabel);
       const ccName = getTeacherFullName();
       const params = [
         `cc=${encodeURIComponent(ccName)}`,
@@ -642,16 +679,30 @@
       return `mailto:${recipient}?${params.join("&")}`;
     }
 
-    function buildRemedialMailtoHref(ctx) {
+    function buildGmailComposeBody() {
+      return `${getTeacherTitle()} ${getTeacherFullName()}\n\n`;
+    }
+
+    function buildRemedialComposeBody(ctx) {
       const firstLine = `${getTeacherTitle()} ${getTeacherFullName()}`;
       const section = ctx.section || teacher.section || "—";
-      const bodyLines = [
+      return [
         firstLine,
         "",
         `المستوى الدراسي: ${section}`,
-        "رسالة استدراك: نُعلمكم بضرورة متابعة التلميذ في حصص الاستدراك لتدارك النقائص المسجلة."
-      ];
-      return buildMailtoHref(ctx.guardianEmail, ctx.schoolNum, bodyLines.join("\n"));
+        "",
+        "نُعلمكم بضرورة متابعة التلميذ في حصص الاستدراك لتدارك النقائص المسجلة."
+      ].join("\n");
+    }
+
+    async function refreshContactMailLinks(ctx, docData, payload) {
+      const schoolNum = parseSchoolNum(ctx.schoolNum || payload.s || docData.schoolNum || teacher.schoolNum);
+      const resolvedSchoolName = await resolveSchoolNameFromFirebase(schoolNum);
+      const schoolLabel = getSchoolLabel(schoolNum, resolvedSchoolName);
+      const guardianEmail = ctx.guardianEmail || resolveGuardianEmail(docData, payload);
+
+      configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, schoolLabel, buildGmailComposeBody()));
+      configureTileLink(document.getElementById("c-remedial"), buildMailtoHref(guardianEmail, schoolLabel, buildRemedialComposeBody(ctx)));
     }
 
     function syncScannerButtons() {
@@ -805,9 +856,13 @@
 
       configureTileLink(document.getElementById("c-phone"), phoneRaw ? `tel:${cleanPhone(phoneRaw)}` : "");
       configureTileLink(document.getElementById("c-whatsapp"), waRaw ? `https://wa.me/${cleanDigits(waRaw)}` : "");
-      configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, schoolNum, ""));
-      configureTileLink(document.getElementById("c-remedial"), buildRemedialMailtoHref(ctx));
+
+      const initialSchoolLabel = getSchoolLabel(schoolNum);
+      configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, initialSchoolLabel, buildGmailComposeBody()));
+      configureTileLink(document.getElementById("c-remedial"), buildMailtoHref(guardianEmail, initialSchoolLabel, buildRemedialComposeBody(ctx)));
       configureTileLink(document.getElementById("c-maps"), mapsUrl);
+
+      refreshContactMailLinks(ctx, docData, payload).catch(() => {});
 
       const addrEl = document.getElementById("c-home-address");
       addrEl.textContent = manualAddress ? `عنوان المنزل: ${manualAddress}` : "";
@@ -1207,7 +1262,7 @@
       document.getElementById("file-page").classList.add("active");
     }
 
-    async function resolveFourScanCycleAction(schoolNum, studentKey, dayKey, timeStr) {
+    async function resolveFourScanCycleAction(schoolNum, studentKey, dayKey, timeStr, schoolLabel) {
       const sKey = schoolNum ?? "0";
       const stateRef = doc(db, "attendance_daily_state", `${sKey}_${dayKey}_${studentKey}`);
       let scanCount = 0;
@@ -1220,7 +1275,7 @@
       const nextCount = scanCount + 1;
 
       await setDoc(stateRef, {
-        المدرسة: getSchoolLabel(schoolNum),
+        المدرسة: schoolLabel,
         studentKey,
         dayKey,
         scanCount: nextCount,
@@ -1233,14 +1288,14 @@
       return { stage, scanNumber: nextCount };
     }
 
-    async function writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolNum) {
+    async function writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel) {
       if (!studentDocId) return;
       const dayReportRef = doc(db, STUDENTS_COLLECTION, studentDocId, "attendance", dayKey);
       const dayReportPayload = {
         date: dayKey,
         dayKey,
         studentName: fullName,
-        المدرسة: getSchoolLabel(schoolNum),
+        المدرسة: schoolLabel,
         teacherUid: currentUser.uid,
         teacherName: getTeacherFullName(),
         teacherPin: normalizePin(teacher.pin),
@@ -1274,13 +1329,14 @@
       const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
         || student.studentName || student.name || payload.t || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || student.schoolNum || teacher.schoolNum);
-      const schoolLabel = getSchoolLabel(schoolNum);
+      const resolvedSchoolName = await resolveSchoolNameFromFirebase(schoolNum);
+      const schoolLabel = getSchoolLabel(schoolNum, resolvedSchoolName);
       const studentNum = normalizeStudentNo(payload.n || student.studentNum);
       const studentDocId = student.id || payload.i || "";
       const studentKey = String(studentNum || studentDocId || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
       const dayKey = getDayKey(new Date());
       const dt = formatDateTimeExact(new Date());
-      const { stage, scanNumber } = await resolveFourScanCycleAction(schoolNum, studentKey, dayKey, dt.timeStr);
+      const { stage, scanNumber } = await resolveFourScanCycleAction(schoolNum, studentKey, dayKey, dt.timeStr, schoolLabel);
 
       const guardianEmail = resolveGuardianEmail(student, payload);
       const guardianPhone = resolveGuardianPhone(student, payload);
@@ -1317,7 +1373,7 @@
       };
       await setDoc(logRef, logPayload, { merge: true });
 
-      await writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolNum);
+      await writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel);
 
       const notifRef = doc(db, "notification_requests", `att_${logId}`);
       await setDoc(notifRef, {
@@ -1372,7 +1428,8 @@
 
       const dayKey = getDayKey(now);
       const schoolNum = parseSchoolNum(teacher.schoolNum);
-      const schoolLabel = getSchoolLabel(schoolNum);
+      const resolvedSchoolName = await resolveSchoolNameFromFirebase(schoolNum);
+      const schoolLabel = getSchoolLabel(schoolNum, resolvedSchoolName);
       const summaryId = `summary_${schoolNum}_${dayKey}`;
       const summaryRef = doc(db, "attendance_daily_summaries", summaryId);
       const existing = await getDoc(summaryRef).catch(() => null);
@@ -1447,17 +1504,15 @@
       return true;
     }
 
-    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 960) {
+    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 880) {
       const work = readFromCanvas._work || (readFromCanvas._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
-      const scale = Math.min(1.5, targetSize / Math.max(sw, sh));
+      const scale = Math.min(1.35, targetSize / Math.max(sw, sh));
       work.width = Math.max(160, Math.round(sw * scale));
       work.height = Math.max(160, Math.round(sh * scale));
       wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
       const img = wCtx.getImageData(0, 0, work.width, work.height);
-      return jsQR(img.data, work.width, work.height, { inversionAttempts: "dontInvert" })?.data
-        || jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" })?.data
-        || null;
+      return jsQR(img.data, work.width, work.height, { inversionAttempts: "dontInvert" })?.data || null;
     }
 
     async function startScanner(mode) {
@@ -1504,19 +1559,11 @@
             ctx.drawImage(video, 0, 0, vw, vh);
 
             const minDim = Math.min(vw, vh);
-            const tinySize = Math.round(minDim * 0.24);
-            const tightSize = Math.round(minDim * 0.38);
-            const midSize = Math.round(minDim * 0.58);
-            const crops = [
-              [Math.round((vw - tinySize) / 2), Math.round((vh - tinySize) / 2), tinySize, tinySize, 960],
-              [Math.round((vw - tightSize) / 2), Math.round((vh - tightSize) / 2), tightSize, tightSize, 960],
-              [Math.round((vw - midSize) / 2), Math.round((vh - midSize) / 2), midSize, midSize, 960],
-              [0, 0, vw, vh, 1024]
-            ];
-            for (const [sx, sy, sw, sh, sz] of crops) {
-              raw = readFromCanvas(canvas, sx, sy, sw, sh, sz);
-              if (raw) break;
-            }
+            const centerSize = Math.round(minDim * 0.68);
+            const sx = Math.round((vw - centerSize) / 2);
+            const sy = Math.round((vh - centerSize) / 2);
+            raw = readFromCanvas(canvas, sx, sy, centerSize, centerSize, 880)
+              || readFromCanvas(canvas, 0, 0, vw, vh, 960);
           }
 
           if (raw) {
@@ -1743,6 +1790,7 @@
           updatedAt: Date.now()
         };
         await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
+        await setDoc(doc(db, SCHOOLS_COLLECTION, String(schoolNum)), { schoolNum, schoolName, updatedAt: Date.now() }, { merge: true }).catch(() => {});
         await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), {
           uid: cred.user.uid,
           email,
@@ -1817,6 +1865,7 @@
       };
       try {
         await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
+        await setDoc(doc(db, SCHOOLS_COLLECTION, String(claim.schoolNum)), { schoolNum: claim.schoolNum, schoolName, updatedAt: Date.now() }, { merge: true }).catch(() => {});
         if (payload.email) {
           await setDoc(doc(db, "account_directory", normalizeEmailKey(payload.email)), {
             phone,
@@ -1831,6 +1880,7 @@
             updatedAt: Date.now()
           }, { merge: true }).catch(() => {});
         }
+        schoolNameCache.set(claim.schoolNum, schoolName);
         cachedStudentCandidates = null;
         resetAuthModalViews();
         showAuthMsg("تم حفظ الإعدادات.");
@@ -1892,10 +1942,12 @@
       unsubTeacher = onSnapshot(doc(db, TEACHERS_COLLECTION, user.uid), (snap) => {
         const d = snap.exists() ? snap.data() : {};
         const resolvedGender = (d.gender === "female" || d.role === "female") ? "female" : "male";
+        const sNum = parseSchoolNum(d.schoolNum);
+        const sName = String(d.schoolName || d.school || "").trim();
         teacher = {
           email: user.email || d.email || "",
-          schoolNum: parseSchoolNum(d.schoolNum),
-          schoolName: String(d.schoolName || d.school || "").trim(),
+          schoolNum: sNum,
+          schoolName: sName,
           pin: normalizePin(d.pin),
           firstName: d.firstName || "",
           lastName: d.lastName || "",
@@ -1905,6 +1957,7 @@
           gender: resolvedGender,
           role: "teacher"
         };
+        if (sNum && sName) schoolNameCache.set(sNum, sName);
         cachedStudentCandidates = null;
         syncTeacherUI();
         runSixPmAttendanceSummaryIfNeeded().catch(() => {});
