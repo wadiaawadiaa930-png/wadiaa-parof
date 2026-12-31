@@ -71,6 +71,30 @@
     .cam-box.flash { border-color: #22c55e; box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.35); }
     video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+    .scan-overlay {
+      position: inset; inset: 0; position: absolute; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .scan-reticle-outer {
+      position: absolute; inset: 8%;
+      border: 2px dashed rgba(255, 255, 255, 0.45);
+      border-radius: 16px;
+    }
+    .scan-reticle-inner {
+      position: relative; width: 56%; aspect-ratio: 1 / 1;
+      border: 2.5px solid #22c55e; border-radius: 14px;
+      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.28);
+    }
+    .scan-laser {
+      position: absolute; left: 6%; right: 6%; height: 2px;
+      background: linear-gradient(90deg, transparent, #22c55e, transparent);
+      animation: laserSweep 1.35s ease-in-out infinite;
+    }
+    @keyframes laserSweep {
+      0%, 100% { top: 10%; opacity: 0.35; }
+      50% { top: 88%; opacity: 1; }
+    }
+
     .btn {
       padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
       color: var(--navy); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
@@ -247,6 +271,10 @@
       <section id="panel-files" class="panel active">
         <div id="files-cam-box" class="cam-box">
           <video id="files-video" playsinline muted></video>
+          <div class="scan-overlay">
+            <div class="scan-reticle-outer"></div>
+            <div class="scan-reticle-inner"><div class="scan-laser"></div></div>
+          </div>
         </div>
         <button id="btn-files-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
       </section>
@@ -254,6 +282,10 @@
       <section id="panel-attendance" class="panel">
         <div id="att-cam-box" class="cam-box">
           <video id="att-video" playsinline muted></video>
+          <div class="scan-overlay">
+            <div class="scan-reticle-outer"></div>
+            <div class="scan-reticle-inner"><div class="scan-laser"></div></div>
+          </div>
         </div>
         <button id="btn-att-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
         <div id="att-logs" class="logs"></div>
@@ -556,7 +588,7 @@
     let settingsUnlocked = false;
     let activeStream = null;
     let activeMode = null;
-    let scanTimer = null;
+    let scanRafId = null;
     let scanning = false;
     let busy = false;
     const seenScans = new Map();
@@ -857,7 +889,7 @@
     function stopCam() {
       scanning = false;
       activeMode = null;
-      if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+      if (scanRafId) { cancelAnimationFrame(scanRafId); scanRafId = null; }
       if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
       document.getElementById("files-cam-box").classList.remove("live");
       document.getElementById("att-cam-box").classList.remove("live");
@@ -1002,14 +1034,14 @@
 
       const primaryScopes = [];
       if (teacherSchool && teacherPin) {
+        primaryScopes.push(`${teacherSchool}:${teacherPin}`, `${teacherSchool}:${teacherPin}:`);
         for (let n = 1; n <= 300; n++) primaryScopes.push(`${teacherSchool}:${teacherPin}:${n}`);
-        primaryScopes.push(`${teacherSchool}:${teacherPin}:`);
-        primaryScopes.push(`${teacherSchool}:${teacherPin}`);
       }
       const hitPrimary = await tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, primaryScopes, [120000]);
       if (hitPrimary) return hitPrimary;
 
       const fallbackScopes = [
+        teacherPin,
         teacher.email,
         "admin",
         ...Array.from({ length: 20 }, (_, i) => `${teacherSchool}:${teacherPin}:${i + 1}`)
@@ -1399,6 +1431,19 @@
       return true;
     }
 
+    function readFromCanvas(canvas, ctx, sx, sy, sw, sh, targetSize = 640) {
+      const work = readFromCanvas._work || (readFromCanvas._work = document.createElement("canvas"));
+      const wCtx = work.getContext("2d", { willReadFrequently: true });
+      const scale = Math.min(1, targetSize / Math.max(sw, sh));
+      work.width = Math.max(128, Math.round(sw * scale));
+      work.height = Math.max(128, Math.round(sh * scale));
+      wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
+      const img = wCtx.getImageData(0, 0, work.width, work.height);
+      return jsQR(img.data, work.width, work.height, { inversionAttempts: "dontInvert" })?.data
+        || jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" })?.data
+        || null;
+    }
+
     async function startScanner(mode) {
       if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
         resetAuthModalViews();
@@ -1430,16 +1475,34 @@
         if (!scanning) return;
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
           let raw = null;
-          if (detector) { try { raw = (await detector.detect(video))?.[0]?.rawValue || null; } catch (_) {} }
-          if (!raw) {
-            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            raw = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" })?.data
-              || jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" })?.data || null;
+
+          // 1) فحص الإطار الكامل عبر BarcodeDetector (الأسرع للكود الكبير)
+          if (detector) {
+            try { raw = (await detector.detect(video))?.[0]?.rawValue || null; } catch (_) {}
           }
+
+          if (!raw) {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            canvas.width = vw;
+            canvas.height = vh;
+            ctx.drawImage(video, 0, 0, vw, vh);
+
+            // 2) فحص المربع الداخلي المقصوص (56%) للكود الصغير أولاً
+            const cropSize = Math.round(Math.min(vw, vh) * 0.56);
+            const sx = Math.round((vw - cropSize) / 2);
+            const sy = Math.round((vh - cropSize) / 2);
+            raw = readFromCanvas(canvas, ctx, sx, sy, cropSize, cropSize, 640);
+
+            // 3) إذا لم يُلتقط، فحص كامل الإطار للكود الكبير
+            if (!raw) {
+              raw = readFromCanvas(canvas, ctx, 0, 0, vw, vh, 720);
+            }
+          }
+
           if (raw) {
             const now = Date.now();
-            if (!isAttendance || (now - (seenScans.get(raw) || 0) >= 1800)) {
+            if (!isAttendance || (now - (seenScans.get(raw) || 0) >= 1500)) {
               if (isAttendance) seenScans.set(raw, now);
               busy = true;
               try {
@@ -1449,9 +1512,9 @@
             }
           }
         }
-        scanTimer = setTimeout(step, isAttendance ? 20 : 16);
+        if (scanning) scanRafId = requestAnimationFrame(step);
       };
-      scanTimer = setTimeout(step, 5);
+      scanRafId = requestAnimationFrame(step);
     }
 
     async function toggleScanner(mode) {
