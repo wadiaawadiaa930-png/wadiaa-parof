@@ -87,7 +87,7 @@
       pointer-events: none;
       opacity: 0;
       transform: translate3d(0, 0, 0);
-      transition: transform 75ms cubic-bezier(0.22, 1, 0.36, 1), width 75ms ease, height 75ms ease, opacity 100ms ease, border-color 120ms ease;
+      transition: transform 40ms linear, width 40ms linear, height 40ms linear, opacity 80ms ease, border-color 90ms ease;
     }
     .qr-tracker.active { opacity: 1; }
     .qr-tracker.locked { border-color: var(--amber); box-shadow: 0 0 0 9999px rgba(7, 31, 54, 0.25), 0 0 18px rgba(227, 158, 43, 0.75); }
@@ -780,7 +780,7 @@
       tracker.classList.add("active");
 
       clearTimeout(trackerHideTimer);
-      trackerHideTimer = setTimeout(() => hideTracker(mode), 900);
+      trackerHideTimer = setTimeout(() => hideTracker(mode), 550);
     }
 
     function rectFromJsQrLocation(loc) {
@@ -1370,11 +1370,50 @@
       }, { merge: true }).catch(() => {});
     }
 
+    async function sendReportsToParentAndAdmin({
+      logId, schoolNum, schoolLabel, studentDocId, studentNum, fullName,
+      stage, scanNumber, completedDay, dayKey, dt, guardianEmail, guardianPhone, guardianWhatsapp
+    }) {
+      const teacherName = getTeacherFullName();
+      const teacherPin = normalizePin(teacher.pin);
+      const reportBody = `تقرير ${stage.fullLabel} للتلميذ ${fullName} (رقم ${studentNum || "—"}) في ${schoolLabel} بتاريخ ${dt.full} بواسطة ${getTeacherTitle()} ${teacherName}.`;
+
+      const adminReportRef = setDoc(doc(db, "school_reports", logId), {
+        reportId: logId, target: "school_admin", schoolNum, المدرسة: schoolLabel,
+        teacherUid: currentUser.uid, teacherName, teacherPin, section: teacher.section || "",
+        studentUid: studentDocId, studentNum, studentName: fullName,
+        action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel,
+        scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
+        summary: reportBody, createdAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
+
+      const parentReportRef = setDoc(doc(db, "parent_reports", logId), {
+        reportId: logId, target: "parent", schoolNum, المدرسة: schoolLabel,
+        teacherUid: currentUser.uid, teacherName, teacherPin, section: teacher.section || "",
+        studentUid: studentDocId, studentNum, studentName: fullName,
+        guardianEmail: guardianEmail || "", guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
+        action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel,
+        scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
+        summary: reportBody, createdAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
+
+      const notifRef = setDoc(doc(db, "notification_requests", `att_${logId}`), {
+        type: "attendance", targets: ["parent", "school_admin"], target: "parent_and_admin",
+        schoolNum, المدرسة: schoolLabel, teacherUid: currentUser.uid, teacherName,
+        studentUid: studentDocId, studentNum, studentName: fullName,
+        guardianEmail: guardianEmail || "", guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
+        action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel, scanNumber, completedDay,
+        dayKey, timeStr: dt.timeStr, timestamp: dt.full, summary: reportBody, createdAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
+
+      await Promise.all([adminReportRef, parentReportRef, notifRef]);
+    }
+
     async function handleAttendancePayload(raw, payload) {
       const match = verifyCardMatchesTeacher(payload);
       if (!match.ok) return showFeedback(match.reason, "err");
 
-      const student = await lookupStudent(payload, true);
+      const student = await lookupStudent(payload, false);
       const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim() || student.studentName || payload.t || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || student.schoolNum || teacher.schoolNum);
       const resolvedSchoolName = await resolveSchoolNameFromFirebase(schoolNum);
@@ -1388,15 +1427,13 @@
       const dt = formatDateTimeExact(now);
       const stateRef = doc(db, "attendance_daily_state", `${schoolNum ?? "0"}_${dayKey}_${cardKey}`);
 
-      let currentScanCount = 0;
       let isDayCompleted = false;
       try {
         const snap = await getDoc(stateRef);
         if (snap.exists()) {
           const d = snap.data() || {};
           if (d.dayKey === dayKey) {
-            currentScanCount = Number(d.scanCount || 0);
-            isDayCompleted = d.completedDay === true || currentScanCount >= SCAN_CYCLE.length;
+            isDayCompleted = d.completedDay === true || Number(d.scanCount || 0) >= SCAN_CYCLE.length;
           }
         }
       } catch (_) {}
@@ -1418,33 +1455,35 @@
       lastAlarmCardKey = cardKey;
       localStorage.setItem("wadiaa_last_alarm_card_key", lastAlarmCardKey);
 
+      const guardianEmail = resolveGuardianEmail(student, payload);
+      const guardianPhone = resolveGuardianPhone(student, payload);
+      const guardianWhatsapp = resolveGuardianWhatsapp(student, payload);
       const logId = `${schoolNum ?? "0"}_${dayKey}_${cardKey}_${scanNumber}`;
-      await setDoc(doc(db, "attendance_logs", logId), {
-        teacherUid: currentUser.uid, teacherEmail: teacher.email, teacherName: getTeacherFullName(),
-        teacherPin: normalizePin(teacher.pin), المدرسة: schoolLabel, studentUid: studentDocId, studentNum,
-        studentName: fullName, section: teacher.section || "", action: stage.kind, stageKey: stage.key,
-        stageField: stage.field, parentField: stage.parentField, stageLabel: stage.fullLabel,
-        scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
-        [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr, createdAt: serverTimestamp()
-      }, { merge: true }).catch(() => {});
 
-      writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel).catch(() => {});
+      await Promise.all([
+        setDoc(doc(db, "attendance_logs", logId), {
+          teacherUid: currentUser.uid, teacherEmail: teacher.email, teacherName: getTeacherFullName(),
+          teacherPin: normalizePin(teacher.pin), schoolNum, المدرسة: schoolLabel, studentUid: studentDocId, studentNum,
+          studentName: fullName, section: teacher.section || "", action: stage.kind, stageKey: stage.key,
+          stageField: stage.field, parentField: stage.parentField, stageLabel: stage.fullLabel,
+          scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
+          [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr, createdAt: serverTimestamp()
+        }, { merge: true }).catch(() => {}),
+        writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel),
+        sendReportsToParentAndAdmin({
+          logId, schoolNum, schoolLabel, studentDocId, studentNum, fullName,
+          stage, scanNumber, completedDay, dayKey, dt, guardianEmail, guardianPhone, guardianWhatsapp
+        })
+      ]);
 
-      setDoc(doc(db, "notification_requests", `att_${logId}`), {
-        type: "attendance", target: "parent_and_admin", المدرسة: schoolLabel, teacherUid: currentUser.uid,
-        teacherName: getTeacherFullName(), studentUid: studentDocId, studentNum, studentName: fullName,
-        action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel, scanNumber, completedDay,
-        dayKey, timeStr: dt.timeStr, timestamp: dt.full, createdAt: serverTimestamp()
-      }, { merge: true }).catch(() => {});
-
-      showFeedback("أدخل البطاقة التالية", "ok");
+      showFeedback(`تم المسح بنجاح — تم إرسال التقرير إلى ولي الأمر وإدارة المدرسة (${stage.shortLabel})`, "ok");
 
       const row = document.createElement("div");
       row.className = "log-row";
       row.innerHTML = `
         <div>
           <strong>${fullName}</strong>
-          <div style="color:var(--muted);font-size:11.5px;">${stage.fullLabel} — ${dt.timeStr}</div>
+          <div style="color:var(--muted);font-size:11.5px;">${stage.fullLabel} — ${dt.timeStr} • أُرسل للولي والإدارة</div>
         </div>
         <span class="badge ${stage.kind}">${stage.shortLabel}</span>
       `;
@@ -1480,16 +1519,15 @@
       return true;
     }
 
-    function decodeCrop(canvas, sx, sy, sw, sh, targetSize = 960) {
+    function decodeCrop(canvas, sx, sy, sw, sh, targetSize = 720) {
       const work = decodeCrop._work || (decodeCrop._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
-      const scale = Math.min(1.6, targetSize / Math.max(sw, sh));
+      const scale = Math.min(1.25, targetSize / Math.max(sw, sh));
       work.width = Math.max(160, Math.round(sw * scale));
       work.height = Math.max(160, Math.round(sh * scale));
       wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
       const img = wCtx.getImageData(0, 0, work.width, work.height);
-      const code = jsQR(img.data, work.width, work.height, { inversionAttempts: "dontInvert" })
-        || jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" });
+      const code = jsQR(img.data, work.width, work.height, { inversionAttempts: "dontInvert" });
       if (!code?.data) return null;
       const rect = rectFromJsQrLocation(code.location);
       const mappedRect = rect
@@ -1498,18 +1536,8 @@
       return { raw: code.data, rect: mappedRect };
     }
 
-    function readFromCanvasWithLoc(canvas, frameIdx = 0) {
-      const vw = canvas.width, vh = canvas.height;
-      const zoomRatio = frameIdx % 3 === 0 ? 0.55 : (frameIdx % 3 === 1 ? 0.72 : 1);
-      if (zoomRatio < 1) {
-        const zw = Math.round(vw * zoomRatio);
-        const zh = Math.round(vh * zoomRatio);
-        const zx = Math.round((vw - zw) / 2);
-        const zy = Math.round((vh - zh) / 2);
-        const zoomHit = decodeCrop(canvas, zx, zy, zw, zh, 960);
-        if (zoomHit) return zoomHit;
-      }
-      return decodeCrop(canvas, 0, 0, vw, vh, 960);
+    function readFromCanvasWithLoc(canvas) {
+      return decodeCrop(canvas, 0, 0, canvas.width, canvas.height, 720);
     }
 
     async function tuneCameraForDistance(stream) {
@@ -1522,7 +1550,7 @@
           adv.push({ focusMode: "continuous" });
         }
         if (typeof caps.zoom === "object" && caps.zoom.max > caps.zoom.min) {
-          const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.6));
+          const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.4));
           adv.push({ zoom: targetZoom });
         }
         if (adv.length) await track.applyConstraints({ advanced: adv });
@@ -1541,7 +1569,7 @@
 
       stopCam();
       activeStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       });
       video.srcObject = activeStream;
@@ -1556,12 +1584,10 @@
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       let lastRaw = "";
       let lastRawAt = 0;
-      let frameIdx = 0;
 
       const step = async () => {
         if (!scanning) return;
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
-          frameIdx += 1;
           let hit = null;
           if (detector) {
             try {
@@ -1579,12 +1605,12 @@
             const vw = video.videoWidth, vh = video.videoHeight;
             canvas.width = vw; canvas.height = vh;
             ctx.drawImage(video, 0, 0, vw, vh);
-            hit = readFromCanvasWithLoc(canvas, frameIdx);
+            hit = readFromCanvasWithLoc(canvas);
           }
           if (hit?.raw) {
             positionTrackerOnRect(mode, video, hit.rect, isAttendance);
             const now = Date.now();
-            if (hit.raw !== lastRaw || now - lastRawAt > 900) {
+            if (hit.raw !== lastRaw || now - lastRawAt > 350) {
               lastRaw = hit.raw;
               lastRawAt = now;
               busy = true;
