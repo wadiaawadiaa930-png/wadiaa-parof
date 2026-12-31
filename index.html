@@ -57,7 +57,7 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
-    /* إطار ماسح ثابت دون قفز أو وميض مزعج */
+    /* إطار ماسح ثابت بالكامل بدون حركة أو ليزر */
     .cam-box {
       position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px;
       background: #071f36; border: 2.5px solid var(--amber); overflow: hidden; margin-bottom: 10px;
@@ -71,22 +71,13 @@
     }
     .scan-reticle-outer {
       position: absolute; inset: 6%;
-      border: 2px dashed rgba(255, 255, 255, 0.5);
+      border: 2px dashed rgba(255, 255, 255, 0.55);
       border-radius: 16px;
     }
     .scan-reticle-inner {
-      position: relative; width: 52%; aspect-ratio: 1 / 1;
+      position: relative; width: 54%; aspect-ratio: 1 / 1;
       border: 2.5px solid #22c55e; border-radius: 14px;
-      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.26);
-    }
-    .scan-laser {
-      position: absolute; left: 6%; right: 6%; height: 2px;
-      background: linear-gradient(90deg, transparent, #22c55e, transparent);
-      animation: laserSweep 1.2s ease-in-out infinite;
-    }
-    @keyframes laserSweep {
-      0%, 100% { top: 8%; opacity: 0.4; }
-      50% { top: 90%; opacity: 1; }
+      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.24);
     }
 
     .btn {
@@ -264,7 +255,7 @@
           <video id="files-video" playsinline muted></video>
           <div class="scan-overlay">
             <div class="scan-reticle-outer"></div>
-            <div class="scan-reticle-inner"><div class="scan-laser"></div></div>
+            <div class="scan-reticle-inner"></div>
           </div>
         </div>
         <button id="btn-files-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
@@ -275,7 +266,7 @@
           <video id="att-video" playsinline muted></video>
           <div class="scan-overlay">
             <div class="scan-reticle-outer"></div>
-            <div class="scan-reticle-inner"><div class="scan-laser"></div></div>
+            <div class="scan-reticle-inner"></div>
           </div>
         </div>
         <button id="btn-att-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
@@ -361,16 +352,16 @@
               <span id="c-gmail-sub" class="owner-tag father">أب</span>
             </a>
 
-            <a id="c-maps" class="contact-tile" target="_blank" rel="noopener noreferrer">
-              <svg class="contact-svg" viewBox="0 0 24 24" fill="#0284c7"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
-              <span class="contact-tile-title">Google Maps</span>
-              <span class="owner-tag father">المنزل</span>
-            </a>
-
             <a id="c-remedial" class="contact-tile">
               <svg class="contact-svg" viewBox="0 0 24 24" fill="#e39e2b"><path d="M12 2 1 7l11 5 9-4.09V17h2V7L12 2zm0 12.18L4.74 10.9v4.6c0 2.5 3.25 4.5 7.26 4.5s7.26-2 7.26-4.5v-4.6L12 14.18z"/></svg>
               <span class="contact-tile-title">الاستدراك</span>
               <span class="owner-tag remedial">ملف</span>
+            </a>
+
+            <a id="c-maps" class="contact-tile" target="_blank" rel="noopener noreferrer">
+              <svg class="contact-svg" viewBox="0 0 24 24" fill="#0284c7"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+              <span class="contact-tile-title">Google Maps</span>
+              <span class="owner-tag father">المنزل</span>
             </a>
           </div>
           <div id="c-home-address" class="home-address-bar"></div>
@@ -653,12 +644,12 @@
 
     function buildRemedialMailtoHref(ctx) {
       const firstLine = `${getTeacherTitle()} ${getTeacherFullName()}`;
+      const section = ctx.section || teacher.section || "—";
       const bodyLines = [
         firstLine,
-        `الاسم: ${ctx.firstName || "—"}`,
-        `اللقب: ${ctx.lastName || "—"}`,
-        `المستوى الدراسي: ${ctx.section || teacher.section || "—"}`,
-        `رسالة الاستدراك: نُعلمكم بضرورة متابعة التلميذ في حصص الاستدراك لتدارك النقائص المسجلة.`
+        "",
+        `المستوى الدراسي: ${section}`,
+        "رسالة استدراك: نُعلمكم بضرورة متابعة التلميذ في حصص الاستدراك لتدارك النقائص المسجلة."
       ];
       return buildMailtoHref(ctx.guardianEmail, ctx.schoolNum, bodyLines.join("\n"));
     }
@@ -815,8 +806,8 @@
       configureTileLink(document.getElementById("c-phone"), phoneRaw ? `tel:${cleanPhone(phoneRaw)}` : "");
       configureTileLink(document.getElementById("c-whatsapp"), waRaw ? `https://wa.me/${cleanDigits(waRaw)}` : "");
       configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, schoolNum, ""));
-      configureTileLink(document.getElementById("c-maps"), mapsUrl);
       configureTileLink(document.getElementById("c-remedial"), buildRemedialMailtoHref(ctx));
+      configureTileLink(document.getElementById("c-maps"), mapsUrl);
 
       const addrEl = document.getElementById("c-home-address");
       addrEl.textContent = manualAddress ? `عنوان المنزل: ${manualAddress}` : "";
@@ -1456,10 +1447,10 @@
       return true;
     }
 
-    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 720) {
+    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 960) {
       const work = readFromCanvas._work || (readFromCanvas._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
-      const scale = Math.min(1.25, targetSize / Math.max(sw, sh));
+      const scale = Math.min(1.5, targetSize / Math.max(sw, sh));
       work.width = Math.max(160, Math.round(sw * scale));
       work.height = Math.max(160, Math.round(sh * scale));
       wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
@@ -1513,12 +1504,14 @@
             ctx.drawImage(video, 0, 0, vw, vh);
 
             const minDim = Math.min(vw, vh);
-            const tightSize = Math.round(minDim * 0.36);
-            const midSize = Math.round(minDim * 0.56);
+            const tinySize = Math.round(minDim * 0.24);
+            const tightSize = Math.round(minDim * 0.38);
+            const midSize = Math.round(minDim * 0.58);
             const crops = [
-              [Math.round((vw - tightSize) / 2), Math.round((vh - tightSize) / 2), tightSize, tightSize, 640],
-              [Math.round((vw - midSize) / 2), Math.round((vh - midSize) / 2), midSize, midSize, 720],
-              [0, 0, vw, vh, 800]
+              [Math.round((vw - tinySize) / 2), Math.round((vh - tinySize) / 2), tinySize, tinySize, 960],
+              [Math.round((vw - tightSize) / 2), Math.round((vh - tightSize) / 2), tightSize, tightSize, 960],
+              [Math.round((vw - midSize) / 2), Math.round((vh - midSize) / 2), midSize, midSize, 960],
+              [0, 0, vw, vh, 1024]
             ];
             for (const [sx, sy, sw, sh, sz] of crops) {
               raw = readFromCanvas(canvas, sx, sy, sw, sh, sz);
