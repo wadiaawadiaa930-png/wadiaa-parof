@@ -57,7 +57,6 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
-    /* مسح كامل مساحة الكاميرا مع مربع تتبع ديناميكي يلتقط الكود فوراً */
     .cam-box {
       position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 270px;
       border-radius: 18px; background: #071f36; border: 2.5px solid var(--amber);
@@ -103,11 +102,9 @@
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #f8fafc; font-size: 12.5px;
     }
-    .log-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
     .badge.entry { background: #dcfce7; color: #15803d; }
     .badge.exit { background: #dbeafe; color: #1d4ed8; }
-    .sync-status { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; background: #e8f5f2; color: #0f766e; border: 1px solid #99f6e4; }
 
     .verify-banner {
       border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
@@ -132,6 +129,7 @@
     .section-card.parents { background: #f4f8fc; }
     .section-card.medical { background: #fff8f8; border-color: #fecaca; }
     .section-card.contact-card { background: #f8fbfe; }
+    .section-card.signatures-card { background: #fcfcfd; }
 
     .section-title { margin: 0; font-size: 13.5px; font-weight: 800; color: var(--navy); text-align: right; }
     .section-title.danger { color: var(--danger); }
@@ -141,6 +139,15 @@
     .parents-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .medical-grid-top { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: start; }
     .medical-grid-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+
+    .signatures-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .signature-box {
+      background: #ffffff; border: 1px dashed #94a3b8; border-radius: var(--radius-sm);
+      padding: 10px; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    }
+    .signature-img { max-width: 100%; max-height: 76px; object-fit: contain; display: none; }
+    .signature-img.visible { display: block; }
+    .signature-empty { font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: center; }
 
     .pill-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .pill-label { font-size: 11.5px; font-weight: 800; color: var(--navy); }
@@ -228,7 +235,7 @@
     .hidden { display: none !important; }
 
     @media (max-width: 600px) {
-      .identity-grid, .parents-grid-3, .parents-grid-2, .medical-grid-top, .medical-grid-bottom { grid-template-columns: 1fr; }
+      .identity-grid, .parents-grid-3, .parents-grid-2, .medical-grid-top, .medical-grid-bottom, .signatures-grid { grid-template-columns: 1fr; }
       .auth-cards-grid { flex-wrap: nowrap; }
       .auth-person-tile { flex: 1 1 0; min-width: 0; }
       .contact-icons-grid > .contact-tile { flex: 1 1 calc(50% - 4px); }
@@ -305,6 +312,26 @@
           <div class="parents-grid-2">
             <div class="pill-field"><span class="pill-label">وظيفة الأب</span><div id="f-father-job" class="pill-val">—</div></div>
             <div class="pill-field"><span class="pill-label">وظيفة الأم</span><div id="f-mother-job" class="pill-val">—</div></div>
+          </div>
+        </div>
+
+        <div class="section-card signatures-card">
+          <h2 class="section-title">إمضاء الوالدين</h2>
+          <div class="signatures-grid">
+            <div class="pill-field">
+              <span class="pill-label">إمضاء الأب</span>
+              <div class="signature-box">
+                <img id="f-father-sig-img" class="signature-img" alt="إمضاء الأب" />
+                <span id="f-father-sig-empty" class="signature-empty">لا يوجد إمضاء</span>
+              </div>
+            </div>
+            <div class="pill-field">
+              <span class="pill-label">إمضاء الأم</span>
+              <div class="signature-box">
+                <img id="f-mother-sig-img" class="signature-img" alt="إمضاء الأم" />
+                <span id="f-mother-sig-empty" class="signature-empty">لا يوجد إمضاء</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -519,10 +546,10 @@
     const DEFAULT_MEDICAL_TEXT = "لا شيء، الحمد لله";
 
     const SCAN_CYCLE = [
-      { key: "entry_morning", field: "morningEntryTime", parentField: "morningIn", kind: "entry", shortLabel: "دخول صباح", fullLabel: "دخول الصباح" },
-      { key: "exit_morning",  field: "morningExitTime",  parentField: "morningOut", kind: "exit",  shortLabel: "خروج صباح", fullLabel: "خروج الصباح" },
-      { key: "entry_evening", field: "eveningEntryTime", parentField: "eveningIn", kind: "entry", shortLabel: "دخول مساء", fullLabel: "دخول المساء" },
-      { key: "exit_evening",  field: "eveningExitTime",  parentField: "eveningOut", kind: "exit",  shortLabel: "خروج مساء", fullLabel: "خروج المساء" }
+      { key: "entry_morning", field: "morningEntryTime", parentField: "morningIn", kind: "entry", shortLabel: "دخول صباح", fullLabel: "تسجيل دخول الصباح" },
+      { key: "exit_morning",  field: "morningExitTime",  parentField: "morningOut", kind: "exit",  shortLabel: "خروج صباح", fullLabel: "تسجيل خروج الصباح" },
+      { key: "entry_evening", field: "eveningEntryTime", parentField: "eveningIn", kind: "entry", shortLabel: "دخول مساء", fullLabel: "تسجيل دخول المساء" },
+      { key: "exit_evening",  field: "eveningExitTime",  parentField: "eveningOut", kind: "exit",  shortLabel: "خروج مساء", fullLabel: "تسجيل خروج المساء" }
     ];
 
     let currentUser = null;
@@ -592,6 +619,48 @@
       const el = document.getElementById("auth-msg");
       el.textContent = msg;
       el.className = `feedback ${isErr ? "err" : "ok"}`;
+    }
+
+    function normalizeSignatureSrc(val) {
+      const s = String(val || "").trim();
+      if (!s) return "";
+      if (s.startsWith("data:image/") || s.startsWith("http://") || s.startsWith("https://") || s.startsWith("blob:")) return s;
+      if (/^[A-Za-z0-9+/=]{120,}$/.test(s.replace(/\s+/g, ""))) return `data:image/png;base64,${s.replace(/\s+/g, "")}`;
+      return "";
+    }
+
+    function renderSignatures(docData = {}, payload = {}) {
+      const fatherRaw = docData.fatherSignature || docData.fatherSig || docData.parentSignature || payload.fs || "";
+      const motherRaw = docData.motherSignature || docData.motherSig || payload.ms || "";
+
+      const fatherSrc = normalizeSignatureSrc(fatherRaw);
+      const motherSrc = normalizeSignatureSrc(motherRaw);
+
+      const fImg = document.getElementById("f-father-sig-img");
+      const fEmpty = document.getElementById("f-father-sig-empty");
+      if (fatherSrc) {
+        fImg.src = fatherSrc;
+        fImg.classList.add("visible");
+        fEmpty.classList.add("hidden");
+      } else {
+        fImg.removeAttribute("src");
+        fImg.classList.remove("visible");
+        fEmpty.classList.remove("hidden");
+        fEmpty.textContent = fatherRaw ? String(fatherRaw) : "لا يوجد إمضاء";
+      }
+
+      const mImg = document.getElementById("f-mother-sig-img");
+      const mEmpty = document.getElementById("f-mother-sig-empty");
+      if (motherSrc) {
+        mImg.src = motherSrc;
+        mImg.classList.add("visible");
+        mEmpty.classList.add("hidden");
+      } else {
+        mImg.removeAttribute("src");
+        mImg.classList.remove("visible");
+        mEmpty.classList.remove("hidden");
+        mEmpty.textContent = motherRaw ? String(motherRaw) : "لا يوجد إمضاء";
+      }
     }
 
     function hideTracker(mode) {
@@ -1122,6 +1191,7 @@
       document.getElementById("f-psych").textContent = docData.psychNotes || "—";
       document.getElementById("f-sensory").textContent = docData.sensoryAbilities || "—";
 
+      renderSignatures(docData, payload);
       renderAuthorizedAndContact(docData, payload, schoolNum, ctx);
       document.getElementById("main-screen").classList.add("hidden");
       document.getElementById("file-page").classList.add("active");
@@ -1207,20 +1277,17 @@
         stageLabel: stage.fullLabel, scanNumber, dayKey, timeStr: dt.timeStr, timestamp: dt.full, createdAt: serverTimestamp()
       }, { merge: true }).catch(() => {});
 
-      showFeedback(`${stage.fullLabel} — ${fullName} (${dt.timeStr})`, "ok");
+      const statusText = `تم ${stage.fullLabel} — ${dt.timeStr}`;
+      showFeedback(statusText, "ok");
 
       const row = document.createElement("div");
       row.className = "log-row";
       row.innerHTML = `
         <div>
           <strong>${fullName}</strong>
-          <div style="color:var(--muted);font-size:11px;">${stage.fullLabel}: ${dt.timeStr} • ${dayKey}</div>
-          <div style="color:var(--muted);font-size:10.5px;">رقم ${studentNum || "—"} • ${schoolLabel}</div>
+          <div style="color:var(--muted);font-size:11.5px;">${statusText}</div>
         </div>
-        <div class="log-badges">
-          <span class="badge ${stage.kind}">${stage.shortLabel}</span>
-          <span class="sync-status">إدارة + ولي الأمر</span>
-        </div>
+        <span class="badge ${stage.kind}">${stage.shortLabel}</span>
       `;
       document.getElementById("att-logs").prepend(row);
     }
@@ -1254,19 +1321,52 @@
       return true;
     }
 
-    function readFromCanvasWithLoc(canvas, targetSize = 1024) {
-      const work = readFromCanvasWithLoc._work || (readFromCanvasWithLoc._work = document.createElement("canvas"));
+    function decodeCrop(canvas, sx, sy, sw, sh, targetSize = 1024) {
+      const work = decodeCrop._work || (decodeCrop._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
-      const scale = Math.min(1.4, targetSize / Math.max(canvas.width, canvas.height));
-      work.width = Math.max(160, Math.round(canvas.width * scale));
-      work.height = Math.max(160, Math.round(canvas.height * scale));
-      wCtx.drawImage(canvas, 0, 0, work.width, work.height);
+      const scale = Math.min(1.6, targetSize / Math.max(sw, sh));
+      work.width = Math.max(160, Math.round(sw * scale));
+      work.height = Math.max(160, Math.round(sh * scale));
+      wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
       const img = wCtx.getImageData(0, 0, work.width, work.height);
       const code = jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" });
       if (!code?.data) return null;
       const rect = rectFromJsQrLocation(code.location);
-      const scaledRect = rect ? { x: rect.x / scale, y: rect.y / scale, width: rect.width / scale, height: rect.height / scale } : null;
-      return { raw: code.data, rect: scaledRect };
+      const mappedRect = rect
+        ? { x: sx + rect.x / scale, y: sy + rect.y / scale, width: rect.width / scale, height: rect.height / scale }
+        : null;
+      return { raw: code.data, rect: mappedRect };
+    }
+
+    function readFromCanvasWithLoc(canvas, frameIdx = 0) {
+      const vw = canvas.width, vh = canvas.height;
+      const fullHit = decodeCrop(canvas, 0, 0, vw, vh, 1024);
+      if (fullHit) return fullHit;
+
+      // مسح إضافي مكبّر لالتقاط الأكواد البعيدة بسرعة
+      const zoomRatio = frameIdx % 2 === 0 ? 0.65 : 0.5;
+      const zw = Math.round(vw * zoomRatio);
+      const zh = Math.round(vh * zoomRatio);
+      const zx = Math.round((vw - zw) / 2);
+      const zy = Math.round((vh - zh) / 2);
+      return decodeCrop(canvas, zx, zy, zw, zh, 1024);
+    }
+
+    async function tuneCameraForDistance(stream) {
+      const track = stream?.getVideoTracks?.()?.[0];
+      if (!track?.getCapabilities || !track?.applyConstraints) return;
+      try {
+        const caps = track.getCapabilities();
+        const adv = [];
+        if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+          adv.push({ focusMode: "continuous" });
+        }
+        if (typeof caps.zoom === "object" && caps.zoom.max > caps.zoom.min) {
+          const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.5));
+          adv.push({ zoom: targetZoom });
+        }
+        if (adv.length) await track.applyConstraints({ advanced: adv });
+      } catch (_) {}
     }
 
     async function startScanner(mode) {
@@ -1286,6 +1386,7 @@
       });
       video.srcObject = activeStream;
       await video.play();
+      await tuneCameraForDistance(activeStream);
       box.classList.add("live");
       scanning = true;
       activeMode = mode;
@@ -1295,10 +1396,12 @@
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       let lastRaw = "";
       let lastRawAt = 0;
+      let frameIdx = 0;
 
       const step = async () => {
         if (!scanning) return;
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+          frameIdx += 1;
           let hit = null;
           if (detector) {
             try {
@@ -1312,12 +1415,12 @@
             const vw = video.videoWidth, vh = video.videoHeight;
             canvas.width = vw; canvas.height = vh;
             ctx.drawImage(video, 0, 0, vw, vh);
-            hit = readFromCanvasWithLoc(canvas, 1024);
+            hit = readFromCanvasWithLoc(canvas, frameIdx);
           }
           if (hit?.raw) {
             positionTrackerOnRect(mode, video, hit.rect, isAttendance);
             const now = Date.now();
-            if (hit.raw !== lastRaw || now - lastRawAt > 1500) {
+            if (hit.raw !== lastRaw || now - lastRawAt > 1200) {
               lastRaw = hit.raw;
               lastRawAt = now;
               busy = true;
