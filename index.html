@@ -380,7 +380,7 @@
           <label for="rep-note">ملاحظة لولي الأمر</label>
           <textarea id="rep-note" rows="4" required placeholder="اكتب الملاحظة أو التوجيه..."></textarea>
         </div>
-        <button class="btn teal" style="width:100%;" type="submit">إرسال إلى ولي الأمر</button>
+        <button class="btn teal" style="width:100%;" type="submit">إرسال إلى ولي الأمر والإدارة</button>
       </form>
       <div id="report-msg" class="feedback" style="margin-top:10px;"></div>
     </div>
@@ -618,7 +618,7 @@
     function flashGreen(boxEl) {
       greenFlash.classList.add("show");
       boxEl?.classList.add("flash");
-      setTimeout(() => { greenFlash.classList.remove("show"); boxEl?.classList.remove("flash"); }, 280);
+      setTimeout(() => { greenFlash.classList.remove("show"); boxEl?.classList.remove("flash"); }, 220);
     }
 
     function startResendCooldown(seconds = 60) {
@@ -1017,9 +1017,18 @@
       return tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, fallbackScopes, [120000, 60000]);
     }
 
+    function extractCardPins(payload = {}) {
+      const rawList = [
+        payload.p, payload.pin, payload.teacherPin,
+        payload.p2, payload.pin2, payload.secondPin,
+        ...(Array.isArray(payload.pins) ? payload.pins : [])
+      ];
+      return Array.from(new Set(rawList.map(normalizePin).filter(Boolean)));
+    }
+
     function verifyCardMatchesTeacher(payload) {
       const cardSchool = parseSchoolNum(payload.s || payload.schoolNum);
-      const cardPin = normalizePin(payload.p || payload.pin || payload.teacherPin);
+      const cardPins = extractCardPins(payload);
       const teacherSchool = parseSchoolNum(teacher.schoolNum);
       const teacherPin = normalizePin(teacher.pin);
 
@@ -1027,10 +1036,10 @@
       if (cardSchool && cardSchool !== teacherSchool) {
         return { ok: false, reason: `رقم المدرسة (${cardSchool}) لا يطابق مدرسة المعلم (${teacherSchool}).` };
       }
-      if (cardPin && cardPin !== teacherPin) {
-        return { ok: false, reason: `رقم PIN (${cardPin}) لا يطابق PIN المعلم (${teacherPin}).` };
+      if (cardPins.length && !cardPins.includes(teacherPin)) {
+        return { ok: false, reason: `رقم PIN (${cardPins.join(" / ")}) لا يطابق PIN المعلم (${teacherPin}).` };
       }
-      return { ok: true };
+      return { ok: true, matchedPin: teacherPin };
     }
 
     async function lookupStudent(payload) {
@@ -1074,6 +1083,7 @@
       const dob = docData.dob || docData.birthDate || "—";
       const fullName = `${firstName} ${lastName}`.trim() || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || docData.schoolNum || teacher.schoolNum);
+      const pinsLabel = extractCardPins(payload).join(" / ") || teacher.pin;
 
       activeStudentContext = {
         fullName,
@@ -1085,7 +1095,7 @@
       };
 
       document.getElementById("file-title").textContent = fullName;
-      document.getElementById("file-sub").textContent = `المدرسة ${schoolNum ?? "—"} — PIN ${payload.p || teacher.pin}`;
+      document.getElementById("file-sub").textContent = `المدرسة ${schoolNum ?? "—"} — PIN ${pinsLabel}`;
 
       document.getElementById("f-first-name").textContent = firstName;
       document.getElementById("f-last-name").textContent = lastName;
@@ -1429,7 +1439,7 @@
           }
           if (raw) {
             const now = Date.now();
-            if (!isAttendance || (now - (seenScans.get(raw) || 0) >= 2500)) {
+            if (!isAttendance || (now - (seenScans.get(raw) || 0) >= 1800)) {
               if (isAttendance) seenScans.set(raw, now);
               busy = true;
               try {
@@ -1439,9 +1449,9 @@
             }
           }
         }
-        scanTimer = setTimeout(step, isAttendance ? 40 : 25);
+        scanTimer = setTimeout(step, isAttendance ? 20 : 16);
       };
-      scanTimer = setTimeout(step, 10);
+      scanTimer = setTimeout(step, 5);
     }
 
     async function toggleScanner(mode) {
