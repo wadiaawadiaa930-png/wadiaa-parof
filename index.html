@@ -621,7 +621,7 @@
     function normalizeSignatureSrc(val) {
       if (!val) return "";
       if (typeof val === "object") {
-        val = val.dataUrl || val.url || val.src || val.base64 || val.signature || "";
+        val = val.dataUrl || val.url || val.src || val.base64 || val.signature || val.val || "";
       }
       const s = String(val || "").trim();
       if (!s) return "";
@@ -629,7 +629,7 @@
         return s;
       }
       const compact = s.replace(/\s+/g, "");
-      if (/^[A-Za-z0-9+/=]{24,}$/.test(compact)) {
+      if (/^[A-Za-z0-9+/=]{20,}$/.test(compact)) {
         return `data:image/png;base64,${compact}`;
       }
       return "";
@@ -659,19 +659,23 @@
       const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
       const authItem = side === "father" ? authList[0] : authList[1];
 
-      const candidates = side === "father"
-        ? [
-            docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
-            docData.fatherSignatureUrl, docData.father_signature, docData.parentSignature,
-            sigObj.father, sigObj.fatherSignature, authItem?.signature, authItem?.signatureData,
-            payload.fs, payload.fatherSignature
-          ]
-        : [
-            docData.motherSignature, docData.motherSig, docData.motherSignatureData,
-            docData.motherSignatureUrl, docData.mother_signature,
-            sigObj.mother, sigObj.motherSignature, authItem?.signature, authItem?.signatureData,
-            payload.ms, payload.motherSignature
-          ];
+      const fatherCandidates = [
+        docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
+        docData.fatherSignatureUrl, docData.father_signature, docData.parentSignature,
+        sigObj.father, sigObj.fatherSignature, sigObj.fatherSig,
+        authItem?.signature, authItem?.signatureData,
+        payload.fs, payload.fatherSignature, payload.fatherSig, payload.sigFather
+      ];
+
+      const motherCandidates = [
+        docData.motherSignature, docData.motherSig, docData.motherSignatureData,
+        docData.motherSignatureUrl, docData.mother_signature,
+        sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
+        authItem?.signature, authItem?.signatureData,
+        payload.ms, payload.motherSignature, payload.motherSig, payload.sigMother
+      ];
+
+      const candidates = side === "father" ? fatherCandidates : motherCandidates;
 
       for (const c of candidates) {
         const normalized = normalizeSignatureSrc(c);
@@ -699,6 +703,7 @@
           imgEl.onerror = () => {
             imgEl.classList.remove("visible");
             imgEl.removeAttribute("src");
+            card.classList.toggle("hidden", !(fImg.classList.contains("visible") || mImg.classList.contains("visible")));
           };
           imgEl.classList.add("visible");
           fieldEl.classList.remove("hidden");
@@ -1213,6 +1218,11 @@
 
     function openFileReader(raw, payload, docData) {
       stopCam();
+      console.log("WADIAA_STUDENT_DOC_KEYS:", Object.keys(docData || {}), {
+        fatherSignature: Boolean(docData?.fatherSignature),
+        motherSignature: Boolean(docData?.motherSignature),
+        signatures: docData?.signatures ? Object.keys(docData.signatures) : null
+      });
       const nameParts = String(docData.studentName || payload.t || "").trim().split(/\s+/);
       const firstName = docData.firstName || nameParts[0] || "—";
       const lastName = docData.lastName || nameParts.slice(1).join(" ") || "—";
