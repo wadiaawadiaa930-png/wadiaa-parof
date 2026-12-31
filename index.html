@@ -619,10 +619,19 @@
     }
 
     function normalizeSignatureSrc(val) {
+      if (!val) return "";
+      if (typeof val === "object") {
+        val = val.dataUrl || val.url || val.src || val.base64 || val.signature || "";
+      }
       const s = String(val || "").trim();
       if (!s) return "";
-      if (s.startsWith("data:image/") || s.startsWith("http://") || s.startsWith("https://") || s.startsWith("blob:")) return s;
-      if (/^[A-Za-z0-9+/=]{80,}$/.test(s.replace(/\s+/g, ""))) return `data:image/png;base64,${s.replace(/\s+/g, "")}`;
+      if (/^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(s) || /^https?:\/\//i.test(s) || s.startsWith("blob:")) {
+        return s;
+      }
+      const compact = s.replace(/\s+/g, "");
+      if (/^[A-Za-z0-9+/=]{24,}$/.test(compact)) {
+        return `data:image/png;base64,${compact}`;
+      }
       return "";
     }
 
@@ -645,20 +654,38 @@
       return true;
     }
 
-    function renderSignatures(docData = {}, payload = {}) {
+    function pickSignatureValue(docData = {}, payload = {}, side = "father") {
       const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
+      const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
+      const authItem = side === "father" ? authList[0] : authList[1];
+
+      const candidates = side === "father"
+        ? [
+            docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
+            docData.fatherSignatureUrl, docData.father_signature, docData.parentSignature,
+            sigObj.father, sigObj.fatherSignature, authItem?.signature, authItem?.signatureData,
+            payload.fs, payload.fatherSignature
+          ]
+        : [
+            docData.motherSignature, docData.motherSig, docData.motherSignatureData,
+            docData.motherSignatureUrl, docData.mother_signature,
+            sigObj.mother, sigObj.motherSignature, authItem?.signature, authItem?.signatureData,
+            payload.ms, payload.motherSignature
+          ];
+
+      for (const c of candidates) {
+        const normalized = normalizeSignatureSrc(c);
+        if (normalized) return normalized;
+      }
+      return "";
+    }
+
+    function renderSignatures(docData = {}, payload = {}) {
       const fatherEnabled = isSignatureEnabled(docData, "father");
       const motherEnabled = isSignatureEnabled(docData, "mother");
 
-      const fatherRaw = fatherEnabled
-        ? (docData.fatherSignature || docData.fatherSig || sigObj.father || payload.fs || "")
-        : "";
-      const motherRaw = motherEnabled
-        ? (docData.motherSignature || docData.motherSig || sigObj.mother || payload.ms || "")
-        : "";
-
-      const fatherSrc = fatherEnabled ? normalizeSignatureSrc(fatherRaw) : "";
-      const motherSrc = motherEnabled ? normalizeSignatureSrc(motherRaw) : "";
+      const fatherSrc = fatherEnabled ? pickSignatureValue(docData, payload, "father") : "";
+      const motherSrc = motherEnabled ? pickSignatureValue(docData, payload, "mother") : "";
 
       const card = document.getElementById("f-signatures-card");
       const fField = document.getElementById("f-father-sig-field");
@@ -666,28 +693,26 @@
       const fImg = document.getElementById("f-father-sig-img");
       const mImg = document.getElementById("f-mother-sig-img");
 
-      if (fatherSrc) {
-        fImg.src = fatherSrc;
-        fImg.classList.add("visible");
-        fField.classList.remove("hidden");
-      } else {
-        fImg.removeAttribute("src");
-        fImg.classList.remove("visible");
-        fField.classList.add("hidden");
-      }
+      const applySide = (src, fieldEl, imgEl) => {
+        if (src) {
+          imgEl.src = src;
+          imgEl.onerror = () => {
+            imgEl.classList.remove("visible");
+            imgEl.removeAttribute("src");
+          };
+          imgEl.classList.add("visible");
+          fieldEl.classList.remove("hidden");
+        } else {
+          imgEl.removeAttribute("src");
+          imgEl.classList.remove("visible");
+          fieldEl.classList.add("hidden");
+        }
+      };
 
-      if (motherSrc) {
-        mImg.src = motherSrc;
-        mImg.classList.add("visible");
-        mField.classList.remove("hidden");
-      } else {
-        mImg.removeAttribute("src");
-        mImg.classList.remove("visible");
-        mField.classList.add("hidden");
-      }
+      applySide(fatherSrc, fField, fImg);
+      applySide(motherSrc, mField, mImg);
 
-      const anyVisible = Boolean(fatherSrc || motherSrc);
-      card.classList.toggle("hidden", !anyVisible);
+      card.classList.toggle("hidden", !(fatherSrc || motherSrc));
     }
 
     function hideTracker(mode) {
