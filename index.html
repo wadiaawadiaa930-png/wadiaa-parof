@@ -75,7 +75,7 @@
       pointer-events: none;
       opacity: 0;
       transform: translate3d(0, 0, 0);
-      transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1), width 90ms ease, height 90ms ease, opacity 120ms ease, border-color 140ms ease;
+      transition: transform 75ms cubic-bezier(0.22, 1, 0.36, 1), width 75ms ease, height 75ms ease, opacity 100ms ease, border-color 120ms ease;
     }
     .qr-tracker.active { opacity: 1; }
     .qr-tracker.locked { border-color: var(--amber); box-shadow: 0 0 0 9999px rgba(7, 31, 54, 0.25), 0 0 18px rgba(227, 158, 43, 0.75); }
@@ -140,14 +140,13 @@
     .medical-grid-top { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: start; }
     .medical-grid-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
 
-    .signatures-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .signatures-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
     .signature-box {
       background: #ffffff; border: 1px dashed #94a3b8; border-radius: var(--radius-sm);
       padding: 10px; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     }
-    .signature-img { max-width: 100%; max-height: 76px; object-fit: contain; display: none; }
+    .signature-img { max-width: 100%; max-height: 82px; object-fit: contain; display: none; }
     .signature-img.visible { display: block; }
-    .signature-empty { font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: center; }
 
     .pill-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .pill-label { font-size: 11.5px; font-weight: 800; color: var(--navy); }
@@ -315,26 +314,6 @@
           </div>
         </div>
 
-        <div class="section-card signatures-card">
-          <h2 class="section-title">إمضاء الوالدين</h2>
-          <div class="signatures-grid">
-            <div class="pill-field">
-              <span class="pill-label">إمضاء الأب</span>
-              <div class="signature-box">
-                <img id="f-father-sig-img" class="signature-img" alt="إمضاء الأب" />
-                <span id="f-father-sig-empty" class="signature-empty">لا يوجد إمضاء</span>
-              </div>
-            </div>
-            <div class="pill-field">
-              <span class="pill-label">إمضاء الأم</span>
-              <div class="signature-box">
-                <img id="f-mother-sig-img" class="signature-img" alt="إمضاء الأم" />
-                <span id="f-mother-sig-empty" class="signature-empty">لا يوجد إمضاء</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <div class="section-card medical">
           <h2 class="section-title danger">البيانات الطبية والنفسية والصحية</h2>
           <div class="medical-grid-top">
@@ -387,6 +366,24 @@
             </a>
           </div>
           <div id="c-home-address" class="home-address-bar"></div>
+        </div>
+
+        <div id="f-signatures-card" class="section-card signatures-card hidden">
+          <h2 class="section-title">إمضاء الوالدين</h2>
+          <div id="f-signatures-grid" class="signatures-grid">
+            <div id="f-father-sig-field" class="pill-field hidden">
+              <span class="pill-label">إمضاء الأب</span>
+              <div class="signature-box">
+                <img id="f-father-sig-img" class="signature-img" alt="إمضاء الأب" />
+              </div>
+            </div>
+            <div id="f-mother-sig-field" class="pill-field hidden">
+              <span class="pill-label">إمضاء الأم</span>
+              <div class="signature-box">
+                <img id="f-mother-sig-img" class="signature-img" alt="إمضاء الأم" />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -625,42 +622,72 @@
       const s = String(val || "").trim();
       if (!s) return "";
       if (s.startsWith("data:image/") || s.startsWith("http://") || s.startsWith("https://") || s.startsWith("blob:")) return s;
-      if (/^[A-Za-z0-9+/=]{120,}$/.test(s.replace(/\s+/g, ""))) return `data:image/png;base64,${s.replace(/\s+/g, "")}`;
+      if (/^[A-Za-z0-9+/=]{80,}$/.test(s.replace(/\s+/g, ""))) return `data:image/png;base64,${s.replace(/\s+/g, "")}`;
       return "";
     }
 
+    function isSignatureEnabled(docData = {}, side = "father") {
+      const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
+      const flagCandidates = side === "father"
+        ? [docData.fatherSignatureEnabled, docData.fatherSigEnabled, docData.enableFatherSignature, sigObj.fatherEnabled]
+        : [docData.motherSignatureEnabled, docData.motherSigEnabled, docData.enableMotherSignature, sigObj.motherEnabled];
+
+      for (const f of flagCandidates) {
+        if (typeof f === "boolean") return f;
+        if (typeof f === "string") {
+          const v = f.trim().toLowerCase();
+          if (v === "true" || v === "1" || v === "enabled" || v === "active") return true;
+          if (v === "false" || v === "0" || v === "disabled" || v === "inactive") return false;
+        }
+      }
+      if (typeof docData.signaturesEnabled === "boolean") return docData.signaturesEnabled;
+      if (typeof docData.signatureEnabled === "boolean") return docData.signatureEnabled;
+      return true;
+    }
+
     function renderSignatures(docData = {}, payload = {}) {
-      const fatherRaw = docData.fatherSignature || docData.fatherSig || docData.parentSignature || payload.fs || "";
-      const motherRaw = docData.motherSignature || docData.motherSig || payload.ms || "";
+      const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
+      const fatherEnabled = isSignatureEnabled(docData, "father");
+      const motherEnabled = isSignatureEnabled(docData, "mother");
 
-      const fatherSrc = normalizeSignatureSrc(fatherRaw);
-      const motherSrc = normalizeSignatureSrc(motherRaw);
+      const fatherRaw = fatherEnabled
+        ? (docData.fatherSignature || docData.fatherSig || sigObj.father || payload.fs || "")
+        : "";
+      const motherRaw = motherEnabled
+        ? (docData.motherSignature || docData.motherSig || sigObj.mother || payload.ms || "")
+        : "";
 
+      const fatherSrc = fatherEnabled ? normalizeSignatureSrc(fatherRaw) : "";
+      const motherSrc = motherEnabled ? normalizeSignatureSrc(motherRaw) : "";
+
+      const card = document.getElementById("f-signatures-card");
+      const fField = document.getElementById("f-father-sig-field");
+      const mField = document.getElementById("f-mother-sig-field");
       const fImg = document.getElementById("f-father-sig-img");
-      const fEmpty = document.getElementById("f-father-sig-empty");
+      const mImg = document.getElementById("f-mother-sig-img");
+
       if (fatherSrc) {
         fImg.src = fatherSrc;
         fImg.classList.add("visible");
-        fEmpty.classList.add("hidden");
+        fField.classList.remove("hidden");
       } else {
         fImg.removeAttribute("src");
         fImg.classList.remove("visible");
-        fEmpty.classList.remove("hidden");
-        fEmpty.textContent = fatherRaw ? String(fatherRaw) : "لا يوجد إمضاء";
+        fField.classList.add("hidden");
       }
 
-      const mImg = document.getElementById("f-mother-sig-img");
-      const mEmpty = document.getElementById("f-mother-sig-empty");
       if (motherSrc) {
         mImg.src = motherSrc;
         mImg.classList.add("visible");
-        mEmpty.classList.add("hidden");
+        mField.classList.remove("hidden");
       } else {
         mImg.removeAttribute("src");
         mImg.classList.remove("visible");
-        mEmpty.classList.remove("hidden");
-        mEmpty.textContent = motherRaw ? String(motherRaw) : "لا يوجد إمضاء";
+        mField.classList.add("hidden");
       }
+
+      const anyVisible = Boolean(fatherSrc || motherSrc);
+      card.classList.toggle("hidden", !anyVisible);
     }
 
     function hideTracker(mode) {
@@ -1191,8 +1218,8 @@
       document.getElementById("f-psych").textContent = docData.psychNotes || "—";
       document.getElementById("f-sensory").textContent = docData.sensoryAbilities || "—";
 
-      renderSignatures(docData, payload);
       renderAuthorizedAndContact(docData, payload, schoolNum, ctx);
+      renderSignatures(docData, payload);
       document.getElementById("main-screen").classList.add("hidden");
       document.getElementById("file-page").classList.add("active");
     }
@@ -1321,7 +1348,7 @@
       return true;
     }
 
-    function decodeCrop(canvas, sx, sy, sw, sh, targetSize = 1024) {
+    function decodeCrop(canvas, sx, sy, sw, sh, targetSize = 960) {
       const work = decodeCrop._work || (decodeCrop._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
       const scale = Math.min(1.6, targetSize / Math.max(sw, sh));
@@ -1329,7 +1356,8 @@
       work.height = Math.max(160, Math.round(sh * scale));
       wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
       const img = wCtx.getImageData(0, 0, work.width, work.height);
-      const code = jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" });
+      const code = jsQR(img.data, work.width, work.height, { inversionAttempts: "dontInvert" })
+        || jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" });
       if (!code?.data) return null;
       const rect = rectFromJsQrLocation(code.location);
       const mappedRect = rect
@@ -1340,16 +1368,16 @@
 
     function readFromCanvasWithLoc(canvas, frameIdx = 0) {
       const vw = canvas.width, vh = canvas.height;
-      const fullHit = decodeCrop(canvas, 0, 0, vw, vh, 1024);
-      if (fullHit) return fullHit;
-
-      // مسح إضافي مكبّر لالتقاط الأكواد البعيدة بسرعة
-      const zoomRatio = frameIdx % 2 === 0 ? 0.65 : 0.5;
-      const zw = Math.round(vw * zoomRatio);
-      const zh = Math.round(vh * zoomRatio);
-      const zx = Math.round((vw - zw) / 2);
-      const zy = Math.round((vh - zh) / 2);
-      return decodeCrop(canvas, zx, zy, zw, zh, 1024);
+      const zoomRatio = frameIdx % 3 === 0 ? 0.55 : (frameIdx % 3 === 1 ? 0.72 : 1);
+      if (zoomRatio < 1) {
+        const zw = Math.round(vw * zoomRatio);
+        const zh = Math.round(vh * zoomRatio);
+        const zx = Math.round((vw - zw) / 2);
+        const zy = Math.round((vh - zh) / 2);
+        const zoomHit = decodeCrop(canvas, zx, zy, zw, zh, 960);
+        if (zoomHit) return zoomHit;
+      }
+      return decodeCrop(canvas, 0, 0, vw, vh, 960);
     }
 
     async function tuneCameraForDistance(stream) {
@@ -1362,7 +1390,7 @@
           adv.push({ focusMode: "continuous" });
         }
         if (typeof caps.zoom === "object" && caps.zoom.max > caps.zoom.min) {
-          const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.5));
+          const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.6));
           adv.push({ zoom: targetZoom });
         }
         if (adv.length) await track.applyConstraints({ advanced: adv });
@@ -1407,7 +1435,11 @@
             try {
               const codes = await detector.detect(video);
               if (codes?.length && codes[0].rawValue) {
-                hit = { raw: codes[0].rawValue, rect: codes[0].boundingBox || null };
+                const bb = codes[0].boundingBox;
+                hit = {
+                  raw: codes[0].rawValue,
+                  rect: bb ? { x: bb.x, y: bb.y, width: bb.width, height: bb.height } : null
+                };
               }
             } catch (_) {}
           }
@@ -1420,7 +1452,7 @@
           if (hit?.raw) {
             positionTrackerOnRect(mode, video, hit.rect, isAttendance);
             const now = Date.now();
-            if (hit.raw !== lastRaw || now - lastRawAt > 1200) {
+            if (hit.raw !== lastRaw || now - lastRawAt > 900) {
               lastRaw = hit.raw;
               lastRawAt = now;
               busy = true;
