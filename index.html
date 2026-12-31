@@ -72,7 +72,7 @@
     video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
     .scan-overlay {
-      position: inset; inset: 0; position: absolute; pointer-events: none;
+      position: absolute; inset: 0; pointer-events: none;
       display: flex; align-items: center; justify-content: center;
     }
     .scan-reticle-outer {
@@ -593,6 +593,8 @@
     let busy = false;
     const seenScans = new Map();
     const keyCache = new Map();
+    const generatorKeyCache = new Map();
+    let cachedStudentCandidates = null;
     const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
 
     const feedbackEl = document.getElementById("feedback");
@@ -983,6 +985,69 @@
       return key;
     }
 
+    async function deriveGeneratorAesKey(email, schoolNum, pin1, studentNum, pin2) {
+      const material = [
+        CRYPTO_CFG.passphrase,
+        String(email || "").trim().toLowerCase(),
+        cleanDigits(schoolNum),
+        normalizePin(pin1),
+        normalizeStudentNo(studentNum),
+        normalizePin(pin2)
+      ].join("|");
+      if (generatorKeyCache.has(material)) return generatorKeyCache.get(material);
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey(
+        "raw", enc.encode(material), "PBKDF2", false, ["deriveKey"]
+      );
+      const key = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: enc.encode(CRYPTO_CFG.salt), iterations: 120000, hash: "SHA-256" },
+        baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+      );
+      generatorKeyCache.set(material, key);
+      return key;
+    }
+
+    async function getStudentCandidatesForSchool(schoolNum) {
+      const sNum = parseSchoolNum(schoolNum);
+      if (!sNum) return [];
+      if (cachedStudentCandidates) return cachedStudentCandidates;
+
+      const candidates = [];
+      const seen = new Set();
+      const pushCand = (email, studentNum, pin2) => {
+        const e = String(email || "").trim().toLowerCase();
+        const n = normalizeStudentNo(studentNum);
+        const p2 = normalizePin(pin2);
+        const k = `${e}|${n}|${p2}`;
+        if (!seen.has(k)) {
+          seen.add(k);
+          candidates.push({ email: e, studentNum: n, pin2: p2 });
+        }
+      };
+
+      pushCand(teacher.email, "", "");
+      pushCand("", "", "");
+
+      for (const sVal of [sNum, String(sNum)]) {
+        try {
+          const snap = await getDocs(
+            query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), limit(200))
+          );
+          snap.forEach((d) => {
+            const data = d.data() || {};
+            const email = String(data.guardianEmail || data.parentEmail || data.email || "").trim().toLowerCase();
+            const stNum = data.studentNumberFormatted || data.studentNumber || data.studentNum || "";
+            const p2 = data.teacherPin2 || data.pin2 || data.secondPin || "";
+            pushCand(email, stNum, p2);
+            pushCand(email, "", "");
+          });
+        } catch (_) {}
+      }
+
+      cachedStudentCandidates = candidates;
+      return candidates;
+    }
+
     function digitsToPackedBytes(numericCipher) {
       const body = numericCipher.slice(CRYPTO_CFG.header.length);
       if (body.length < 3 || body.length % 3 !== 0) return null;
@@ -1028,24 +1093,35 @@
       const packed = digitsToPackedBytes(t);
       if (!packed) return null;
 
-      const teacherSchool = cleanDigits(teacher.schoolNum);
-      const teacherPin = normalizePin(teacher.pin);
-      const schoolCandidates = Array.from(new Set([teacherSchool, ""].filter(Boolean)));
+      const school = cleanDigits(teacher.schoolNum);
+      const pin1 = normalizePin(teacher.pin);
 
+      // 1) مطابقة سريعة مع سجلات التلاميذ في المدرسة
+      const candidates = await getStudentCandidatesForSchool(school);
+      for (const c of candidates) {
+        try {
+          const key = await deriveGeneratorAesKey(c.email, school, pin1, c.studentNum, c.pin2);
+          const plainBuf = await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: packed.iv, additionalData: packed.iv },
+            key,
+            packed.cipher
+          );
+          const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+          if (parsed && typeof parsed === "object") return parsed;
+        } catch (_) {}
+      }
+
+      // 2) احتياط للبطاقات القديمة بنظام scope
+      const schoolCandidates = Array.from(new Set([school, ""].filter(Boolean)));
       const primaryScopes = [];
-      if (teacherSchool && teacherPin) {
-        primaryScopes.push(`${teacherSchool}:${teacherPin}`, `${teacherSchool}:${teacherPin}:`);
-        for (let n = 1; n <= 300; n++) primaryScopes.push(`${teacherSchool}:${teacherPin}:${n}`);
+      if (school && pin1) {
+        primaryScopes.push(`${school}:${pin1}`, `${school}:${pin1}:`);
+        for (let n = 1; n <= 300; n++) primaryScopes.push(`${school}:${pin1}:${n}`);
       }
       const hitPrimary = await tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, primaryScopes, [120000]);
       if (hitPrimary) return hitPrimary;
 
-      const fallbackScopes = [
-        teacherPin,
-        teacher.email,
-        "admin",
-        ...Array.from({ length: 20 }, (_, i) => `${teacherSchool}:${teacherPin}:${i + 1}`)
-      ].filter(Boolean);
+      const fallbackScopes = [pin1, teacher.email, "admin"].filter(Boolean);
       return tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, fallbackScopes, [120000, 60000]);
     }
 
@@ -1431,7 +1507,7 @@
       return true;
     }
 
-    function readFromCanvas(canvas, ctx, sx, sy, sw, sh, targetSize = 640) {
+    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 640) {
       const work = readFromCanvas._work || (readFromCanvas._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
       const scale = Math.min(1, targetSize / Math.max(sw, sh));
@@ -1476,7 +1552,6 @@
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
           let raw = null;
 
-          // 1) فحص الإطار الكامل عبر BarcodeDetector (الأسرع للكود الكبير)
           if (detector) {
             try { raw = (await detector.detect(video))?.[0]?.rawValue || null; } catch (_) {}
           }
@@ -1488,15 +1563,13 @@
             canvas.height = vh;
             ctx.drawImage(video, 0, 0, vw, vh);
 
-            // 2) فحص المربع الداخلي المقصوص (56%) للكود الصغير أولاً
             const cropSize = Math.round(Math.min(vw, vh) * 0.56);
             const sx = Math.round((vw - cropSize) / 2);
             const sy = Math.round((vh - cropSize) / 2);
-            raw = readFromCanvas(canvas, ctx, sx, sy, cropSize, cropSize, 640);
+            raw = readFromCanvas(canvas, sx, sy, cropSize, cropSize, 640);
 
-            // 3) إذا لم يُلتقط، فحص كامل الإطار للكود الكبير
             if (!raw) {
-              raw = readFromCanvas(canvas, ctx, 0, 0, vw, vh, 720);
+              raw = readFromCanvas(canvas, 0, 0, vw, vh, 720);
             }
           }
 
@@ -1801,6 +1874,7 @@
             updatedAt: Date.now()
           }, { merge: true }).catch(() => {});
         }
+        cachedStudentCandidates = null;
         resetAuthModalViews();
         showAuthMsg("تم حفظ الإعدادات.");
       } catch (err) {
@@ -1846,6 +1920,7 @@
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       if (summaryCheckTimer) { clearInterval(summaryCheckTimer); summaryCheckTimer = null; }
       currentUser = user || null;
+      cachedStudentCandidates = null;
       resetAuthModalViews();
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
@@ -1872,6 +1947,7 @@
           gender: resolvedGender,
           role: "teacher"
         };
+        cachedStudentCandidates = null;
         syncTeacherUI();
         runSixPmAttendanceSummaryIfNeeded().catch(() => {});
       });
