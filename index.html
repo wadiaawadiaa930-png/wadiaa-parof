@@ -87,7 +87,7 @@
       pointer-events: none;
       opacity: 0;
       transform: translate3d(0, 0, 0);
-      transition: transform 40ms linear, width 40ms linear, height 40ms linear, opacity 80ms ease, border-color 90ms ease;
+      transition: transform 35ms linear, width 35ms linear, height 35ms linear, opacity 70ms ease, border-color 80ms ease;
     }
     .qr-tracker.active { opacity: 1; }
     .qr-tracker.locked { border-color: var(--amber); box-shadow: 0 0 0 9999px rgba(7, 31, 54, 0.25), 0 0 18px rgba(227, 158, 43, 0.75); }
@@ -546,7 +546,6 @@
     const TEACHERS_COLLECTION = "school_teachers";
     const STUDENTS_COLLECTION = "students";
     const SCHOOLS_COLLECTION = "schools";
-    const PARENT_OF_STUDENT_COLLECTION = "parent_of_student";
 
     const CRYPTO_CFG = {
       header: "9",
@@ -679,16 +678,12 @@
       return true;
     }
 
-    function pickSignatureValue(docData = {}, parentDoc = {}, payload = {}, side = "father") {
+    function pickSignatureValue(docData = {}, payload = {}, side = "father") {
       const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
-      const pSigObj = (parentDoc.signatures && typeof parentDoc.signatures === "object") ? parentDoc.signatures : {};
       const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
       const authItem = side === "father" ? authList[0] : authList[1];
 
       const fatherCandidates = [
-        parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData,
-        parentDoc.fatherSignatureUrl, parentDoc.father_signature, parentDoc.parentSignature,
-        pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig,
         docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
         docData.fatherSignatureUrl, docData.father_signature, docData.parentSignature,
         sigObj.father, sigObj.fatherSignature, sigObj.fatherSig,
@@ -697,10 +692,6 @@
       ];
 
       const motherCandidates = [
-        parentDoc.mts, parentDoc.MTS, parentDoc.motherMts, parentDoc.signatureMts,
-        parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
-        parentDoc.motherSignatureUrl, parentDoc.mother_signature,
-        pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature, pSigObj.motherSig,
         docData.mts, docData.MTS, docData.motherMts, docData.signatureMts,
         docData.motherSignature, docData.motherSig, docData.motherSignatureData,
         docData.motherSignatureUrl, docData.mother_signature,
@@ -717,22 +708,12 @@
       return "";
     }
 
-    async function fetchParentSignaturesDoc(studentDocId) {
-      if (!studentDocId) return {};
-      try {
-        const snap = await getDoc(doc(db, PARENT_OF_STUDENT_COLLECTION, studentDocId));
-        return snap.exists() ? (snap.data() || {}) : {};
-      } catch (_) {
-        return {};
-      }
-    }
-
-    function renderSignatures(docData = {}, parentDoc = {}, payload = {}) {
+    function renderSignatures(docData = {}, payload = {}) {
       const fatherEnabled = isSignatureEnabled(docData, "father");
       const motherEnabled = isSignatureEnabled(docData, "mother");
 
-      const fatherSrc = fatherEnabled ? pickSignatureValue(docData, parentDoc, payload, "father") : "";
-      const motherSrc = motherEnabled ? pickSignatureValue(docData, parentDoc, payload, "mother") : "";
+      const fatherSrc = fatherEnabled ? pickSignatureValue(docData, payload, "father") : "";
+      const motherSrc = motherEnabled ? pickSignatureValue(docData, payload, "mother") : "";
 
       const card = document.getElementById("f-signatures-card");
       const fField = document.getElementById("f-father-sig-field");
@@ -798,7 +779,7 @@
       tracker.classList.add("active");
 
       clearTimeout(trackerHideTimer);
-      trackerHideTimer = setTimeout(() => hideTracker(mode), 550);
+      trackerHideTimer = setTimeout(() => hideTracker(mode), 500);
     }
 
     function rectFromJsQrLocation(loc) {
@@ -1303,7 +1284,7 @@
       return { studentName: payload.t || payload.studentName || `تلميذ #${studentNum || "—"}`, studentNum, schoolNum, guardianEmail: payload.e || payload.email || "" };
     }
 
-    async function openFileReader(raw, payload, docData) {
+    function openFileReader(raw, payload, docData) {
       stopCam();
       const nameParts = String(docData.studentName || payload.t || "").trim().split(/\s+/);
       const firstName = docData.firstName || nameParts[0] || "—";
@@ -1337,8 +1318,7 @@
       document.getElementById("f-sensory").textContent = docData.sensoryAbilities || "—";
 
       renderAuthorizedAndContact(docData, payload, schoolNum, ctx);
-      const parentDoc = await fetchParentSignaturesDoc(studentDocId);
-      renderSignatures(docData, parentDoc, payload);
+      renderSignatures(docData, payload);
       document.getElementById("main-screen").classList.add("hidden");
       document.getElementById("file-page").classList.add("active");
     }
@@ -1377,7 +1357,7 @@
       });
     }
 
-    async function writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel) {
+    async function writeStudentAttendanceSubdoc(studentDocId, dayKey, stage, dt, fullName, schoolLabel) {
       if (!studentDocId) return;
       await setDoc(doc(db, STUDENTS_COLLECTION, studentDocId, "attendance", dayKey), {
         date: dayKey, dayKey, studentName: fullName, المدرسة: schoolLabel, teacherUid: currentUser.uid,
@@ -1386,7 +1366,7 @@
       }, { merge: true }).catch(() => {});
     }
 
-    async function sendReportsToParentAndAdmin({
+    async function sendReportsUsingExistingCollections({
       logId, schoolNum, schoolLabel, studentDocId, studentNum, fullName,
       stage, scanNumber, completedDay, dayKey, dt, guardianEmail, guardianPhone, guardianWhatsapp
     }) {
@@ -1394,20 +1374,16 @@
       const teacherPin = normalizePin(teacher.pin);
       const reportBody = `تقرير ${stage.fullLabel} للتلميذ ${fullName} (رقم ${studentNum || "—"}) في ${schoolLabel} بتاريخ ${dt.full} بواسطة ${getTeacherTitle()} ${teacherName}.`;
 
-      const baseReport = {
-        reportId: logId, schoolNum, المدرسة: schoolLabel,
-        teacherUid: currentUser.uid, teacherName, teacherPin, section: teacher.section || "",
-        studentUid: studentDocId, studentNum, studentName: fullName,
-        guardianEmail: guardianEmail || "", guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
-        action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel,
-        scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
-        summary: reportBody, createdAt: serverTimestamp()
-      };
-
       await Promise.all([
-        setDoc(doc(db, "teacher_reports", logId), { ...baseReport, target: "teacher_and_admin" }, { merge: true }).catch(() => {}),
-        setDoc(doc(db, "school_reports", logId), { ...baseReport, target: "school_admin" }, { merge: true }).catch(() => {}),
-        setDoc(doc(db, "parent_reports", logId), { ...baseReport, target: "parent" }, { merge: true }).catch(() => {}),
+        setDoc(doc(db, "teacher_reports", logId), {
+          reportId: logId, target: "parent_and_admin", schoolNum, المدرسة: schoolLabel,
+          teacherUid: currentUser.uid, teacherName, teacherPin, section: teacher.section || "",
+          studentUid: studentDocId, studentNum, studentName: fullName,
+          guardianEmail: guardianEmail || "", guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
+          action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel,
+          scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
+          summary: reportBody, createdAt: serverTimestamp()
+        }, { merge: true }).catch(() => {}),
         setDoc(doc(db, "notification_requests", `att_${logId}`), {
           type: "attendance", targets: ["parent", "school_admin"], target: "parent_and_admin",
           schoolNum, المدرسة: schoolLabel, teacherUid: currentUser.uid, teacherName,
@@ -1479,8 +1455,8 @@
           scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
           [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr, createdAt: serverTimestamp()
         }, { merge: true }).catch(() => {}),
-        writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel),
-        sendReportsToParentAndAdmin({
+        writeStudentAttendanceSubdoc(studentDocId, dayKey, stage, dt, fullName, schoolLabel),
+        sendReportsUsingExistingCollections({
           logId, schoolNum, schoolLabel, studentDocId, studentNum, fullName,
           stage, scanNumber, completedDay, dayKey, dt, guardianEmail, guardianPhone, guardianWhatsapp
         })
@@ -1525,7 +1501,7 @@
       if (isAttendance) { await handleAttendancePayload(raw, payload); return true; }
       const match = verifyCardMatchesTeacher(payload);
       if (!match.ok) { showFeedback(match.reason, "err"); return false; }
-      await openFileReader(raw, payload, await lookupStudent(payload, false));
+      openFileReader(raw, payload, await lookupStudent(payload, false));
       return true;
     }
 
