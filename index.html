@@ -1227,12 +1227,35 @@
     async function resolveFourScanCycleAction(schoolNum, studentKey, dayKey, timeStr, schoolLabel) {
       const sKey = schoolNum ?? "0";
       const stateRef = doc(db, "attendance_daily_state", `${sKey}_${dayKey}_${studentKey}`);
-      let scanCount = 0;
-      try { const snap = await getDoc(stateRef); if (snap.exists()) scanCount = Number((snap.data() || {}).scanCount || 0); } catch (_) {}
-      const stage = SCAN_CYCLE[scanCount % SCAN_CYCLE.length];
-      const nextCount = scanCount + 1;
-      await setDoc(stateRef, { المدرسة: schoolLabel, studentKey, dayKey, scanCount: nextCount, lastStageKey: stage.key, lastAction: stage.kind, [stage.field]: timeStr, updatedAt: serverTimestamp() }, { merge: true });
-      return { stage, scanNumber: nextCount };
+      return runTransaction(db, async (tx) => {
+        const snap = await tx.get(stateRef);
+        const data = snap.exists() ? (snap.data() || {}) : {};
+        const sameDay = data.dayKey === dayKey;
+        const scanCount = sameDay ? Number(data.scanCount || 0) : 0;
+
+        if (sameDay && (data.completedDay === true || scanCount >= SCAN_CYCLE.length)) {
+          return { completed: true, scanNumber: scanCount };
+        }
+
+        const stage = SCAN_CYCLE[scanCount];
+        const nextCount = scanCount + 1;
+        const completedDay = nextCount >= SCAN_CYCLE.length;
+
+        tx.set(stateRef, {
+          schoolNum,
+          المدرسة: schoolLabel,
+          studentKey,
+          dayKey,
+          scanCount: nextCount,
+          completedDay,
+          lastStageKey: stage.key,
+          lastAction: stage.kind,
+          [stage.field]: timeStr,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        return { completed: false, stage, scanNumber: nextCount, completedDay };
+      });
     }
 
     async function writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel) {
@@ -1261,23 +1284,38 @@
       const studentDocId = student.id || payload.i || "";
       const cardKey = String(studentDocId || studentNum || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
 
-      if (lastAlarmCardKey && lastAlarmCardKey === cardKey) {
-        return showFeedback(`مرفوض: لا يمكن تكرار البطاقة نفسها (${fullName}) متتاليةً. امسح بطاقة أخرى أولاً.`, "err");
-      }
-
       const now = new Date();
       const dayKey = getDayKey(now);
       const dt = formatDateTimeExact(now);
       const stateRef = doc(db, "attendance_daily_state", `${schoolNum ?? "0"}_${dayKey}_${cardKey}`);
-      let currentScanCount = 0;
-      try { const snap = await getDoc(stateRef); if (snap.exists()) currentScanCount = Number((snap.data() || {}).scanCount || 0); } catch (_) {}
-      const nextStage = SCAN_CYCLE[currentScanCount % SCAN_CYCLE.length];
 
-      if (nextStage.key === "entry_morning" && now.getHours() < 7) {
-        return showFeedback("يبدأ تسجيل دخول الصباح من الساعة 07:00 صباحاً فصاعداً.", "err");
+      let currentScanCount = 0;
+      let isDayCompleted = false;
+      try {
+        const snap = await getDoc(stateRef);
+        if (snap.exists()) {
+          const d = snap.data() || {};
+          if (d.dayKey === dayKey) {
+            currentScanCount = Number(d.scanCount || 0);
+            isDayCompleted = d.completedDay === true || currentScanCount >= SCAN_CYCLE.length;
+          }
+        }
+      } catch (_) {}
+
+      if (isDayCompleted) {
+        return showFeedback(`مكتمل لليوم: أنهى التلميذ (${fullName}) جميع المراحل الأربع. يُستأنف التسجيل غداً من دخول الصباح.`, "info");
       }
 
-      const { stage, scanNumber } = await resolveFourScanCycleAction(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel);
+      if (lastAlarmCardKey && lastAlarmCardKey === cardKey) {
+        return showFeedback(`مرفوض: لا يمكن تكرار البطاقة نفسها (${fullName}) متتاليةً. امسح بطاقة أخرى أولاً.`, "err");
+      }
+
+      const cycleResult = await resolveFourScanCycleAction(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel);
+      if (cycleResult.completed) {
+        return showFeedback(`مكتمل لليوم: أنهى التلميذ (${fullName}) جميع المراحل الأربع. يُستأنف التسجيل غداً من دخول الصباح.`, "info");
+      }
+
+      const { stage, scanNumber, completedDay } = cycleResult;
       lastAlarmCardKey = cardKey;
       localStorage.setItem("wadiaa_last_alarm_card_key", lastAlarmCardKey);
 
@@ -1291,7 +1329,7 @@
         teacherPin: normalizePin(teacher.pin), المدرسة: schoolLabel, studentUid: studentDocId, studentNum,
         studentName: fullName, section: student.section || teacher.section || "", guardianEmail, guardianPhone,
         guardianWhatsapp, action: stage.kind, stageKey: stage.key, stageField: stage.field, parentField: stage.parentField,
-        stageLabel: stage.fullLabel, scanNumber, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
+        stageLabel: stage.fullLabel, scanNumber, completedDay, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
         [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr, createdAt: serverTimestamp()
       }, { merge: true });
 
@@ -1301,10 +1339,12 @@
         type: "attendance", target: "parent_and_admin", المدرسة: schoolLabel, teacherUid: currentUser.uid,
         teacherName: getTeacherFullName(), studentUid: studentDocId, studentNum, studentName: fullName,
         guardianEmail, guardianPhone, guardianWhatsapp, action: stage.kind, stageKey: stage.key,
-        stageLabel: stage.fullLabel, scanNumber, dayKey, timeStr: dt.timeStr, timestamp: dt.full, createdAt: serverTimestamp()
+        stageLabel: stage.fullLabel, scanNumber, completedDay, dayKey, timeStr: dt.timeStr, timestamp: dt.full, createdAt: serverTimestamp()
       }, { merge: true }).catch(() => {});
 
-      const statusText = `تم ${stage.fullLabel} — ${dt.timeStr}`;
+      const statusText = completedDay
+        ? `تم ${stage.fullLabel} — ${dt.timeStr} (اكتمل سجل اليوم، يبدأ من جديد غداً)`
+        : `تم ${stage.fullLabel} — ${dt.timeStr}`;
       showFeedback(statusText, "ok");
 
       const row = document.createElement("div");
