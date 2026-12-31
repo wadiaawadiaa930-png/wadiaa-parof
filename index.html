@@ -57,7 +57,7 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
-    /* مسح كامل مساحة الكاميرا بدون إطارات مقيّدة */
+    /* مسح كامل مساحة الكاميرا مع مربع تتبع ديناميكي يلتقط الكود فوراً */
     .cam-box {
       position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 270px;
       border-radius: 18px; background: #071f36; border: 2.5px solid var(--amber);
@@ -65,6 +65,21 @@
     }
     .cam-box.live { border-color: var(--teal); }
     video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .qr-tracker {
+      position: absolute;
+      left: 0; top: 0;
+      width: 0; height: 0;
+      border: 3px solid #22c55e;
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(7, 31, 54, 0.25), 0 0 18px rgba(34, 197, 94, 0.65);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+      transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1), width 90ms ease, height 90ms ease, opacity 120ms ease, border-color 140ms ease;
+    }
+    .qr-tracker.active { opacity: 1; }
+    .qr-tracker.locked { border-color: var(--amber); box-shadow: 0 0 0 9999px rgba(7, 31, 54, 0.25), 0 0 18px rgba(227, 158, 43, 0.75); }
 
     .btn {
       padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
@@ -239,6 +254,7 @@
       <section id="panel-files" class="panel active">
         <div id="files-cam-box" class="cam-box">
           <video id="files-video" playsinline muted></video>
+          <div id="files-tracker" class="qr-tracker"></div>
         </div>
         <button id="btn-files-scanner" class="btn teal btn-full-scanner" type="button">اضغط لتشغيل الكاميرا والماسح</button>
       </section>
@@ -246,6 +262,7 @@
       <section id="panel-attendance" class="panel">
         <div id="att-cam-box" class="cam-box">
           <video id="att-video" playsinline muted></video>
+          <div id="att-tracker" class="qr-tracker"></div>
         </div>
         <button id="btn-att-scanner" class="btn teal btn-full-scanner" type="button">اضغط لتشغيل الكاميرا والماسح</button>
         <div id="att-logs" class="logs"></div>
@@ -512,6 +529,7 @@
     let unsubTeacher = null;
     let resendCooldownTimer = null;
     let summaryCheckTimer = null;
+    let trackerHideTimer = null;
     let teacher = {
       email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
       phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
@@ -574,6 +592,53 @@
       const el = document.getElementById("auth-msg");
       el.textContent = msg;
       el.className = `feedback ${isErr ? "err" : "ok"}`;
+    }
+
+    function hideTracker(mode) {
+      const el = document.getElementById(mode === "att" ? "att-tracker" : "files-tracker");
+      if (!el) return;
+      el.classList.remove("active", "locked");
+    }
+
+    function positionTrackerOnRect(mode, video, rect, locked = false) {
+      const box = document.getElementById(mode === "att" ? "att-cam-box" : "files-cam-box");
+      const tracker = document.getElementById(mode === "att" ? "att-tracker" : "files-tracker");
+      if (!box || !tracker || !video.videoWidth || !video.videoHeight || !rect) return;
+
+      const boxW = box.clientWidth;
+      const boxH = box.clientHeight;
+      const vidW = video.videoWidth;
+      const vidH = video.videoHeight;
+
+      const scale = Math.max(boxW / vidW, boxH / vidH);
+      const dispW = vidW * scale;
+      const dispH = vidH * scale;
+      const offsetX = (boxW - dispW) / 2;
+      const offsetY = (boxH - dispH) / 2;
+
+      const pad = 8;
+      const x = Math.max(0, rect.x * scale + offsetX - pad);
+      const y = Math.max(0, rect.y * scale + offsetY - pad);
+      const w = Math.min(boxW - x, rect.width * scale + pad * 2);
+      const h = Math.min(boxH - y, rect.height * scale + pad * 2);
+
+      tracker.style.width = `${Math.max(36, w)}px`;
+      tracker.style.height = `${Math.max(36, h)}px`;
+      tracker.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      tracker.classList.toggle("locked", locked);
+      tracker.classList.add("active");
+
+      clearTimeout(trackerHideTimer);
+      trackerHideTimer = setTimeout(() => hideTracker(mode), 900);
+    }
+
+    function rectFromJsQrLocation(loc) {
+      if (!loc?.topLeftCorner || !loc?.bottomRightCorner) return null;
+      const xs = [loc.topLeftCorner.x, loc.topRightCorner.x, loc.bottomRightCorner.x, loc.bottomLeftCorner.x];
+      const ys = [loc.topLeftCorner.y, loc.topRightCorner.y, loc.bottomRightCorner.y, loc.bottomLeftCorner.y];
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      return { x: minX, y: minY, width: Math.max(10, maxX - minX), height: Math.max(10, maxY - minY) };
     }
 
     function startResendCooldown(seconds = 60) {
@@ -832,6 +897,9 @@
     function stopCam() {
       scanning = false;
       activeMode = null;
+      clearTimeout(trackerHideTimer);
+      hideTracker("files");
+      hideTracker("att");
       if (scanRafId) { cancelAnimationFrame(scanRafId); scanRafId = null; }
       if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
       document.getElementById("files-cam-box").classList.remove("live");
@@ -1096,7 +1164,6 @@
       const studentDocId = student.id || payload.i || "";
       const cardKey = String(studentDocId || studentNum || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
 
-      // منع تكرار نفس البطاقة مرتين متتاليتين حتى تُمسح بطاقة أخرى
       if (lastAlarmCardKey && lastAlarmCardKey === cardKey) {
         return showFeedback(`مرفوض: لا يمكن تكرار البطاقة نفسها (${fullName}) متتاليةً. امسح بطاقة أخرى أولاً.`, "err");
       }
@@ -1109,7 +1176,6 @@
       try { const snap = await getDoc(stateRef); if (snap.exists()) currentScanCount = Number((snap.data() || {}).scanCount || 0); } catch (_) {}
       const nextStage = SCAN_CYCLE[currentScanCount % SCAN_CYCLE.length];
 
-      // المسحة الأولى (دخول الصباح) تبدأ من الساعة 07:00 صباحاً فصاعداً
       if (nextStage.key === "entry_morning" && now.getHours() < 7) {
         return showFeedback("يبدأ تسجيل دخول الصباح من الساعة 07:00 صباحاً فصاعداً.", "err");
       }
@@ -1188,15 +1254,19 @@
       return true;
     }
 
-    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 1024) {
-      const work = readFromCanvas._work || (readFromCanvas._work = document.createElement("canvas"));
+    function readFromCanvasWithLoc(canvas, targetSize = 1024) {
+      const work = readFromCanvasWithLoc._work || (readFromCanvasWithLoc._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
-      const scale = Math.min(1.4, targetSize / Math.max(sw, sh));
-      work.width = Math.max(160, Math.round(sw * scale));
-      work.height = Math.max(160, Math.round(sh * scale));
-      wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
+      const scale = Math.min(1.4, targetSize / Math.max(canvas.width, canvas.height));
+      work.width = Math.max(160, Math.round(canvas.width * scale));
+      work.height = Math.max(160, Math.round(canvas.height * scale));
+      wCtx.drawImage(canvas, 0, 0, work.width, work.height);
       const img = wCtx.getImageData(0, 0, work.width, work.height);
-      return jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" })?.data || null;
+      const code = jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" });
+      if (!code?.data) return null;
+      const rect = rectFromJsQrLocation(code.location);
+      const scaledRect = rect ? { x: rect.x / scale, y: rect.y / scale, width: rect.width / scale, height: rect.height / scale } : null;
+      return { raw: code.data, rect: scaledRect };
     }
 
     async function startScanner(mode) {
@@ -1229,24 +1299,30 @@
       const step = async () => {
         if (!scanning) return;
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
-          let raw = null;
+          let hit = null;
           if (detector) {
-            try { raw = (await detector.detect(video))?.[0]?.rawValue || null; } catch (_) {}
+            try {
+              const codes = await detector.detect(video);
+              if (codes?.length && codes[0].rawValue) {
+                hit = { raw: codes[0].rawValue, rect: codes[0].boundingBox || null };
+              }
+            } catch (_) {}
           }
-          if (!raw) {
+          if (!hit) {
             const vw = video.videoWidth, vh = video.videoHeight;
             canvas.width = vw; canvas.height = vh;
             ctx.drawImage(video, 0, 0, vw, vh);
-            raw = readFromCanvas(canvas, 0, 0, vw, vh, 1024);
+            hit = readFromCanvasWithLoc(canvas, 1024);
           }
-          if (raw) {
+          if (hit?.raw) {
+            positionTrackerOnRect(mode, video, hit.rect, isAttendance);
             const now = Date.now();
-            if (raw !== lastRaw || now - lastRawAt > 1500) {
-              lastRaw = raw;
+            if (hit.raw !== lastRaw || now - lastRawAt > 1500) {
+              lastRaw = hit.raw;
               lastRawAt = now;
               busy = true;
               try {
-                const ok = await processDecodedRaw(raw, isAttendance);
+                const ok = await processDecodedRaw(hit.raw, isAttendance);
                 if (ok && !isAttendance) return;
               } finally { busy = false; }
             }
