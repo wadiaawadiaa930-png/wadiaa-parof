@@ -26,11 +26,6 @@
       background: radial-gradient(circle at top, #f7faff 0%, var(--bg) 65%, #e4ecf4 100%);
       color: var(--text);
     }
-    .green-flash {
-      position: fixed; inset: 0; z-index: 40000; background: rgba(22, 163, 74, 0.34);
-      opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
-    }
-    .green-flash.show { opacity: 1; }
 
     .screen { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 18px; }
     .card {
@@ -62,12 +57,12 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
+    /* إطار ماسح ثابت دون قفز أو وميض مزعج */
     .cam-box {
       position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px;
       background: #071f36; border: 2.5px solid var(--amber); overflow: hidden; margin-bottom: 10px;
     }
     .cam-box.live { border-color: var(--teal); }
-    .cam-box.flash { border-color: #22c55e; box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.35); }
     video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
     .scan-overlay {
@@ -87,27 +82,12 @@
     .scan-laser {
       position: absolute; left: 6%; right: 6%; height: 2px;
       background: linear-gradient(90deg, transparent, #22c55e, transparent);
-      animation: laserSweep 1.1s ease-in-out infinite;
+      animation: laserSweep 1.2s ease-in-out infinite;
     }
     @keyframes laserSweep {
       0%, 100% { top: 8%; opacity: 0.4; }
       50% { top: 90%; opacity: 1; }
     }
-
-    .alarm-active-slot {
-      display: none;
-      margin-bottom: 10px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: #ecfdf5;
-      border: 1.5px solid #22c55e;
-      color: #14532d;
-      text-align: center;
-      font-weight: 800;
-    }
-    .alarm-active-slot.show { display: block; }
-    .alarm-student-name { font-size: 16px; color: var(--navy); margin-bottom: 3px; }
-    .alarm-status-text { font-size: 13px; color: #15803d; }
 
     .btn {
       padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
@@ -264,8 +244,6 @@
   </style>
 </head>
 <body>
-  <div id="green-flash" class="green-flash"></div>
-
   <div id="main-screen" class="screen">
     <main class="card">
       <header class="header">
@@ -300,10 +278,6 @@
             <div class="scan-reticle-inner"><div class="scan-laser"></div></div>
           </div>
         </div>
-        <div id="alarm-active-slot" class="alarm-active-slot">
-          <div id="alarm-student-name" class="alarm-student-name"></div>
-          <div class="alarm-status-text">تم المسح بنجاح</div>
-        </div>
         <button id="btn-att-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
         <div id="att-logs" class="logs"></div>
       </section>
@@ -314,7 +288,7 @@
 
   <section id="file-page" class="file-page">
     <header class="topbar">
-      <strong>وديعة وديعة</strong>
+      <span></span>
       <button id="btn-back-files" class="btn" type="button">رجوع</button>
     </header>
     <div class="scroll">
@@ -393,38 +367,17 @@
               <span class="owner-tag father">المنزل</span>
             </a>
 
-            <button id="c-remedial" class="contact-tile" type="button">
+            <a id="c-remedial" class="contact-tile">
               <svg class="contact-svg" viewBox="0 0 24 24" fill="#e39e2b"><path d="M12 2 1 7l11 5 9-4.09V17h2V7L12 2zm0 12.18L4.74 10.9v4.6c0 2.5 3.25 4.5 7.26 4.5s7.26-2 7.26-4.5v-4.6L12 14.18z"/></svg>
               <span class="contact-tile-title">الاستدراك</span>
               <span class="owner-tag remedial">ملف</span>
-            </button>
+            </a>
           </div>
           <div id="c-home-address" class="home-address-bar"></div>
         </div>
       </div>
     </div>
   </section>
-
-  <div id="report-modal" class="modal" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2 id="report-modal-title" style="margin:0;font-size:16px;color:var(--navy);">إرسال ملف استدراك</h2>
-        <button id="btn-close-report" class="btn" type="button">إغلاق</button>
-      </div>
-      <form id="form-report">
-        <div class="f">
-          <label for="rep-subject">المادة / المحور الاستدراكي</label>
-          <input id="rep-subject" type="text" placeholder="مثال: الرياضيات — الكسور" />
-        </div>
-        <div class="f">
-          <label for="rep-note">ملاحظة لولي الأمر</label>
-          <textarea id="rep-note" rows="4" required placeholder="اكتب الملاحظة أو التوجيه..."></textarea>
-        </div>
-        <button class="btn amber" style="width:100%;" type="submit">إرسال إلى ولي الأمر والإدارة</button>
-      </form>
-      <div id="report-msg" class="feedback" style="margin-top:10px;"></div>
-    </div>
-  </div>
 
   <div id="auth-modal" class="modal" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -451,7 +404,7 @@
             <div class="profile-item"><span class="profile-label">اللقب</span><strong id="p-last" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">المستوى الدراسي</span><strong id="p-section" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">الصفة</span><strong id="p-role" class="profile-val">معلم</strong></div>
-            <div class="profile-item"><span class="profile-label">رقم المدرسة</span><strong id="p-school" class="profile-val" dir="ltr">—</strong></div>
+            <div class="profile-item"><span class="profile-label">المدرسة</span><strong id="p-school-name" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">PIN</span><strong id="p-pin" class="profile-val" dir="ltr">—</strong></div>
             <div class="profile-item"><span class="profile-label">رقم الهاتف</span><strong id="p-phone" class="profile-val" dir="ltr">—</strong></div>
             <div class="profile-item"><span class="profile-label">الواتساب</span><strong id="p-whatsapp" class="profile-val" dir="ltr">—</strong></div>
@@ -470,7 +423,8 @@
         </div>
 
         <div id="account-settings-panel" class="settings-box hidden">
-          <div class="f"><label for="e-school">رقم المدرسة</label><input id="e-school" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
+          <div class="f"><label for="e-school-name">اسم المدرسة</label><input id="e-school-name" type="text" required /></div>
+          <div class="f"><label for="e-school">رقم المدرسة (للمطابقة)</label><input id="e-school" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
           <div class="f"><label for="e-pin">PIN</label><input id="e-pin" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
           <div class="role-row">
             <button id="btn-edit-role-male" type="button" class="role-btn active">معلم</button>
@@ -526,7 +480,8 @@
               <option value="السنة الخامسة">السنة الخامسة</option>
             </select>
           </div>
-          <div class="f"><label>رقم المدرسة</label><input id="r-school" type="number" min="1" step="1" inputmode="numeric" required /></div>
+          <div class="f"><label>اسم المدرسة</label><input id="r-school-name" type="text" required /></div>
+          <div class="f"><label>رقم المدرسة (للمطابقة)</label><input id="r-school" type="number" min="1" step="1" inputmode="numeric" required /></div>
           <div class="f"><label>البريد الإلكتروني</label><input id="r-email" type="email" required /></div>
           <div class="f"><label>كلمة المرور</label><input id="r-pass" type="password" minlength="6" required /></div>
           <button class="btn teal" style="width:100%;" type="submit">إنشاء الحساب</button>
@@ -589,7 +544,6 @@
     let unsubTeacher = null;
     let resendCooldownTimer = null;
     let summaryCheckTimer = null;
-    let alarmClearTimer = null;
     let teacher = {
       email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
       phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
@@ -609,8 +563,6 @@
 
     const feedbackEl = document.getElementById("feedback");
     const authModal = document.getElementById("auth-modal");
-    const reportModal = document.getElementById("report-modal");
-    const greenFlash = document.getElementById("green-flash");
 
     const cleanDigits = (v) => String(v || "").replace(/[^0-9]/g, "");
     const cleanPhone = (v) => String(v || "").replace(/[^+\d]/g, "");
@@ -654,28 +606,6 @@
       el.textContent = msg;
       el.className = `feedback ${isErr ? "err" : "ok"}`;
     }
-    function showReportMsg(msg, isErr = false) {
-      const el = document.getElementById("report-msg");
-      el.textContent = msg;
-      el.className = `feedback ${isErr ? "err" : "ok"}`;
-    }
-    function flashGreen(boxEl) {
-      greenFlash.classList.add("show");
-      boxEl?.classList.add("flash");
-      setTimeout(() => { greenFlash.classList.remove("show"); boxEl?.classList.remove("flash"); }, 180);
-    }
-
-    function showAlarmStudentSuccess(studentName) {
-      const slot = document.getElementById("alarm-active-slot");
-      const nameEl = document.getElementById("alarm-student-name");
-      nameEl.textContent = studentName;
-      slot.classList.add("show");
-      clearTimeout(alarmClearTimer);
-      alarmClearTimer = setTimeout(() => {
-        slot.classList.remove("show");
-        nameEl.textContent = "";
-      }, 1800);
-    }
 
     function startResendCooldown(seconds = 60) {
       const btn = document.getElementById("btn-resend-verify");
@@ -696,25 +626,41 @@
       }, 1000);
     }
 
+    function getTeacherTitle() {
+      return teacher.gender === "female" ? "معلمة" : "معلم";
+    }
     function getTeacherFullName() {
       return [teacher.firstName, teacher.lastName].filter(Boolean).join(" ").trim() || "معلم";
     }
-
-    function getSchoolSubjectLabel(schoolNum) {
+    function getSchoolLabel(schoolNum) {
       const sName = String(teacher.schoolName || "").trim();
-      if (sName) return sName;
-      return schoolNum ? `مدرسة ${schoolNum}` : "وديعة";
+      if (sName) return `المدرسة: ${sName}`;
+      return schoolNum ? `المدرسة: ${schoolNum}` : "المدرسة: وديعة";
     }
 
-    function buildMailtoHref(toEmail, schoolNum) {
-      const subject = encodeURIComponent(getSchoolSubjectLabel(schoolNum));
-      const ccVal = [getTeacherFullName(), teacher.email].filter(Boolean).join(" <").concat(teacher.email ? ">" : "");
-      const params = [];
-      if (ccVal) params.push(`cc=${encodeURIComponent(ccVal)}`);
-      params.push(`subject=${subject}`);
-      params.push(`body=`);
+    /* cc يحتوي على اسم ولقب المعلم فقط دون إيميل */
+    function buildMailtoHref(toEmail, schoolNum, bodyText = "") {
+      const subject = encodeURIComponent(getSchoolLabel(schoolNum));
+      const ccName = getTeacherFullName();
+      const params = [
+        `cc=${encodeURIComponent(ccName)}`,
+        `subject=${subject}`,
+        `body=${encodeURIComponent(bodyText)}`
+      ];
       const recipient = isValidEmail(toEmail) ? toEmail.trim() : "";
       return `mailto:${recipient}?${params.join("&")}`;
+    }
+
+    function buildRemedialMailtoHref(ctx) {
+      const firstLine = `${getTeacherTitle()} ${getTeacherFullName()}`;
+      const bodyLines = [
+        firstLine,
+        `الاسم: ${ctx.firstName || "—"}`,
+        `اللقب: ${ctx.lastName || "—"}`,
+        `المستوى الدراسي: ${ctx.section || teacher.section || "—"}`,
+        `رسالة الاستدراك: نُعلمكم بضرورة متابعة التلميذ في حصص الاستدراك لتدارك النقائص المسجلة.`
+      ];
+      return buildMailtoHref(ctx.guardianEmail, ctx.schoolNum, bodyLines.join("\n"));
     }
 
     function syncScannerButtons() {
@@ -817,7 +763,7 @@
       ).trim();
     }
 
-    function renderAuthorizedAndContact(docData, payload, schoolNum) {
+    function renderAuthorizedAndContact(docData, payload, schoolNum, ctx) {
       const grid = document.getElementById("f-authorized-grid");
       grid.innerHTML = "";
 
@@ -868,8 +814,9 @@
 
       configureTileLink(document.getElementById("c-phone"), phoneRaw ? `tel:${cleanPhone(phoneRaw)}` : "");
       configureTileLink(document.getElementById("c-whatsapp"), waRaw ? `https://wa.me/${cleanDigits(waRaw)}` : "");
-      configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, schoolNum));
+      configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, schoolNum, ""));
       configureTileLink(document.getElementById("c-maps"), mapsUrl);
+      configureTileLink(document.getElementById("c-remedial"), buildRemedialMailtoHref(ctx));
 
       const addrEl = document.getElementById("c-home-address");
       addrEl.textContent = manualAddress ? `عنوان المنزل: ${manualAddress}` : "";
@@ -895,6 +842,7 @@
       document.getElementById("e-phone").value = teacher.phone || "";
       document.getElementById("e-whatsapp").value = teacher.whatsapp || "";
       document.getElementById("e-section").value = teacher.section || "تحضيري";
+      document.getElementById("e-school-name").value = teacher.schoolName || "";
       document.getElementById("e-school").value = teacher.schoolNum ? String(teacher.schoolNum) : "";
       document.getElementById("e-pin").value = teacher.pin || "";
     }
@@ -913,7 +861,7 @@
       document.getElementById("p-first").textContent = teacher.firstName || "—";
       document.getElementById("p-last").textContent = teacher.lastName || "—";
       document.getElementById("p-section").textContent = teacher.section || "—";
-      document.getElementById("p-school").textContent = teacher.schoolNum ? String(teacher.schoolNum) : "—";
+      document.getElementById("p-school-name").textContent = teacher.schoolName || "—";
       document.getElementById("p-pin").textContent = teacher.pin || "—";
       document.getElementById("p-phone").textContent = teacher.phone || "—";
       document.getElementById("p-whatsapp").textContent = teacher.whatsapp || "—";
@@ -1228,9 +1176,13 @@
       const dob = docData.dob || docData.birthDate || "—";
       const fullName = `${firstName} ${lastName}`.trim() || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || docData.schoolNum || teacher.schoolNum);
+      const section = docData.section || teacher.section || "—";
 
-      activeStudentContext = {
+      const ctx = {
         docId: docData.id || payload.i || "",
+        firstName,
+        lastName,
+        section,
         fullName,
         schoolNum,
         studentNum: normalizeStudentNo(payload.n || docData.studentNum),
@@ -1238,6 +1190,7 @@
         guardianPhone: resolveGuardianPhone(docData, payload),
         guardianWhatsapp: resolveGuardianWhatsapp(docData, payload)
       };
+      activeStudentContext = ctx;
 
       document.getElementById("f-first-name").textContent = firstName;
       document.getElementById("f-last-name").textContent = lastName;
@@ -1257,75 +1210,11 @@
       document.getElementById("f-psych").textContent = docData.psychNotes || docData.psychologicalNote || docData.psychNote || "—";
       document.getElementById("f-sensory").textContent = docData.sensoryAbilities || docData.sensoryNote || "—";
 
-      renderAuthorizedAndContact(docData, payload, schoolNum);
+      renderAuthorizedAndContact(docData, payload, schoolNum, ctx);
 
       document.getElementById("main-screen").classList.add("hidden");
       document.getElementById("file-page").classList.add("active");
     }
-
-    document.getElementById("c-remedial").addEventListener("click", () => {
-      document.getElementById("report-modal-title").textContent = "إرسال ملف استدراك";
-      document.getElementById("report-msg").className = "feedback";
-      reportModal.classList.add("open");
-    });
-    document.getElementById("btn-close-report").addEventListener("click", () => reportModal.classList.remove("open"));
-
-    document.getElementById("form-report").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!currentUser || !activeStudentContext) return;
-      const guardianEmail = activeStudentContext.guardianEmail;
-      const subject = document.getElementById("rep-subject").value.trim();
-      const note = document.getElementById("rep-note").value.trim();
-      const dt = formatDateTimeExact(new Date());
-      const schoolNum = parseSchoolNum(activeStudentContext.schoolNum || teacher.schoolNum);
-
-      try {
-        const reportRef = doc(collection(db, "teacher_reports"));
-        await setDoc(reportRef, {
-          teacherUid: currentUser.uid,
-          teacherEmail: teacher.email,
-          teacherName: getTeacherFullName(),
-          teacherPhone: teacher.phone || "",
-          teacherWhatsapp: teacher.whatsapp || "",
-          schoolNum,
-          schoolName: teacher.schoolName || "",
-          studentNum: activeStudentContext.studentNum || "",
-          studentName: activeStudentContext.fullName,
-          guardianEmail,
-          guardianPhone: activeStudentContext.guardianPhone || "",
-          guardianWhatsapp: activeStudentContext.guardianWhatsapp || "",
-          kind: "remedial",
-          subject,
-          note,
-          createdAt: serverTimestamp()
-        });
-
-        const notifRef = doc(collection(db, "notification_requests"));
-        await setDoc(notifRef, {
-          type: "remedial",
-          target: "parent_and_admin",
-          schoolNum,
-          schoolName: teacher.schoolName || "",
-          teacherUid: currentUser.uid,
-          teacherName: getTeacherFullName(),
-          teacherPhone: teacher.phone || "",
-          teacherWhatsapp: teacher.whatsapp || "",
-          studentNum: activeStudentContext.studentNum || "",
-          studentName: activeStudentContext.fullName,
-          guardianEmail,
-          guardianPhone: activeStudentContext.guardianPhone || "",
-          guardianWhatsapp: activeStudentContext.guardianWhatsapp || "",
-          title: "استدراك",
-          message: [subject ? `المادة: ${subject}` : "", note, dt.full].filter(Boolean).join(" | "),
-          createdAt: serverTimestamp()
-        });
-
-        showReportMsg("تم إرسال ملف الاستدراك إلى حساب ولي الأمر وإدارة المدرسة.");
-        document.getElementById("form-report").reset();
-      } catch (err) {
-        showReportMsg(`تعذر إرسال التقرير (${err?.code || err?.message || "error"}).`, true);
-      }
-    });
 
     async function resolveFourScanCycleAction(schoolNum, studentKey, dayKey, timeStr) {
       const sKey = schoolNum ?? "0";
@@ -1340,7 +1229,7 @@
       const nextCount = scanCount + 1;
 
       await setDoc(stateRef, {
-        schoolNum,
+        المدرسة: getSchoolLabel(schoolNum),
         studentKey,
         dayKey,
         scanCount: nextCount,
@@ -1360,7 +1249,7 @@
         date: dayKey,
         dayKey,
         studentName: fullName,
-        schoolNum,
+        المدرسة: getSchoolLabel(schoolNum),
         teacherUid: currentUser.uid,
         teacherName: getTeacherFullName(),
         teacherPin: normalizePin(teacher.pin),
@@ -1394,6 +1283,7 @@
       const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
         || student.studentName || student.name || payload.t || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || student.schoolNum || teacher.schoolNum);
+      const schoolLabel = getSchoolLabel(schoolNum);
       const studentNum = normalizeStudentNo(payload.n || student.studentNum);
       const studentDocId = student.id || payload.i || "";
       const studentKey = String(studentNum || studentDocId || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -1413,8 +1303,7 @@
         teacherName: getTeacherFullName(),
         teacherPhone: teacher.phone || "",
         teacherWhatsapp: teacher.whatsapp || "",
-        schoolNum,
-        schoolName: teacher.schoolName || "",
+        المدرسة: schoolLabel,
         studentUid: studentDocId,
         studentNum,
         studentName: fullName,
@@ -1443,8 +1332,7 @@
       await setDoc(notifRef, {
         type: "attendance",
         target: "parent_and_admin",
-        schoolNum,
-        schoolName: teacher.schoolName || "",
+        المدرسة: schoolLabel,
         teacherUid: currentUser.uid,
         teacherName: getTeacherFullName(),
         teacherPhone: teacher.phone || "",
@@ -1467,9 +1355,7 @@
         createdAt: serverTimestamp()
       }, { merge: true }).catch(() => {});
 
-      flashGreen(document.getElementById("att-cam-box"));
-      showAlarmStudentSuccess(fullName);
-      showFeedback(`${stage.fullLabel} — ${fullName} (${dt.timeStr}) • تم المسح بنجاح`, "ok");
+      showFeedback(`${stage.fullLabel} — ${fullName} (${dt.timeStr})`, "ok");
 
       const logsEl = document.getElementById("att-logs");
       const row = document.createElement("div");
@@ -1478,7 +1364,7 @@
         <div>
           <strong>${fullName}</strong>
           <div style="color:var(--muted);font-size:11px;">${stage.fullLabel}: ${dt.timeStr} • ${dayKey}</div>
-          <div style="color:var(--muted);font-size:10.5px;">رقم ${studentNum || "—"} • مدرسة ${schoolNum ?? "—"}</div>
+          <div style="color:var(--muted);font-size:10.5px;">رقم ${studentNum || "—"} • ${schoolLabel}</div>
         </div>
         <div class="log-badges">
           <span class="badge ${stage.kind}">${stage.shortLabel}</span>
@@ -1495,6 +1381,7 @@
 
       const dayKey = getDayKey(now);
       const schoolNum = parseSchoolNum(teacher.schoolNum);
+      const schoolLabel = getSchoolLabel(schoolNum);
       const summaryId = `summary_${schoolNum}_${dayKey}`;
       const summaryRef = doc(db, "attendance_daily_summaries", summaryId);
       const existing = await getDoc(summaryRef).catch(() => null);
@@ -1520,7 +1407,7 @@
 
       const dt = formatDateTimeExact(now);
       await setDoc(summaryRef, {
-        schoolNum,
+        المدرسة: schoolLabel,
         teacherUid: currentUser.uid,
         teacherName: getTeacherFullName(),
         dayKey,
@@ -1537,7 +1424,7 @@
       await setDoc(doc(db, "notification_requests", summaryId), {
         type: "daily_summary_1800",
         target: "school_admin",
-        schoolNum,
+        المدرسة: schoolLabel,
         teacherUid: currentUser.uid,
         teacherName: getTeacherFullName(),
         dayKey,
@@ -1549,7 +1436,7 @@
       }, { merge: true }).catch(() => {});
     }
 
-    async function processDecodedRaw(raw, isAttendance, boxEl) {
+    async function processDecodedRaw(raw, isAttendance) {
       const payload = await decodeGeneratorPayload(raw);
       if (!payload) {
         showFeedback("تعذر فك تشفير البطاقة.", "err");
@@ -1565,7 +1452,6 @@
         return false;
       }
       const docData = await lookupStudent(payload);
-      flashGreen(boxEl);
       openFileReader(raw, payload, docData);
       return true;
     }
@@ -1647,7 +1533,7 @@
               if (isAttendance) seenScans.set(raw, now);
               busy = true;
               try {
-                const ok = await processDecodedRaw(raw, isAttendance, box);
+                const ok = await processDecodedRaw(raw, isAttendance);
                 if (ok && !isAttendance) return;
               } finally { busy = false; }
             }
@@ -1822,6 +1708,7 @@
     document.getElementById("form-signup").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("r-email").value.trim().toLowerCase();
+      const schoolName = document.getElementById("r-school-name").value.trim();
       const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
       const firstName = document.getElementById("r-first").value.trim();
       const lastName = document.getElementById("r-last").value.trim();
@@ -1856,6 +1743,8 @@
           gender,
           role: "teacher",
           appRole: "teacher",
+          schoolName,
+          المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${schoolNum}`,
           schoolNum,
           pin,
           updatedAt: Date.now()
@@ -1866,6 +1755,8 @@
           email,
           phone,
           whatsapp,
+          schoolName,
+          المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${schoolNum}`,
           schoolNum,
           pin,
           gender,
@@ -1896,6 +1787,7 @@
       const whatsapp = cleanPhone(document.getElementById("e-whatsapp").value);
       const section = document.getElementById("e-section").value;
       const gender = document.getElementById("e-role").value === "female" ? "female" : "male";
+      const schoolName = document.getElementById("e-school-name").value.trim();
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
 
@@ -1924,6 +1816,8 @@
         gender,
         role: "teacher",
         appRole: "teacher",
+        schoolName,
+        المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${claim.schoolNum}`,
         schoolNum: claim.schoolNum,
         pin: claim.pin,
         updatedAt: Date.now()
@@ -1934,6 +1828,8 @@
           await setDoc(doc(db, "account_directory", normalizeEmailKey(payload.email)), {
             phone,
             whatsapp,
+            schoolName,
+            المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${claim.schoolNum}`,
             schoolNum: claim.schoolNum,
             pin: claim.pin,
             gender,
