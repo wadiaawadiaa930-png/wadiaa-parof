@@ -57,24 +57,14 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
-    /* إطار ماسح وسطي ثابت واحد بدون مربع صغير أو ليزر */
+    /* مسح كامل مساحة الكاميرا بدون إطارات مقيّدة */
     .cam-box {
-      position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px;
-      background: #071f36; border: 2.5px solid var(--amber); overflow: hidden; margin-bottom: 10px;
+      position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 270px;
+      border-radius: 18px; background: #071f36; border: 2.5px solid var(--amber);
+      overflow: hidden; margin-bottom: 10px;
     }
     .cam-box.live { border-color: var(--teal); }
     video { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-    .scan-overlay {
-      position: absolute; inset: 0; pointer-events: none;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .scan-reticle-center {
-      position: relative; width: 68%; aspect-ratio: 1 / 1;
-      border: 2.5px solid rgba(255, 255, 255, 0.85);
-      border-radius: 18px;
-      box-shadow: 0 0 0 999px rgba(7, 31, 54, 0.22);
-    }
 
     .btn {
       padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: #fff;
@@ -249,21 +239,15 @@
       <section id="panel-files" class="panel active">
         <div id="files-cam-box" class="cam-box">
           <video id="files-video" playsinline muted></video>
-          <div class="scan-overlay">
-            <div class="scan-reticle-center"></div>
-          </div>
         </div>
-        <button id="btn-files-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
+        <button id="btn-files-scanner" class="btn teal btn-full-scanner" type="button">اضغط لتشغيل الكاميرا والماسح</button>
       </section>
 
       <section id="panel-attendance" class="panel">
         <div id="att-cam-box" class="cam-box">
           <video id="att-video" playsinline muted></video>
-          <div class="scan-overlay">
-            <div class="scan-reticle-center"></div>
-          </div>
         </div>
-        <button id="btn-att-scanner" class="btn primary btn-full-scanner" type="button">الماسح</button>
+        <button id="btn-att-scanner" class="btn teal btn-full-scanner" type="button">اضغط لتشغيل الكاميرا والماسح</button>
         <div id="att-logs" class="logs"></div>
       </section>
 
@@ -524,8 +508,6 @@
       { key: "exit_evening",  field: "eveningExitTime",  parentField: "eveningOut", kind: "exit",  shortLabel: "خروج مساء", fullLabel: "خروج المساء" }
     ];
 
-    const DUPLICATE_LOCK_MS = 12000;
-
     let currentUser = null;
     let unsubTeacher = null;
     let resendCooldownTimer = null;
@@ -541,7 +523,7 @@
     let scanRafId = null;
     let scanning = false;
     let busy = false;
-    const seenScans = new Map();
+    let lastAlarmCardKey = localStorage.getItem("wadiaa_last_alarm_card_key") || "";
     const schoolNameCache = new Map();
     const keyCache = new Map();
     const generatorKeyCache = new Map();
@@ -623,41 +605,19 @@
     async function resolveSchoolNameFromFirebase(schoolNum) {
       const sNum = parseSchoolNum(schoolNum);
       if (sNum && schoolNameCache.has(sNum)) return schoolNameCache.get(sNum);
-
       if (sNum && parseSchoolNum(teacher.schoolNum) === sNum && teacher.schoolName) {
         schoolNameCache.set(sNum, teacher.schoolName);
         return teacher.schoolName;
       }
-
       if (sNum) {
         try {
           const schoolSnap = await getDoc(doc(db, SCHOOLS_COLLECTION, String(sNum)));
           if (schoolSnap.exists()) {
-            const sd = schoolSnap.data() || {};
-            const name = String(sd.schoolName || sd.name || sd.title || "").trim();
-            if (name) {
-              schoolNameCache.set(sNum, name);
-              return name;
-            }
+            const name = String((schoolSnap.data() || {}).schoolName || "").trim();
+            if (name) { schoolNameCache.set(sNum, name); return name; }
           }
         } catch (_) {}
-
-        for (const sVal of [sNum, String(sNum)]) {
-          try {
-            const q = query(collection(db, TEACHERS_COLLECTION), where("schoolNum", "==", sVal), limit(1));
-            const snap = await getDocs(q);
-            if (!snap.empty) {
-              const td = snap.docs[0].data() || {};
-              const name = String(td.schoolName || td.school || "").trim();
-              if (name) {
-                schoolNameCache.set(sNum, name);
-                return name;
-              }
-            }
-          } catch (_) {}
-        }
       }
-
       return String(teacher.schoolName || "").trim() || (sNum ? String(sNum) : "وديعة");
     }
 
@@ -670,11 +630,7 @@
     function buildMailtoHref(toEmail, schoolLabel, bodyText = "") {
       const subject = encodeURIComponent(schoolLabel);
       const ccName = getTeacherFullName();
-      const params = [
-        `cc=${encodeURIComponent(ccName)}`,
-        `subject=${subject}`,
-        `body=${encodeURIComponent(bodyText)}`
-      ];
+      const params = [`cc=${encodeURIComponent(ccName)}`, `subject=${subject}`, `body=${encodeURIComponent(bodyText)}`];
       const recipient = isValidEmail(toEmail) ? toEmail.trim() : "";
       return `mailto:${recipient}?${params.join("&")}`;
     }
@@ -687,10 +643,7 @@
       const firstLine = `${getTeacherTitle()} ${getTeacherFullName()}`;
       const section = ctx.section || teacher.section || "—";
       return [
-        firstLine,
-        "",
-        `المستوى الدراسي: ${section}`,
-        "",
+        firstLine, "", `المستوى الدراسي: ${section}`, "",
         "نُعلمكم بضرورة متابعة التلميذ في حصص الاستدراك لتدارك النقائص المسجلة."
       ].join("\n");
     }
@@ -700,7 +653,6 @@
       const resolvedSchoolName = await resolveSchoolNameFromFirebase(schoolNum);
       const schoolLabel = getSchoolLabel(schoolNum, resolvedSchoolName);
       const guardianEmail = ctx.guardianEmail || resolveGuardianEmail(docData, payload);
-
       configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, schoolLabel, buildGmailComposeBody()));
       configureTileLink(document.getElementById("c-remedial"), buildMailtoHref(guardianEmail, schoolLabel, buildRemedialComposeBody(ctx)));
     }
@@ -711,13 +663,13 @@
       const filesActive = scanning && activeMode === "files";
       const attActive = scanning && activeMode === "att";
 
-      filesBtn.textContent = filesActive ? "إغلاق الماسح" : "الماسح";
+      filesBtn.textContent = filesActive ? "إغلاق الماسح" : "اضغط لتشغيل الكاميرا والماسح";
       filesBtn.classList.toggle("danger", filesActive);
-      filesBtn.classList.toggle("primary", !filesActive);
+      filesBtn.classList.toggle("teal", !filesActive);
 
-      attBtn.textContent = attActive ? "إغلاق الماسح" : "الماسح";
+      attBtn.textContent = attActive ? "إغلاق الماسح" : "اضغط لتشغيل الكاميرا والماسح";
       attBtn.classList.toggle("danger", attActive);
-      attBtn.classList.toggle("primary", !attActive);
+      attBtn.classList.toggle("teal", !attActive);
     }
 
     function parseBirthDate(dobStr) {
@@ -739,29 +691,15 @@
       let years = now.getFullYear() - birth.getFullYear();
       let months = now.getMonth() - birth.getMonth();
       let days = now.getDate() - birth.getDate();
-      if (days < 0) {
-        const prevMonthDays = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
-        days += prevMonthDays;
-        months -= 1;
-      }
-      if (months < 0) {
-        months += 12;
-        years -= 1;
-      }
+      if (days < 0) { days += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); months -= 1; }
+      if (months < 0) { months += 12; years -= 1; }
       return `${years} سنة، ${months} شهر، ${days} يوم`;
     }
 
     function configureTileLink(el, href) {
       if (!el) return;
-      if (href) {
-        el.href = href;
-        el.classList.remove("disabled");
-        el.removeAttribute("aria-disabled");
-      } else {
-        el.removeAttribute("href");
-        el.classList.add("disabled");
-        el.setAttribute("aria-disabled", "true");
-      }
+      if (href) { el.href = href; el.classList.remove("disabled"); el.removeAttribute("aria-disabled"); }
+      else { el.removeAttribute("href"); el.classList.add("disabled"); el.setAttribute("aria-disabled", "true"); }
     }
 
     function setOwnerTag(el, owner = "father", fallbackLabel = "أب") {
@@ -773,13 +711,10 @@
     }
 
     function resolveGuardianEmail(student = {}, payload = {}) {
-      const authList = Array.isArray(student.authorizedPersons)
-        ? student.authorizedPersons
-        : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
-      const firstAuthEmail = authList[0]?.email || "";
+      const authList = Array.isArray(student.authorizedPersons) ? student.authorizedPersons : [];
       const candidates = [
         payload.e, payload.email, payload.guardianEmail,
-        student.guardianEmail, student.email, student.parentEmail, student.fatherEmail, firstAuthEmail
+        student.guardianEmail, student.email, student.parentEmail, authList[0]?.email
       ];
       for (const c of candidates) {
         const trimmed = String(c || "").trim();
@@ -789,9 +724,7 @@
     }
 
     function resolveGuardianPhone(student = {}, payload = {}) {
-      const authList = Array.isArray(student.authorizedPersons)
-        ? student.authorizedPersons
-        : (Array.isArray(student.authorizedPeople) ? student.authorizedPeople : []);
+      const authList = Array.isArray(student.authorizedPersons) ? student.authorizedPersons : [];
       return String(
         student.phone || student.fatherPhone || student.guardianPhone || student.parentPhone
         || authList[0]?.phone || student.motherPhone || payload.ph || ""
@@ -808,38 +741,17 @@
     function renderAuthorizedAndContact(docData, payload, schoolNum, ctx) {
       const grid = document.getElementById("f-authorized-grid");
       grid.innerHTML = "";
-
-      const list = Array.isArray(docData.authorizedPersons)
-        ? docData.authorizedPersons
-        : (Array.isArray(docData.authorizedPeople) ? docData.authorizedPeople : []);
-
-      const first = list[0] || {
-        relation: docData.authorized1Relation || "مخول 1",
-        fullName: docData.authorized1Name || docData.guardianName || docData.fatherName || "—",
-        nationalIdLast4: docData.authorized1Id || docData.studentNumber || docData.studentNum || payload.n || "----",
-        phone: docData.authorized1Phone || docData.guardianPhone || docData.fatherPhone || "",
-        email: docData.authorized1Email || docData.guardianEmail || docData.email || payload.e || ""
-      };
-      const second = list[1] || {
-        relation: docData.authorized2Relation || "مخول 2",
-        fullName: docData.authorized2Name || docData.motherName || "—",
-        nationalIdLast4: docData.authorized2Id || "----",
-        phone: docData.authorized2Phone || docData.motherPhone || "",
-        email: docData.authorized2Email || ""
-      };
+      const list = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
+      const first = list[0] || { relation: "مخول 1", fullName: docData.fatherName || "—", nationalIdLast4: payload.n || "----", phone: docData.fatherPhone || "" };
+      const second = list[1] || { relation: "مخول 2", fullName: docData.motherName || "—", nationalIdLast4: "----", phone: docData.motherPhone || "" };
 
       [first, second].forEach((person, idx) => {
         const pHref = cleanPhone(person.phone);
         const card = document.createElement("a");
         card.className = `auth-person-tile${pHref ? "" : " disabled"}`;
         if (pHref) card.href = `tel:${pHref}`;
-        else card.setAttribute("aria-disabled", "true");
-        const nid = String(person.nationalIdLast4 || person.id || "").replace(/\D/g, "").slice(0, 4) || "----";
-        card.innerHTML = `
-          <span class="auth-rel-pill">${person.relation || `مخول ${idx + 1}`}</span>
-          <strong class="auth-person-name">${person.fullName || person.name || "—"}</strong>
-          <span class="auth-person-id">ID: ${nid}</span>
-        `;
+        const nid = String(person.nationalIdLast4 || "").replace(/\D/g, "").slice(0, 4) || "----";
+        card.innerHTML = `<span class="auth-rel-pill">${person.relation || `مخول ${idx + 1}`}</span><strong class="auth-person-name">${person.fullName || "—"}</strong><span class="auth-person-id">ID: ${nid}</span>`;
         grid.appendChild(card);
       });
 
@@ -847,7 +759,7 @@
       const waRaw = resolveGuardianWhatsapp(docData, payload) || teacher.whatsapp || phoneRaw;
       const guardianEmail = resolveGuardianEmail(docData, payload);
       const manualAddress = String(docData.manualAddress || docData.homeAddress || "").trim();
-      const mapsUrl = String(docData.homeMaps || docData.googleMapsUrl || docData.mapsUrl || "").trim()
+      const mapsUrl = String(docData.homeMaps || "").trim()
         || (manualAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(manualAddress)}` : "");
 
       setOwnerTag(document.getElementById("c-phone-sub"), docData.phoneOwner || "father", "أب");
@@ -856,16 +768,12 @@
 
       configureTileLink(document.getElementById("c-phone"), phoneRaw ? `tel:${cleanPhone(phoneRaw)}` : "");
       configureTileLink(document.getElementById("c-whatsapp"), waRaw ? `https://wa.me/${cleanDigits(waRaw)}` : "");
-
       const initialSchoolLabel = getSchoolLabel(schoolNum);
       configureTileLink(document.getElementById("c-gmail"), buildMailtoHref(guardianEmail, initialSchoolLabel, buildGmailComposeBody()));
       configureTileLink(document.getElementById("c-remedial"), buildMailtoHref(guardianEmail, initialSchoolLabel, buildRemedialComposeBody(ctx)));
       configureTileLink(document.getElementById("c-maps"), mapsUrl);
-
       refreshContactMailLinks(ctx, docData, payload).catch(() => {});
-
-      const addrEl = document.getElementById("c-home-address");
-      addrEl.textContent = manualAddress ? `عنوان المنزل: ${manualAddress}` : "";
+      document.getElementById("c-home-address").textContent = manualAddress ? `عنوان المنزل: ${manualAddress}` : "";
     }
 
     function applyDynamicRoleBranding() {
@@ -949,8 +857,7 @@
           pSnap = await tx.get(pRef);
         }
         const fRef = doc(db, "freed_pins", pinKey(sNum, pin));
-        const fSnap = await tx.get(fRef);
-        if (fSnap.exists()) tx.delete(fRef);
+        if ((await tx.get(fRef)).exists()) tx.delete(fRef);
         tx.set(counterRef, { schoolNum: sNum, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
         tx.set(pRef, { uid, pin, schoolNum: sNum, createdAt: Date.now() }, { merge: true });
         return pin;
@@ -972,26 +879,17 @@
       try {
         await runTransaction(db, async (tx) => {
           const [pSnap, fSnap] = await Promise.all([tx.get(targetRef), tx.get(freedRef)]);
-          if (pSnap.exists() && pSnap.data().uid !== uid) {
-            throw new Error("PIN_TAKEN");
-          }
-          if (fSnap.exists()) {
-            tx.delete(freedRef);
-          }
+          if (pSnap.exists() && pSnap.data().uid !== uid) throw new Error("PIN_TAKEN");
+          if (fSnap.exists()) tx.delete(freedRef);
           if (changed) {
-            const oldPinRef = doc(db, "pins", pinKey(prevNum, prevPinClean));
-            const oldFreedRef = doc(db, "freed_pins", pinKey(prevNum, prevPinClean));
-            tx.delete(oldPinRef);
-            tx.set(oldFreedRef, { schoolNum: prevNum, pin: prevPinClean, previousOwnerUid: uid, freedAt: Date.now() }, { merge: true });
+            tx.delete(doc(db, "pins", pinKey(prevNum, prevPinClean)));
+            tx.set(doc(db, "freed_pins", pinKey(prevNum, prevPinClean)), { schoolNum: prevNum, pin: prevPinClean, previousOwnerUid: uid, freedAt: Date.now() }, { merge: true });
           }
           tx.set(targetRef, { uid, pin: pClean, schoolNum: sNum, updatedAt: Date.now() }, { merge: true });
         });
         return { ok: true, schoolNum: sNum, pin: pClean };
       } catch (err) {
-        if (err?.message === "PIN_TAKEN") {
-          return { ok: false, error: "رقم PIN محجوز مسبقاً في هذه المدرسة." };
-        }
-        return { ok: false, error: `تعذر التحقق من رقم PIN (${err?.code || err?.message || "error"}).` };
+        return { ok: false, error: err?.message === "PIN_TAKEN" ? "رقم PIN محجوز مسبقاً في هذه المدرسة." : "تعذر التحقق من رقم PIN." };
       }
     }
 
@@ -1000,42 +898,18 @@
       const cacheKey = `${s}|${keyScope}|${iterations}`;
       if (keyCache.has(cacheKey)) return keyCache.get(cacheKey);
       const enc = new TextEncoder();
-      const baseKey = await crypto.subtle.importKey(
-        "raw",
-        enc.encode(`${CRYPTO_CFG.passphrase}|${s}|${String(keyScope || "admin")}`),
-        "PBKDF2",
-        false,
-        ["deriveKey"]
-      );
-      const key = await crypto.subtle.deriveKey(
-        { name: "PBKDF2", salt: enc.encode(CRYPTO_CFG.salt), iterations, hash: "SHA-256" },
-        baseKey,
-        { name: "AES-GCM", length: 256 },
-        false,
-        ["decrypt"]
-      );
+      const baseKey = await crypto.subtle.importKey("raw", enc.encode(`${CRYPTO_CFG.passphrase}|${s}|${String(keyScope || "admin")}`), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: enc.encode(CRYPTO_CFG.salt), iterations, hash: "SHA-256" }, baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
       keyCache.set(cacheKey, key);
       return key;
     }
 
     async function deriveGeneratorAesKey(email, schoolNum, pin1, studentNum, pin2) {
-      const material = [
-        CRYPTO_CFG.passphrase,
-        String(email || "").trim().toLowerCase(),
-        cleanDigits(schoolNum),
-        normalizePin(pin1),
-        normalizeStudentNo(studentNum),
-        normalizePin(pin2)
-      ].join("|");
+      const material = [CRYPTO_CFG.passphrase, String(email || "").trim().toLowerCase(), cleanDigits(schoolNum), normalizePin(pin1), normalizeStudentNo(studentNum), normalizePin(pin2)].join("|");
       if (generatorKeyCache.has(material)) return generatorKeyCache.get(material);
       const enc = new TextEncoder();
-      const baseKey = await crypto.subtle.importKey(
-        "raw", enc.encode(material), "PBKDF2", false, ["deriveKey"]
-      );
-      const key = await crypto.subtle.deriveKey(
-        { name: "PBKDF2", salt: enc.encode(CRYPTO_CFG.salt), iterations: 120000, hash: "SHA-256" },
-        baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
-      );
+      const baseKey = await crypto.subtle.importKey("raw", enc.encode(material), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: enc.encode(CRYPTO_CFG.salt), iterations: 120000, hash: "SHA-256" }, baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
       generatorKeyCache.set(material, key);
       return key;
     }
@@ -1044,39 +918,19 @@
       const sNum = parseSchoolNum(schoolNum);
       if (!sNum) return [];
       if (cachedStudentCandidates) return cachedStudentCandidates;
-
-      const candidates = [];
-      const seen = new Set();
-      const pushCand = (email, studentNum, pin2) => {
-        const e = String(email || "").trim().toLowerCase();
-        const n = normalizeStudentNo(studentNum);
-        const p2 = normalizePin(pin2);
-        const k = `${e}|${n}|${p2}`;
-        if (!seen.has(k)) {
-          seen.add(k);
-          candidates.push({ email: e, studentNum: n, pin2: p2 });
-        }
-      };
-
-      pushCand(teacher.email, "", "");
-      pushCand("", "", "");
-
+      const candidates = [{ email: String(teacher.email || "").trim().toLowerCase(), studentNum: "", pin2: "" }, { email: "", studentNum: "", pin2: "" }];
       for (const sVal of [sNum, String(sNum)]) {
         try {
-          const snap = await getDocs(
-            query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), limit(200))
-          );
+          const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), limit(200)));
           snap.forEach((d) => {
             const data = d.data() || {};
             const email = String(data.guardianEmail || data.parentEmail || data.email || "").trim().toLowerCase();
             const stNum = data.studentNumberFormatted || data.studentNumber || data.studentNum || "";
-            const p2 = data.teacherPin2 || data.pin2 || data.secondPin || "";
-            pushCand(email, stNum, p2);
-            pushCand(email, "", "");
+            const p2 = data.teacherPin2 || data.pin2 || "";
+            candidates.push({ email, studentNum: normalizeStudentNo(stNum), pin2: normalizePin(p2) });
           });
         } catch (_) {}
       }
-
       cachedStudentCandidates = candidates;
       return candidates;
     }
@@ -1097,16 +951,11 @@
 
     async function tryDecryptWithScopes(iv, cipher, schoolCandidates, scopes, iterationsList) {
       for (const s of schoolCandidates) {
-        if (!s) continue;
         for (const iters of iterationsList) {
           for (const sc of scopes) {
             try {
               const key = await deriveDecryptKey(s, sc, iters);
-              const plainBuf = await crypto.subtle.decrypt(
-                { name: "AES-GCM", iv, additionalData: iv },
-                key,
-                cipher
-              );
+              const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: iv }, key, cipher);
               const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
               if (parsed && typeof parsed === "object") return parsed;
             } catch (_) {}
@@ -1119,49 +968,28 @@
     async function decodeGeneratorPayload(raw) {
       const t = String(raw || "").trim();
       if (!t) return null;
-      if (t.startsWith("{")) {
-        try { return JSON.parse(t); } catch (_) { return null; }
-      }
+      if (t.startsWith("{")) { try { return JSON.parse(t); } catch (_) { return null; } }
       if (!t.startsWith(CRYPTO_CFG.header) || !crypto?.subtle) return null;
       const packed = digitsToPackedBytes(t);
       if (!packed) return null;
 
       const school = cleanDigits(teacher.schoolNum);
       const pin1 = normalizePin(teacher.pin);
-
       const candidates = await getStudentCandidatesForSchool(school);
       for (const c of candidates) {
         try {
           const key = await deriveGeneratorAesKey(c.email, school, pin1, c.studentNum, c.pin2);
-          const plainBuf = await crypto.subtle.decrypt(
-            { name: "AES-GCM", iv: packed.iv, additionalData: packed.iv },
-            key,
-            packed.cipher
-          );
+          const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.iv, additionalData: packed.iv }, key, packed.cipher);
           const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
           if (parsed && typeof parsed === "object") return parsed;
         } catch (_) {}
       }
-
-      const schoolCandidates = Array.from(new Set([school, ""].filter(Boolean)));
-      const primaryScopes = [];
-      if (school && pin1) {
-        primaryScopes.push(`${school}:${pin1}`, `${school}:${pin1}:`);
-        for (let n = 1; n <= 300; n++) primaryScopes.push(`${school}:${pin1}:${n}`);
-      }
-      const hitPrimary = await tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, primaryScopes, [120000]);
-      if (hitPrimary) return hitPrimary;
-
-      const fallbackScopes = [pin1, teacher.email, "admin"].filter(Boolean);
-      return tryDecryptWithScopes(packed.iv, packed.cipher, schoolCandidates, fallbackScopes, [120000, 60000]);
+      const scopes = [pin1, teacher.email, "admin"].filter(Boolean);
+      return tryDecryptWithScopes(packed.iv, packed.cipher, [school].filter(Boolean), scopes, [120000, 60000]);
     }
 
     function extractCardPins(payload = {}) {
-      const rawList = [
-        payload.p, payload.pin, payload.teacherPin,
-        payload.p2, payload.pin2, payload.secondPin,
-        ...(Array.isArray(payload.pins) ? payload.pins : [])
-      ];
+      const rawList = [payload.p, payload.pin, payload.teacherPin, payload.p2, payload.pin2, ...(Array.isArray(payload.pins) ? payload.pins : [])];
       return Array.from(new Set(rawList.map(normalizePin).filter(Boolean)));
     }
 
@@ -1170,14 +998,9 @@
       const cardPins = extractCardPins(payload);
       const teacherSchool = parseSchoolNum(teacher.schoolNum);
       const teacherPin = normalizePin(teacher.pin);
-
       if (!teacherSchool || !teacherPin) return { ok: false, reason: "بيانات المعلم غير مكتملة." };
-      if (cardSchool && cardSchool !== teacherSchool) {
-        return { ok: false, reason: `رقم المدرسة (${cardSchool}) لا يطابق مدرسة المعلم (${teacherSchool}).` };
-      }
-      if (cardPins.length && !cardPins.includes(teacherPin)) {
-        return { ok: false, reason: `رقم PIN (${cardPins.join(" / ")}) لا يطابق PIN المعلم (${teacherPin}).` };
-      }
+      if (cardSchool && cardSchool !== teacherSchool) return { ok: false, reason: `رقم المدرسة (${cardSchool}) لا يطابق مدرسة المعلم (${teacherSchool}).` };
+      if (cardPins.length && !cardPins.includes(teacherPin)) return { ok: false, reason: `رقم PIN (${cardPins.join(" / ")}) لا يطابق PIN المعلم (${teacherPin}).` };
       return { ok: true, matchedPin: teacherPin };
     }
 
@@ -1185,55 +1008,32 @@
       const schoolNum = parseSchoolNum(payload.s || payload.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || payload.studentNumber || payload.studentNum || "");
       const docId = String(payload.i || payload.docId || "").trim();
-
       if (docId) {
-        try {
-          const snap = await getDoc(doc(db, STUDENTS_COLLECTION, docId));
-          if (snap.exists()) return { id: snap.id, ...snap.data() };
-        } catch (_) {}
+        try { const snap = await getDoc(doc(db, STUDENTS_COLLECTION, docId)); if (snap.exists()) return { id: snap.id, ...snap.data() }; } catch (_) {}
       }
       if (schoolNum && studentNum) {
         for (const sVal of [schoolNum, String(schoolNum)]) {
           try {
-            const q = query(
-              collection(db, STUDENTS_COLLECTION),
-              where("schoolNum", "==", sVal),
-              where("studentNum", "==", studentNum),
-              limit(1)
-            );
-            const s = await getDocs(q);
-            if (!s.empty) return { id: s.docs[0].id, ...s.docs[0].data() };
+            const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), where("studentNum", "==", studentNum), limit(1)));
+            if (!snap.empty) return { id: snap.docs[0].id, ...snap.docs[0].data() };
           } catch (_) {}
         }
       }
-      return {
-        studentName: payload.t || payload.studentName || `تلميذ #${studentNum || "—"}`,
-        studentNum,
-        schoolNum,
-        guardianEmail: payload.e || payload.guardianEmail || payload.email || ""
-      };
+      return { studentName: payload.t || payload.studentName || `تلميذ #${studentNum || "—"}`, studentNum, schoolNum, guardianEmail: payload.e || payload.email || "" };
     }
 
     function openFileReader(raw, payload, docData) {
       stopCam();
-      const nameParts = String(docData.studentName || docData.name || payload.t || "").trim().split(/\s+/);
+      const nameParts = String(docData.studentName || payload.t || "").trim().split(/\s+/);
       const firstName = docData.firstName || nameParts[0] || "—";
       const lastName = docData.lastName || nameParts.slice(1).join(" ") || "—";
       const dob = docData.dob || docData.birthDate || "—";
       const fullName = `${firstName} ${lastName}`.trim() || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || docData.schoolNum || teacher.schoolNum);
-      const section = docData.section || teacher.section || "—";
-
       const ctx = {
-        docId: docData.id || payload.i || "",
-        firstName,
-        lastName,
-        section,
-        fullName,
-        schoolNum,
-        studentNum: normalizeStudentNo(payload.n || docData.studentNum),
-        guardianEmail: resolveGuardianEmail(docData, payload),
-        guardianPhone: resolveGuardianPhone(docData, payload),
+        docId: docData.id || payload.i || "", firstName, lastName, section: docData.section || teacher.section || "—",
+        fullName, schoolNum, studentNum: normalizeStudentNo(payload.n || docData.studentNum),
+        guardianEmail: resolveGuardianEmail(docData, payload), guardianPhone: resolveGuardianPhone(docData, payload),
         guardianWhatsapp: resolveGuardianWhatsapp(docData, payload)
       };
       activeStudentContext = ctx;
@@ -1242,22 +1042,19 @@
       document.getElementById("f-last-name").textContent = lastName;
       document.getElementById("f-dob").textContent = dob;
       document.getElementById("f-age").textContent = computeAgeText(dob);
-      document.getElementById("f-birthplace").textContent = docData.birthPlace || docData.birthplace || "—";
-
-      document.getElementById("f-father-name").textContent = docData.fatherName || docData.fatherFirstName || "—";
-      document.getElementById("f-mother-name").textContent = docData.motherFirstName || docData.motherName || "—";
+      document.getElementById("f-birthplace").textContent = docData.birthPlace || "—";
+      document.getElementById("f-father-name").textContent = docData.fatherName || "—";
+      document.getElementById("f-mother-name").textContent = docData.motherFirstName || "—";
       document.getElementById("f-mother-last").textContent = docData.motherLastName || "—";
-      document.getElementById("f-father-job").textContent = docData.fatherJob || docData.fatherOccupation || "—";
-      document.getElementById("f-mother-job").textContent = docData.motherJob || docData.motherOccupation || "—";
-
+      document.getElementById("f-father-job").textContent = docData.fatherJob || "—";
+      document.getElementById("f-mother-job").textContent = docData.motherJob || "—";
       document.getElementById("f-blood").textContent = docData.bloodType || "—";
-      document.getElementById("f-allergy").textContent = docData.allergy || docData.allergies || DEFAULT_MEDICAL_TEXT;
-      document.getElementById("f-diseases").textContent = docData.diseases || docData.chronicDiseases || DEFAULT_MEDICAL_TEXT;
-      document.getElementById("f-psych").textContent = docData.psychNotes || docData.psychologicalNote || docData.psychNote || "—";
-      document.getElementById("f-sensory").textContent = docData.sensoryAbilities || docData.sensoryNote || "—";
+      document.getElementById("f-allergy").textContent = docData.allergy || DEFAULT_MEDICAL_TEXT;
+      document.getElementById("f-diseases").textContent = docData.diseases || DEFAULT_MEDICAL_TEXT;
+      document.getElementById("f-psych").textContent = docData.psychNotes || "—";
+      document.getElementById("f-sensory").textContent = docData.sensoryAbilities || "—";
 
       renderAuthorizedAndContact(docData, payload, schoolNum, ctx);
-
       document.getElementById("main-screen").classList.add("hidden");
       document.getElementById("file-page").classList.add("active");
     }
@@ -1266,145 +1063,86 @@
       const sKey = schoolNum ?? "0";
       const stateRef = doc(db, "attendance_daily_state", `${sKey}_${dayKey}_${studentKey}`);
       let scanCount = 0;
-      try {
-        const snap = await getDoc(stateRef);
-        if (snap.exists()) scanCount = Number((snap.data() || {}).scanCount || 0);
-      } catch (_) {}
-      const stageIndex = scanCount % SCAN_CYCLE.length;
-      const stage = SCAN_CYCLE[stageIndex];
+      try { const snap = await getDoc(stateRef); if (snap.exists()) scanCount = Number((snap.data() || {}).scanCount || 0); } catch (_) {}
+      const stage = SCAN_CYCLE[scanCount % SCAN_CYCLE.length];
       const nextCount = scanCount + 1;
-
-      await setDoc(stateRef, {
-        المدرسة: schoolLabel,
-        studentKey,
-        dayKey,
-        scanCount: nextCount,
-        lastStageKey: stage.key,
-        lastAction: stage.kind,
-        [stage.field]: timeStr,
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-
+      await setDoc(stateRef, { المدرسة: schoolLabel, studentKey, dayKey, scanCount: nextCount, lastStageKey: stage.key, lastAction: stage.kind, [stage.field]: timeStr, updatedAt: serverTimestamp() }, { merge: true });
       return { stage, scanNumber: nextCount };
     }
 
     async function writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel) {
       if (!studentDocId) return;
-      const dayReportRef = doc(db, STUDENTS_COLLECTION, studentDocId, "attendance", dayKey);
-      const dayReportPayload = {
-        date: dayKey,
-        dayKey,
-        studentName: fullName,
-        المدرسة: schoolLabel,
-        teacherUid: currentUser.uid,
-        teacherName: getTeacherFullName(),
-        teacherPin: normalizePin(teacher.pin),
-        [stage.parentField]: dt.timeStr,
-        status: "حاضر",
-        lastStageKey: stage.key,
-        lastStageLabel: stage.fullLabel,
-        updatedAt: serverTimestamp()
-      };
-      await setDoc(dayReportRef, dayReportPayload, { merge: true }).catch(() => {});
-
+      await setDoc(doc(db, STUDENTS_COLLECTION, studentDocId, "attendance", dayKey), {
+        date: dayKey, dayKey, studentName: fullName, المدرسة: schoolLabel, teacherUid: currentUser.uid,
+        teacherName: getTeacherFullName(), teacherPin: normalizePin(teacher.pin), [stage.parentField]: dt.timeStr,
+        status: "حاضر", lastStageKey: stage.key, lastStageLabel: stage.fullLabel, updatedAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
       await setDoc(doc(db, STUDENTS_COLLECTION, studentDocId), {
-        attendanceDayKey: dayKey,
-        [stage.field]: dt.timeStr,
-        [`attendance.${dayKey}.${stage.parentField}`]: dt.timeStr,
-        [`attendance.${dayKey}.status`]: "حاضر",
-        lastAttendanceStage: stage.key,
-        lastAttendanceTime: dt.full,
-        updatedAt: serverTimestamp()
+        attendanceDayKey: dayKey, [stage.field]: dt.timeStr, [`attendance.${dayKey}.${stage.parentField}`]: dt.timeStr,
+        [`attendance.${dayKey}.status`]: "حاضر", lastAttendanceStage: stage.key, lastAttendanceTime: dt.full, updatedAt: serverTimestamp()
       }, { merge: true }).catch(() => {});
     }
 
     async function handleAttendancePayload(raw, payload) {
       const match = verifyCardMatchesTeacher(payload);
-      if (!match.ok) {
-        showFeedback(match.reason, "err");
-        return;
-      }
+      if (!match.ok) return showFeedback(match.reason, "err");
 
       const student = await lookupStudent(payload);
-      const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
-        || student.studentName || student.name || payload.t || "تلميذ";
+      const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim() || student.studentName || payload.t || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || student.schoolNum || teacher.schoolNum);
       const resolvedSchoolName = await resolveSchoolNameFromFirebase(schoolNum);
       const schoolLabel = getSchoolLabel(schoolNum, resolvedSchoolName);
       const studentNum = normalizeStudentNo(payload.n || student.studentNum);
       const studentDocId = student.id || payload.i || "";
-      const studentKey = String(studentNum || studentDocId || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
-      const dayKey = getDayKey(new Date());
-      const dt = formatDateTimeExact(new Date());
-      const { stage, scanNumber } = await resolveFourScanCycleAction(schoolNum, studentKey, dayKey, dt.timeStr, schoolLabel);
+      const cardKey = String(studentDocId || studentNum || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+
+      // منع تكرار نفس البطاقة مرتين متتاليتين حتى تُمسح بطاقة أخرى
+      if (lastAlarmCardKey && lastAlarmCardKey === cardKey) {
+        return showFeedback(`مرفوض: لا يمكن تكرار البطاقة نفسها (${fullName}) متتاليةً. امسح بطاقة أخرى أولاً.`, "err");
+      }
+
+      const now = new Date();
+      const dayKey = getDayKey(now);
+      const dt = formatDateTimeExact(now);
+      const stateRef = doc(db, "attendance_daily_state", `${schoolNum ?? "0"}_${dayKey}_${cardKey}`);
+      let currentScanCount = 0;
+      try { const snap = await getDoc(stateRef); if (snap.exists()) currentScanCount = Number((snap.data() || {}).scanCount || 0); } catch (_) {}
+      const nextStage = SCAN_CYCLE[currentScanCount % SCAN_CYCLE.length];
+
+      // المسحة الأولى (دخول الصباح) تبدأ من الساعة 07:00 صباحاً فصاعداً
+      if (nextStage.key === "entry_morning" && now.getHours() < 7) {
+        return showFeedback("يبدأ تسجيل دخول الصباح من الساعة 07:00 صباحاً فصاعداً.", "err");
+      }
+
+      const { stage, scanNumber } = await resolveFourScanCycleAction(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel);
+      lastAlarmCardKey = cardKey;
+      localStorage.setItem("wadiaa_last_alarm_card_key", lastAlarmCardKey);
 
       const guardianEmail = resolveGuardianEmail(student, payload);
       const guardianPhone = resolveGuardianPhone(student, payload);
       const guardianWhatsapp = resolveGuardianWhatsapp(student, payload);
 
-      const logId = `${schoolNum ?? "0"}_${dayKey}_${studentKey}_${scanNumber}`;
-      const logRef = doc(db, "attendance_logs", logId);
-      const logPayload = {
-        teacherUid: currentUser.uid,
-        teacherEmail: teacher.email,
-        teacherName: getTeacherFullName(),
-        teacherPhone: teacher.phone || "",
-        teacherWhatsapp: teacher.whatsapp || "",
-        المدرسة: schoolLabel,
-        studentUid: studentDocId,
-        studentNum,
-        studentName: fullName,
-        section: student.section || teacher.section || "",
-        guardianEmail,
-        guardianPhone,
-        guardianWhatsapp,
-        action: stage.kind,
-        stageKey: stage.key,
-        stageField: stage.field,
-        parentField: stage.parentField,
-        stageLabel: stage.fullLabel,
-        scanNumber,
-        dayKey,
-        dateStr: dt.dateStr,
-        timeStr: dt.timeStr,
-        [stage.field]: dt.timeStr,
-        [stage.parentField]: dt.timeStr,
-        createdAt: serverTimestamp()
-      };
-      await setDoc(logRef, logPayload, { merge: true });
+      const logId = `${schoolNum ?? "0"}_${dayKey}_${cardKey}_${scanNumber}`;
+      await setDoc(doc(db, "attendance_logs", logId), {
+        teacherUid: currentUser.uid, teacherEmail: teacher.email, teacherName: getTeacherFullName(),
+        teacherPin: normalizePin(teacher.pin), المدرسة: schoolLabel, studentUid: studentDocId, studentNum,
+        studentName: fullName, section: student.section || teacher.section || "", guardianEmail, guardianPhone,
+        guardianWhatsapp, action: stage.kind, stageKey: stage.key, stageField: stage.field, parentField: stage.parentField,
+        stageLabel: stage.fullLabel, scanNumber, dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
+        [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr, createdAt: serverTimestamp()
+      }, { merge: true });
 
       await writeParentAttendanceReport(studentDocId, dayKey, stage, dt, fullName, schoolLabel);
 
-      const notifRef = doc(db, "notification_requests", `att_${logId}`);
-      await setDoc(notifRef, {
-        type: "attendance",
-        target: "parent_and_admin",
-        المدرسة: schoolLabel,
-        teacherUid: currentUser.uid,
-        teacherName: getTeacherFullName(),
-        teacherPhone: teacher.phone || "",
-        teacherWhatsapp: teacher.whatsapp || "",
-        studentUid: studentDocId,
-        studentNum,
-        studentName: fullName,
-        guardianEmail,
-        guardianPhone,
-        guardianWhatsapp,
-        action: stage.kind,
-        stageKey: stage.key,
-        stageField: stage.field,
-        parentField: stage.parentField,
-        stageLabel: stage.fullLabel,
-        scanNumber,
-        dayKey,
-        timeStr: dt.timeStr,
-        timestamp: dt.full,
-        createdAt: serverTimestamp()
+      await setDoc(doc(db, "notification_requests", `att_${logId}`), {
+        type: "attendance", target: "parent_and_admin", المدرسة: schoolLabel, teacherUid: currentUser.uid,
+        teacherName: getTeacherFullName(), studentUid: studentDocId, studentNum, studentName: fullName,
+        guardianEmail, guardianPhone, guardianWhatsapp, action: stage.kind, stageKey: stage.key,
+        stageLabel: stage.fullLabel, scanNumber, dayKey, timeStr: dt.timeStr, timestamp: dt.full, createdAt: serverTimestamp()
       }, { merge: true }).catch(() => {});
 
       showFeedback(`${stage.fullLabel} — ${fullName} (${dt.timeStr})`, "ok");
 
-      const logsEl = document.getElementById("att-logs");
       const row = document.createElement("div");
       row.className = "log-row";
       row.innerHTML = `
@@ -1418,101 +1156,47 @@
           <span class="sync-status">إدارة + ولي الأمر</span>
         </div>
       `;
-      logsEl.prepend(row);
+      document.getElementById("att-logs").prepend(row);
     }
 
     async function runSixPmAttendanceSummaryIfNeeded() {
-      if (!currentUser?.emailVerified || !teacher.schoolNum) return;
+      if (!currentUser?.emailVerified || !teacher.schoolNum || new Date().getHours() < 18) return;
       const now = new Date();
-      if (now.getHours() < 18) return;
-
       const dayKey = getDayKey(now);
       const schoolNum = parseSchoolNum(teacher.schoolNum);
-      const resolvedSchoolName = await resolveSchoolNameFromFirebase(schoolNum);
-      const schoolLabel = getSchoolLabel(schoolNum, resolvedSchoolName);
+      const schoolLabel = getSchoolLabel(schoolNum, await resolveSchoolNameFromFirebase(schoolNum));
       const summaryId = `summary_${schoolNum}_${dayKey}`;
-      const summaryRef = doc(db, "attendance_daily_summaries", summaryId);
-      const existing = await getDoc(summaryRef).catch(() => null);
+      const existing = await getDoc(doc(db, "attendance_daily_summaries", summaryId)).catch(() => null);
       if (existing && existing.exists()) return;
-
-      const [studentsSnap, logsSnap] = await Promise.all([
-        getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", schoolNum))).catch(() => null),
-        getDocs(query(collection(db, "attendance_logs"), where("schoolNum", "==", schoolNum), where("dayKey", "==", dayKey))).catch(() => null)
-      ]);
-
-      const allStudents = studentsSnap ? studentsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
+      const logsSnap = await getDocs(query(collection(db, "attendance_logs"), where("schoolNum", "==", schoolNum), where("dayKey", "==", dayKey))).catch(() => null);
       const dayLogs = logsSnap ? logsSnap.docs.map((d) => d.data()) : [];
-      const attendedKeys = new Set(dayLogs.map((l) => String(l.studentNum || l.studentUid || l.studentName || "")));
-
-      const entries = dayLogs.filter((l) => l.action === "entry");
-      const exits = dayLogs.filter((l) => l.action === "exit");
-      const absentees = allStudents
-        .filter((s) => !attendedKeys.has(String(s.studentNum || s.id || s.studentName || "")))
-        .map((s) => ({
-          studentNum: s.studentNum || "",
-          studentName: [s.firstName, s.lastName].filter(Boolean).join(" ").trim() || s.studentName || "تلميذ"
-        }));
-
       const dt = formatDateTimeExact(now);
-      await setDoc(summaryRef, {
-        المدرسة: schoolLabel,
-        teacherUid: currentUser.uid,
-        teacherName: getTeacherFullName(),
-        dayKey,
-        generatedAt: dt.full,
-        entriesCount: entries.length,
-        exitsCount: exits.length,
-        absenteesCount: absentees.length,
-        entries,
-        exits,
-        absentees,
+      await setDoc(doc(db, "attendance_daily_summaries", summaryId), {
+        المدرسة: schoolLabel, teacherUid: currentUser.uid, teacherName: getTeacherFullName(), dayKey, generatedAt: dt.full,
+        entriesCount: dayLogs.filter((l) => l.action === "entry").length, exitsCount: dayLogs.filter((l) => l.action === "exit").length,
         createdAt: serverTimestamp()
       }, { merge: true });
-
-      await setDoc(doc(db, "notification_requests", summaryId), {
-        type: "daily_summary_1800",
-        target: "school_admin",
-        المدرسة: schoolLabel,
-        teacherUid: currentUser.uid,
-        teacherName: getTeacherFullName(),
-        dayKey,
-        entriesCount: entries.length,
-        exitsCount: exits.length,
-        absenteesCount: absentees.length,
-        message: `تقرير الساعة 18:00 لليوم ${dayKey}: دخول ${entries.length}، خروج ${exits.length}، غياب ${absentees.length}`,
-        createdAt: serverTimestamp()
-      }, { merge: true }).catch(() => {});
     }
 
     async function processDecodedRaw(raw, isAttendance) {
       const payload = await decodeGeneratorPayload(raw);
-      if (!payload) {
-        showFeedback("تعذر فك تشفير البطاقة.", "err");
-        return false;
-      }
-      if (isAttendance) {
-        await handleAttendancePayload(raw, payload);
-        return true;
-      }
+      if (!payload) { showFeedback("تعذر فك تشفير البطاقة.", "err"); return false; }
+      if (isAttendance) { await handleAttendancePayload(raw, payload); return true; }
       const match = verifyCardMatchesTeacher(payload);
-      if (!match.ok) {
-        showFeedback(match.reason, "err");
-        return false;
-      }
-      const docData = await lookupStudent(payload);
-      openFileReader(raw, payload, docData);
+      if (!match.ok) { showFeedback(match.reason, "err"); return false; }
+      openFileReader(raw, payload, await lookupStudent(payload));
       return true;
     }
 
-    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 880) {
+    function readFromCanvas(canvas, sx, sy, sw, sh, targetSize = 1024) {
       const work = readFromCanvas._work || (readFromCanvas._work = document.createElement("canvas"));
       const wCtx = work.getContext("2d", { willReadFrequently: true });
-      const scale = Math.min(1.35, targetSize / Math.max(sw, sh));
+      const scale = Math.min(1.4, targetSize / Math.max(sw, sh));
       work.width = Math.max(160, Math.round(sw * scale));
       work.height = Math.max(160, Math.round(sh * scale));
       wCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, work.width, work.height);
       const img = wCtx.getImageData(0, 0, work.width, work.height);
-      return jsQR(img.data, work.width, work.height, { inversionAttempts: "dontInvert" })?.data || null;
+      return jsQR(img.data, work.width, work.height, { inversionAttempts: "attemptBoth" })?.data || null;
     }
 
     async function startScanner(mode) {
@@ -1522,12 +1206,10 @@
         return showFeedback("أكمل تسجيل الدخول وتفعيل الحساب أولاً.", "err");
       }
       const isAttendance = mode === "att";
-      const videoId = isAttendance ? "att-video" : "files-video";
-      const boxId = isAttendance ? "att-cam-box" : "files-cam-box";
+      const video = document.getElementById(isAttendance ? "att-video" : "files-video");
+      const box = document.getElementById(isAttendance ? "att-cam-box" : "files-cam-box");
 
       stopCam();
-      const video = document.getElementById(videoId);
-      const box = document.getElementById(boxId);
       activeStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false
@@ -1541,36 +1223,27 @@
 
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      let lastRaw = "";
+      let lastRawAt = 0;
 
       const step = async () => {
         if (!scanning) return;
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
           let raw = null;
-
           if (detector) {
             try { raw = (await detector.detect(video))?.[0]?.rawValue || null; } catch (_) {}
           }
-
           if (!raw) {
-            const vw = video.videoWidth;
-            const vh = video.videoHeight;
-            canvas.width = vw;
-            canvas.height = vh;
+            const vw = video.videoWidth, vh = video.videoHeight;
+            canvas.width = vw; canvas.height = vh;
             ctx.drawImage(video, 0, 0, vw, vh);
-
-            const minDim = Math.min(vw, vh);
-            const centerSize = Math.round(minDim * 0.68);
-            const sx = Math.round((vw - centerSize) / 2);
-            const sy = Math.round((vh - centerSize) / 2);
-            raw = readFromCanvas(canvas, sx, sy, centerSize, centerSize, 880)
-              || readFromCanvas(canvas, 0, 0, vw, vh, 960);
+            raw = readFromCanvas(canvas, 0, 0, vw, vh, 1024);
           }
-
           if (raw) {
             const now = Date.now();
-            const lastSeen = seenScans.get(raw) || 0;
-            if (!isAttendance || (now - lastSeen >= DUPLICATE_LOCK_MS)) {
-              if (isAttendance) seenScans.set(raw, now);
+            if (raw !== lastRaw || now - lastRawAt > 1500) {
+              lastRaw = raw;
+              lastRawAt = now;
               busy = true;
               try {
                 const ok = await processDecodedRaw(raw, isAttendance);
@@ -1585,29 +1258,19 @@
     }
 
     async function toggleScanner(mode) {
-      if (scanning && activeMode === mode) {
-        stopCam();
-        return;
-      }
+      if (scanning && activeMode === mode) { stopCam(); return; }
       await startScanner(mode);
     }
 
     document.getElementById("tab-files").addEventListener("click", () => {
       stopCam();
-      document.getElementById("tab-files").classList.add("active");
-      document.getElementById("tab-attendance").classList.remove("active");
-      document.getElementById("panel-files").classList.add("active");
-      document.getElementById("panel-attendance").classList.remove("active");
+      document.getElementById("tab-files").classList.add("active"); document.getElementById("tab-attendance").classList.remove("active");
+      document.getElementById("panel-files").classList.add("active"); document.getElementById("panel-attendance").classList.remove("active");
     });
     document.getElementById("tab-attendance").addEventListener("click", () => {
       stopCam();
-      document.getElementById("tab-attendance").classList.add("active");
-      document.getElementById("tab-files").classList.remove("active");
-      document.getElementById("panel-attendance").classList.add("active");
-      document.getElementById("panel-files").classList.remove("active");
-      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
-        startScanner("att").catch(() => {});
-      }
+      document.getElementById("tab-attendance").classList.add("active"); document.getElementById("tab-files").classList.remove("active");
+      document.getElementById("panel-attendance").classList.add("active"); document.getElementById("panel-files").classList.remove("active");
     });
 
     document.getElementById("btn-files-scanner").addEventListener("click", () => toggleScanner("files"));
@@ -1619,80 +1282,45 @@
 
     document.getElementById("btn-role-male").addEventListener("click", () => {
       teacher.gender = "male"; document.getElementById("r-role").value = "male";
-      document.getElementById("btn-role-male").classList.add("active");
-      document.getElementById("btn-role-female").classList.remove("active");
+      document.getElementById("btn-role-male").classList.add("active"); document.getElementById("btn-role-female").classList.remove("active");
       applyDynamicRoleBranding();
     });
     document.getElementById("btn-role-female").addEventListener("click", () => {
       teacher.gender = "female"; document.getElementById("r-role").value = "female";
-      document.getElementById("btn-role-female").classList.add("active");
-      document.getElementById("btn-role-male").classList.remove("active");
+      document.getElementById("btn-role-female").classList.add("active"); document.getElementById("btn-role-male").classList.remove("active");
       applyDynamicRoleBranding();
     });
-
     document.getElementById("btn-edit-role-male").addEventListener("click", () => {
       document.getElementById("e-role").value = "male";
-      document.getElementById("btn-edit-role-male").classList.add("active");
-      document.getElementById("btn-edit-role-female").classList.remove("active");
+      document.getElementById("btn-edit-role-male").classList.add("active"); document.getElementById("btn-edit-role-female").classList.remove("active");
     });
     document.getElementById("btn-edit-role-female").addEventListener("click", () => {
       document.getElementById("e-role").value = "female";
-      document.getElementById("btn-edit-role-female").classList.add("active");
-      document.getElementById("btn-edit-role-male").classList.remove("active");
+      document.getElementById("btn-edit-role-female").classList.add("active"); document.getElementById("btn-edit-role-male").classList.remove("active");
     });
 
     document.getElementById("btn-resend-verify").addEventListener("click", async () => {
       if (!currentUser) return;
-      try {
-        await sendEmailVerification(currentUser);
-        showAuthMsg("تم إرسال رابط التفعيل إلى بريدك الإلكتروني.");
-        startResendCooldown(60);
-      } catch (err) {
-        const code = err?.code || "unknown";
-        if (code === "auth/too-many-requests") {
-          showAuthMsg("تم تجاوز حد الإرسال المؤقت. انتظر قليلاً ثم أعد المحاولة.", true);
-          startResendCooldown(60);
-        } else {
-          showAuthMsg(`تعذر إرسال رابط التفعيل (${code}).`, true);
-        }
-      }
+      try { await sendEmailVerification(currentUser); showAuthMsg("تم إرسال رابط التفعيل إلى بريدك الإلكتروني."); startResendCooldown(60); }
+      catch (err) { showAuthMsg(`تعذر إرسال رابط التفعيل (${err?.code || "error"}).`, true); }
     });
-
     document.getElementById("btn-refresh-verify").addEventListener("click", async () => {
       if (!currentUser) return;
-      try {
-        await currentUser.reload();
-        currentUser = auth.currentUser;
-        syncTeacherUI();
-        showAuthMsg(
-          currentUser?.emailVerified ? "تم تأكيد البريد الإلكتروني بنجاح." : "لم يتم تأكيد البريد الإلكتروني بعد.",
-          !currentUser?.emailVerified
-        );
-      } catch (err) {
-        showAuthMsg(`تعذر تحديث حالة التفعيل (${err?.code || "error"}).`, true);
-      }
+      await currentUser.reload().catch(() => {});
+      currentUser = auth.currentUser;
+      syncTeacherUI();
+      showAuthMsg(currentUser?.emailVerified ? "تم تأكيد البريد الإلكتروني بنجاح." : "لم يتم تأكيد البريد الإلكتروني بعد.", !currentUser?.emailVerified);
     });
 
     document.getElementById("btn-toggle-settings").addEventListener("click", () => {
-      const btn = document.getElementById("btn-toggle-settings");
       const gate = document.getElementById("settings-password-gate");
       const panel = document.getElementById("account-settings-panel");
       const overview = document.getElementById("session-overview");
-      const isOpen = !gate.classList.contains("hidden") || !panel.classList.contains("hidden");
-
-      if (isOpen) {
-        resetAuthModalViews();
-        return;
-      }
+      if (!gate.classList.contains("hidden") || !panel.classList.contains("hidden")) { resetAuthModalViews(); return; }
       overview.classList.add("hidden");
-      btn.classList.add("active");
-      if (settingsUnlocked) {
-        syncEditFormFromTeacher();
-        panel.classList.remove("hidden");
-      } else {
-        document.getElementById("gate-password").value = "";
-        gate.classList.remove("hidden");
-      }
+      document.getElementById("btn-toggle-settings").classList.add("active");
+      if (settingsUnlocked) { syncEditFormFromTeacher(); panel.classList.remove("hidden"); }
+      else { document.getElementById("gate-password").value = ""; gate.classList.remove("hidden"); }
     });
 
     document.getElementById("btn-unlock-settings").addEventListener("click", async () => {
@@ -1700,31 +1328,18 @@
       const pwd = document.getElementById("gate-password").value;
       if (!pwd) return showAuthMsg("أدخل كلمة السر.", true);
       try {
-        const cred = EmailAuthProvider.credential(currentUser.email, pwd);
-        await reauthenticateWithCredential(currentUser, cred);
-        settingsUnlocked = true;
-        syncEditFormFromTeacher();
+        await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pwd));
+        settingsUnlocked = true; syncEditFormFromTeacher();
         document.getElementById("settings-password-gate").classList.add("hidden");
         document.getElementById("account-settings-panel").classList.remove("hidden");
-        document.getElementById("auth-msg").className = "feedback";
-      } catch (err) {
-        showAuthMsg(`كلمة السر غير صحيحة (${err?.code || "auth"}).`, true);
-      }
+      } catch (err) { showAuthMsg(`كلمة السر غير صحيحة (${err?.code || "auth"}).`, true); }
     });
 
     document.getElementById("btn-open-auth").addEventListener("click", async () => {
-      if (currentUser && !currentUser.emailVerified) {
-        await currentUser.reload().catch(() => {});
-        currentUser = auth.currentUser;
-      }
-      resetAuthModalViews();
-      syncTeacherUI();
-      authModal.classList.add("open");
+      if (currentUser && !currentUser.emailVerified) { await currentUser.reload().catch(() => {}); currentUser = auth.currentUser; }
+      resetAuthModalViews(); syncTeacherUI(); authModal.classList.add("open");
     });
-    document.getElementById("btn-close-auth").addEventListener("click", () => {
-      resetAuthModalViews();
-      authModal.classList.remove("open");
-    });
+    document.getElementById("btn-close-auth").addEventListener("click", () => { resetAuthModalViews(); authModal.classList.remove("open"); });
     document.getElementById("subtab-login").addEventListener("click", () => {
       document.getElementById("subtab-login").classList.add("active"); document.getElementById("subtab-signup").classList.remove("active");
       document.getElementById("form-login").classList.remove("hidden"); document.getElementById("form-signup").classList.add("hidden");
@@ -1738,11 +1353,8 @@
       e.preventDefault();
       try {
         await signInWithEmailAndPassword(auth, document.getElementById("l-email").value.trim().toLowerCase(), document.getElementById("l-pass").value);
-        resetAuthModalViews();
-        authModal.classList.remove("open");
-      } catch (err) {
-        showAuthMsg(`تعذر تسجيل الدخول (${err?.code || "auth"}).`, true);
-      }
+        resetAuthModalViews(); authModal.classList.remove("open");
+      } catch (err) { showAuthMsg(`تعذر تسجيل الدخول (${err?.code || "auth"}).`, true); }
     });
 
     document.getElementById("form-signup").addEventListener("submit", async (e) => {
@@ -1750,177 +1362,64 @@
       const email = document.getElementById("r-email").value.trim().toLowerCase();
       const schoolName = document.getElementById("r-school-name").value.trim();
       const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
-      const firstName = document.getElementById("r-first").value.trim();
-      const lastName = document.getElementById("r-last").value.trim();
-      const phone = cleanPhone(document.getElementById("r-phone").value);
-      const whatsapp = cleanPhone(document.getElementById("r-whatsapp").value);
-      const section = document.getElementById("r-section").value;
-      const gender = document.getElementById("r-role").value === "female" ? "female" : "male";
-
       if (!schoolNum) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
-
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, document.getElementById("r-pass").value);
-        let verifySent = false;
-        try {
-          await sendEmailVerification(cred.user);
-          verifySent = true;
-          startResendCooldown(60);
-        } catch (vErr) {
-          console.warn("Verification email error:", vErr?.code || vErr);
-        }
+        await sendEmailVerification(cred.user).catch(() => {});
+        startResendCooldown(60);
         const pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
         const payload = {
-          uid: cred.user.uid,
-          email,
-          firstName,
-          lastName,
-          phone,
-          whatsapp,
-          parentPhone: phone,
-          parentWhatsapp: whatsapp,
-          section,
-          gender,
-          role: "teacher",
-          appRole: "teacher",
-          schoolName,
-          المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${schoolNum}`,
-          schoolNum,
-          pin,
-          updatedAt: Date.now()
+          uid: cred.user.uid, email, firstName: document.getElementById("r-first").value.trim(),
+          lastName: document.getElementById("r-last").value.trim(), phone: cleanPhone(document.getElementById("r-phone").value),
+          whatsapp: cleanPhone(document.getElementById("r-whatsapp").value), section: document.getElementById("r-section").value,
+          gender: document.getElementById("r-role").value === "female" ? "female" : "male", role: "teacher", appRole: "teacher",
+          schoolName, المدرسة: `المدرسة: ${schoolName || schoolNum}`, schoolNum, pin, updatedAt: Date.now()
         };
         await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
-        await setDoc(doc(db, SCHOOLS_COLLECTION, String(schoolNum)), { schoolNum, schoolName, updatedAt: Date.now() }, { merge: true }).catch(() => {});
-        await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), {
-          uid: cred.user.uid,
-          email,
-          phone,
-          whatsapp,
-          schoolName,
-          المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${schoolNum}`,
-          schoolNum,
-          pin,
-          gender,
-          role: "teacher",
-          appRole: "teacher",
-          updatedAt: Date.now()
-        }, { merge: true }).catch(() => {});
-        showAuthMsg(
-          verifySent
-            ? `تم إنشاء الحساب وتعيين PIN (${pin}) وإرسال رابط التفعيل.`
-            : `تم إنشاء الحساب وتعيين PIN (${pin})، لكن تعذر إرسال رابط التفعيل فوراً؛ استخدم إعادة الإرسال.`
-        );
-      } catch (err) {
-        showAuthMsg(
-          err?.code === "auth/email-already-in-use"
-            ? "البريد الإلكتروني مستخدم مسبقاً."
-            : `تعذر إنشاء الحساب (${err?.code || err?.message || "error"}).`,
-          true
-        );
-      }
+        await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), payload, { merge: true }).catch(() => {});
+        showAuthMsg(`تم إنشاء الحساب وتعيين PIN (${pin}) وإرسال رابط التفعيل.`);
+      } catch (err) { showAuthMsg(`تعذر إنشاء الحساب (${err?.code || "error"}).`, true); }
     });
 
     document.getElementById("btn-save-settings").addEventListener("click", async () => {
       if (!currentUser) return;
-      const firstName = document.getElementById("e-first").value.trim();
-      const lastName = document.getElementById("e-last").value.trim();
-      const phone = cleanPhone(document.getElementById("e-phone").value);
-      const whatsapp = cleanPhone(document.getElementById("e-whatsapp").value);
-      const section = document.getElementById("e-section").value;
-      const gender = document.getElementById("e-role").value === "female" ? "female" : "male";
-      const schoolName = document.getElementById("e-school-name").value.trim();
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
-
-      if (!firstName || !lastName) return showAuthMsg("أدخل الاسم واللقب.", true);
       if (!nextSchool) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
-
-      const claim = await validateAndClaimSchoolPin(
-        currentUser.uid,
-        nextSchool,
-        nextPin,
-        teacher.schoolNum,
-        teacher.pin
-      );
+      const claim = await validateAndClaimSchoolPin(currentUser.uid, nextSchool, nextPin, teacher.schoolNum, teacher.pin);
       if (!claim.ok) return showAuthMsg(claim.error, true);
-
+      const schoolName = document.getElementById("e-school-name").value.trim();
       const payload = {
-        uid: currentUser.uid,
-        email: teacher.email || currentUser.email || "",
-        firstName,
-        lastName,
-        phone,
-        whatsapp,
-        parentPhone: phone,
-        parentWhatsapp: whatsapp,
-        section,
-        gender,
-        role: "teacher",
-        appRole: "teacher",
-        schoolName,
-        المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${claim.schoolNum}`,
-        schoolNum: claim.schoolNum,
-        pin: claim.pin,
-        updatedAt: Date.now()
+        uid: currentUser.uid, email: teacher.email || currentUser.email || "",
+        firstName: document.getElementById("e-first").value.trim(), lastName: document.getElementById("e-last").value.trim(),
+        phone: cleanPhone(document.getElementById("e-phone").value), whatsapp: cleanPhone(document.getElementById("e-whatsapp").value),
+        section: document.getElementById("e-section").value, gender: document.getElementById("e-role").value === "female" ? "female" : "male",
+        role: "teacher", appRole: "teacher", schoolName, المدرسة: `المدرسة: ${schoolName || claim.schoolNum}`,
+        schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
       };
-      try {
-        await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
-        await setDoc(doc(db, SCHOOLS_COLLECTION, String(claim.schoolNum)), { schoolNum: claim.schoolNum, schoolName, updatedAt: Date.now() }, { merge: true }).catch(() => {});
-        if (payload.email) {
-          await setDoc(doc(db, "account_directory", normalizeEmailKey(payload.email)), {
-            phone,
-            whatsapp,
-            schoolName,
-            المدرسة: schoolName ? `المدرسة: ${schoolName}` : `المدرسة: ${claim.schoolNum}`,
-            schoolNum: claim.schoolNum,
-            pin: claim.pin,
-            gender,
-            role: "teacher",
-            appRole: "teacher",
-            updatedAt: Date.now()
-          }, { merge: true }).catch(() => {});
-        }
-        schoolNameCache.set(claim.schoolNum, schoolName);
-        cachedStudentCandidates = null;
-        resetAuthModalViews();
-        showAuthMsg("تم حفظ الإعدادات.");
-      } catch (err) {
-        showAuthMsg(`تعذر حفظ الإعدادات (${err?.code || err?.message || "error"}).`, true);
-      }
+      await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
+      schoolNameCache.set(claim.schoolNum, schoolName);
+      cachedStudentCandidates = null;
+      resetAuthModalViews();
+      showAuthMsg("تم حفظ الإعدادات.");
     });
 
     document.getElementById("btn-delete-account").addEventListener("click", async () => {
       if (!currentUser) return;
-      const uid = currentUser.uid;
-      const schoolNum = parseSchoolNum(teacher.schoolNum);
-      const pin = normalizePin(teacher.pin);
-      const email = teacher.email;
+      const uid = currentUser.uid, schoolNum = parseSchoolNum(teacher.schoolNum), pin = normalizePin(teacher.pin);
       stopCam();
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
-
-      try {
-        if (schoolNum && pin) {
-          await setDoc(doc(db, "freed_pins", pinKey(schoolNum, pin)), {
-            schoolNum, pin, previousOwnerUid: uid, freedAt: Date.now()
-          }, { merge: true }).catch(() => {});
-          await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin))).catch(() => {});
-        }
-        await deleteDoc(doc(db, TEACHERS_COLLECTION, uid)).catch(() => {});
-        if (email) await deleteDoc(doc(db, "account_directory", normalizeEmailKey(email))).catch(() => {});
-        await deleteUser(currentUser);
-        resetAuthModalViews();
-        authModal.classList.remove("open");
-      } catch (err) {
-        showAuthMsg(`تعذر حذف الحساب (${err?.code || err?.message || "error"}).`, true);
-      }
+      if (schoolNum && pin) await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin))).catch(() => {});
+      await deleteDoc(doc(db, TEACHERS_COLLECTION, uid)).catch(() => {});
+      await deleteUser(currentUser).catch(() => {});
+      resetAuthModalViews(); authModal.classList.remove("open");
     });
 
     document.getElementById("btn-logout").addEventListener("click", async () => {
       stopCam();
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       await signOut(auth);
-      resetAuthModalViews();
-      authModal.classList.remove("open");
+      resetAuthModalViews(); authModal.classList.remove("open");
     });
 
     onAuthStateChanged(auth, (user) => {
@@ -1932,40 +1431,25 @@
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
       if (!user) {
-        teacher = {
-          email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
-          phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
-        };
+        teacher = { email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "", phone: "", whatsapp: "", section: "", gender: "male", role: "teacher" };
         return syncTeacherUI();
       }
-      teacher.email = user.email || "";
       unsubTeacher = onSnapshot(doc(db, TEACHERS_COLLECTION, user.uid), (snap) => {
         const d = snap.exists() ? snap.data() : {};
-        const resolvedGender = (d.gender === "female" || d.role === "female") ? "female" : "male";
         const sNum = parseSchoolNum(d.schoolNum);
-        const sName = String(d.schoolName || d.school || "").trim();
+        const sName = String(d.schoolName || "").trim();
         teacher = {
-          email: user.email || d.email || "",
-          schoolNum: sNum,
-          schoolName: sName,
-          pin: normalizePin(d.pin),
-          firstName: d.firstName || "",
-          lastName: d.lastName || "",
-          phone: cleanPhone(d.phone || d.parentPhone || ""),
-          whatsapp: cleanPhone(d.whatsapp || d.parentWhatsapp || ""),
-          section: d.section || "",
-          gender: resolvedGender,
-          role: "teacher"
+          email: user.email || d.email || "", schoolNum: sNum, schoolName: sName, pin: normalizePin(d.pin),
+          firstName: d.firstName || "", lastName: d.lastName || "", phone: cleanPhone(d.phone || ""),
+          whatsapp: cleanPhone(d.whatsapp || ""), section: d.section || "",
+          gender: (d.gender === "female" || d.role === "female") ? "female" : "male", role: "teacher"
         };
         if (sNum && sName) schoolNameCache.set(sNum, sName);
         cachedStudentCandidates = null;
         syncTeacherUI();
         runSixPmAttendanceSummaryIfNeeded().catch(() => {});
       });
-
-      summaryCheckTimer = setInterval(() => {
-        runSixPmAttendanceSummaryIfNeeded().catch(() => {});
-      }, 60000);
+      summaryCheckTimer = setInterval(() => runSixPmAttendanceSummaryIfNeeded().catch(() => {}), 60000);
     });
   </script>
 </body>
