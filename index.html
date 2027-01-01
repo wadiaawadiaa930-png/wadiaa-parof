@@ -109,7 +109,7 @@
     .btn.amber { background: var(--amber); color: #fff; border-color: var(--amber); }
     .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
 
-    .feedback { padding: 10px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 800; text-align: center; display: none; margin-bottom: 10px; }
+    .feedback { padding: 10px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 800; text-align: center; display: none; margin-bottom: 10px; white-space: pre-line; }
     .feedback.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .feedback.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .feedback.info { display: block; background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
@@ -596,7 +596,6 @@
     let busy = false;
     let selectedSlotKey = "entry_morning";
     let manualSlotSelected = false;
-    let lastAlarmCardKey = localStorage.getItem("wadiaa_last_alarm_card_key") || "";
     const schoolNameCache = new Map();
     const keyCache = new Map();
     const generatorKeyCache = new Map();
@@ -707,8 +706,6 @@
           if (v === "false" || v === "0" || v === "disabled" || v === "inactive") return false;
         }
       }
-      if (typeof docData.signaturesEnabled === "boolean") return docData.signaturesEnabled;
-      if (typeof docData.signatureEnabled === "boolean") return docData.signatureEnabled;
       return true;
     }
 
@@ -718,31 +715,22 @@
       const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
       const authItem = side === "father" ? authList[0] : authList[1];
 
-      const fatherCandidates = [
-        docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
-        docData.fatherSignatureUrl, docData.father_signature, docData.parentSignature,
-        sigObj.father, sigObj.fatherSignature, sigObj.fatherSig,
-        parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData,
-        parentDoc.fatherSignatureUrl, parentDoc.father_signature, parentDoc.parentSignature,
-        pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig,
-        authItem?.signature, authItem?.signatureData,
-        payload.fs, payload.fatherSignature, payload.fatherSig, payload.sigFather
-      ];
+      const candidates = side === "father"
+        ? [
+            docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData, docData.fatherSignatureUrl,
+            sigObj.father, sigObj.fatherSignature, sigObj.fatherSig,
+            parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData, parentDoc.fatherSignatureUrl,
+            pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig,
+            authItem?.signature, authItem?.signatureData, payload.fs, payload.fatherSignature
+          ]
+        : [
+            docData.mts, docData.MTS, docData.motherSignature, docData.motherSig, docData.motherSignatureData,
+            sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature,
+            parentDoc.mts, parentDoc.MTS, parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
+            pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature,
+            authItem?.mts, authItem?.signature, payload.mts, payload.MTS, payload.ms
+          ];
 
-      const motherCandidates = [
-        docData.mts, docData.MTS, docData.motherMts, docData.signatureMts,
-        docData.motherSignature, docData.motherSig, docData.motherSignatureData,
-        docData.motherSignatureUrl, docData.mother_signature,
-        sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
-        parentDoc.mts, parentDoc.MTS, parentDoc.motherMts, parentDoc.signatureMts,
-        parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
-        parentDoc.motherSignatureUrl, parentDoc.mother_signature,
-        pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature, pSigObj.motherSig,
-        authItem?.mts, authItem?.signature, authItem?.signatureData,
-        payload.mts, payload.MTS, payload.ms, payload.motherSignature, payload.motherSig, payload.sigMother
-      ];
-
-      const candidates = side === "father" ? fatherCandidates : motherCandidates;
       for (const c of candidates) {
         const normalized = normalizeSignatureSrc(c);
         if (normalized) return normalized;
@@ -761,11 +749,8 @@
     }
 
     function renderSignatures(docData = {}, parentDoc = {}, payload = {}) {
-      const fatherEnabled = isSignatureEnabled(docData, "father");
-      const motherEnabled = isSignatureEnabled(docData, "mother");
-
-      const fatherSrc = fatherEnabled ? pickSignatureValue(docData, parentDoc, payload, "father") : "";
-      const motherSrc = motherEnabled ? pickSignatureValue(docData, parentDoc, payload, "mother") : "";
+      const fatherSrc = isSignatureEnabled(docData, "father") ? pickSignatureValue(docData, parentDoc, payload, "father") : "";
+      const motherSrc = isSignatureEnabled(docData, "mother") ? pickSignatureValue(docData, parentDoc, payload, "mother") : "";
 
       const card = document.getElementById("f-signatures-card");
       const fField = document.getElementById("f-father-sig-field");
@@ -776,11 +761,6 @@
       const applySide = (src, fieldEl, imgEl) => {
         if (src) {
           imgEl.src = src;
-          imgEl.onerror = () => {
-            imgEl.classList.remove("visible");
-            imgEl.removeAttribute("src");
-            card.classList.toggle("hidden", !(fImg.classList.contains("visible") || mImg.classList.contains("visible")));
-          };
           imgEl.classList.add("visible");
           fieldEl.classList.remove("hidden");
         } else {
@@ -792,14 +772,12 @@
 
       applySide(fatherSrc, fField, fImg);
       applySide(motherSrc, mField, mImg);
-
       card.classList.toggle("hidden", !(fatherSrc || motherSrc));
     }
 
     function hideTracker(mode) {
       const el = document.getElementById(mode === "att" ? "att-tracker" : "files-tracker");
-      if (!el) return;
-      el.classList.remove("active", "locked");
+      if (el) el.classList.remove("active", "locked");
     }
 
     function positionTrackerOnRect(mode, video, rect, locked = false) {
@@ -807,17 +785,10 @@
       const tracker = document.getElementById(mode === "att" ? "att-tracker" : "files-tracker");
       if (!box || !tracker || !video.videoWidth || !video.videoHeight || !rect) return;
 
-      const boxW = box.clientWidth;
-      const boxH = box.clientHeight;
-      const vidW = video.videoWidth;
-      const vidH = video.videoHeight;
-
-      const scale = Math.max(boxW / vidW, boxH / vidH);
-      const dispW = vidW * scale;
-      const dispH = vidH * scale;
-      const offsetX = (boxW - dispW) / 2;
-      const offsetY = (boxH - dispH) / 2;
-
+      const boxW = box.clientWidth, boxH = box.clientHeight;
+      const scale = Math.max(boxW / video.videoWidth, boxH / video.videoHeight);
+      const offsetX = (boxW - video.videoWidth * scale) / 2;
+      const offsetY = (boxH - video.videoHeight * scale) / 2;
       const pad = 8;
       const x = Math.max(0, rect.x * scale + offsetX - pad);
       const y = Math.max(0, rect.y * scale + offsetY - pad);
@@ -838,9 +809,12 @@
       if (!loc?.topLeftCorner || !loc?.bottomRightCorner) return null;
       const xs = [loc.topLeftCorner.x, loc.topRightCorner.x, loc.bottomRightCorner.x, loc.bottomLeftCorner.x];
       const ys = [loc.topLeftCorner.y, loc.topRightCorner.y, loc.bottomRightCorner.y, loc.bottomLeftCorner.y];
-      const minX = Math.min(...xs), maxX = Math.max(...xs);
-      const minY = Math.min(...ys), maxY = Math.max(...ys);
-      return { x: minX, y: minY, width: Math.max(10, maxX - minX), height: Math.max(10, maxY - minY) };
+      return {
+        x: Math.min(...xs),
+        y: Math.min(...ys),
+        width: Math.max(10, Math.max(...xs) - Math.min(...xs)),
+        height: Math.max(10, Math.max(...ys) - Math.min(...ys))
+      };
     }
 
     function startResendCooldown(seconds = 60) {
@@ -874,10 +848,7 @@
         if (schoolSnap.exists()) {
           const data = schoolSnap.data() || {};
           const name = String(data.schoolName || data.name || "").trim();
-          if (name) {
-            schoolNameCache.set(sNum, name);
-            return name;
-          }
+          if (name) { schoolNameCache.set(sNum, name); return name; }
         }
       } catch (_) {}
       return "";
@@ -914,10 +885,9 @@
     function buildGmailComposeBody() { return `${getTeacherTitle()} ${getTeacherFullName()}\n\n`; }
 
     function buildRemedialComposeBody(ctx) {
-      const firstLine = `${getTeacherTitle()} ${getTeacherFullName()}`;
-      const section = ctx.section || teacher.section || "—";
       return [
-        firstLine, "", `المستوى الدراسي: ${section}`, "",
+        `${getTeacherTitle()} ${getTeacherFullName()}`, "",
+        `المستوى الدراسي: ${ctx.section || teacher.section || "—"}`, "",
         "نُعلمكم بضرورة متابعة التلميذ في حصص الاستدراك لتدارك النقائص المسجلة."
       ].join("\n");
     }
@@ -1187,10 +1157,11 @@
           const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), limit(200)));
           snap.forEach((d) => {
             const data = d.data() || {};
-            const email = String(data.guardianEmail || data.parentEmail || data.email || "").trim().toLowerCase();
-            const stNum = data.studentNumberFormatted || data.studentNumber || data.studentNum || "";
-            const p2 = data.teacherPin2 || data.pin2 || "";
-            candidates.push({ email, studentNum: normalizeStudentNo(stNum), pin2: normalizePin(p2) });
+            candidates.push({
+              email: String(data.guardianEmail || data.parentEmail || data.email || "").trim().toLowerCase(),
+              studentNum: normalizeStudentNo(data.studentNumberFormatted || data.studentNumber || data.studentNum || ""),
+              pin2: normalizePin(data.teacherPin2 || data.pin2 || "")
+            });
           });
         } catch (_) {}
       }
@@ -1390,86 +1361,6 @@
       });
     }
 
-    async function writeStudentAttendanceSubdoc(studentDocId, dayKey, stage, dt, fullName, schoolLabel) {
-      if (!studentDocId) return;
-      await setDoc(doc(db, STUDENTS_COLLECTION, studentDocId, "attendance", dayKey), {
-        date: dayKey, dayKey, dateKey: dayKey, studentName: fullName, المدرسة: schoolLabel,
-        teacherUid: currentUser.uid, teacherName: getTeacherFullName(), teacherPin: normalizePin(teacher.pin),
-        [stage.parentField]: dt.timeStr, [stage.field]: dt.timeStr,
-        status: "حاضر", lastStageKey: stage.key, lastStageLabel: stage.fullLabel, updatedAt: serverTimestamp()
-      }, { merge: true });
-    }
-
-    async function updateTeacherReportSummary({ schoolNum, schoolLabel, dayKey, studentUid, studentNum, fullName, stage, dt }) {
-      const teacherPin = normalizePin(teacher.pin) || "default";
-      const reportDocId = `${schoolNum ?? "0"}_${teacherPin}_${dayKey}`;
-      const recordKey = studentUid || studentNum || fullName;
-      await setDoc(doc(db, "teacher_reports", reportDocId), {
-        schoolNum,
-        dateKey: dayKey,
-        dayKey,
-        teacherPin,
-        teacherName: getTeacherFullName(),
-        records: {
-          [recordKey]: {
-            studentUid,
-            studentNum,
-            studentName: fullName,
-            [stage.parentField]: dt.timeStr,
-            [stage.field]: dt.timeStr,
-            status: "حاضر",
-            lastStageKey: stage.key
-          }
-        },
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-    }
-
-    async function sendReportsToAdminAndParent({
-      logId, schoolNum, schoolLabel, studentDocId, studentNum, fullName,
-      stage, scanNumber, completedDay, dayKey, dt, guardianEmail, guardianPhone, guardianWhatsapp
-    }) {
-      const teacherName = getTeacherFullName();
-      const teacherPin = normalizePin(teacher.pin);
-      const reportBody = `تقرير ${stage.fullLabel} للتلميذ ${fullName} (رقم ${studentNum || "—"}) في ${schoolLabel} بتاريخ ${dt.full} بواسطة ${getTeacherTitle()} ${teacherName}.`;
-
-      const baseReport = {
-        reportId: logId, schoolNum, المدرسة: schoolLabel,
-        teacherUid: currentUser.uid, teacherName, teacherPin, section: teacher.section || "",
-        studentUid: studentDocId, studentNum, studentName: fullName,
-        parentEmail: guardianEmail || "", guardianEmail: guardianEmail || "",
-        guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
-        action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel,
-        [stage.parentField]: dt.timeStr, [stage.field]: dt.timeStr,
-        scanNumber, completedDay, dayKey, dateKey: dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
-        summary: reportBody, createdAt: serverTimestamp()
-      };
-
-      const writes = [
-        ["school_reports", logId, { ...baseReport, target: "school_admin" }],
-        ["parent_reports", logId, { ...baseReport, target: "parent" }],
-        ["notification_requests", `att_${logId}`, {
-          type: "attendance", targets: ["parent", "school_admin"], target: "parent_and_admin",
-          schoolNum, المدرسة: schoolLabel, teacherUid: currentUser.uid, teacherName,
-          studentUid: studentDocId, studentNum, studentName: fullName,
-          parentEmail: guardianEmail || "", guardianEmail: guardianEmail || "",
-          guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
-          action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel, scanNumber, completedDay,
-          dayKey, timeStr: dt.timeStr, timestamp: dt.full, summary: reportBody, createdAt: serverTimestamp()
-        }]
-      ];
-
-      const results = await Promise.allSettled(
-        writes.map(([col, id, data]) => setDoc(doc(db, col, id), data, { merge: true }))
-      );
-
-      const failed = results
-        .map((r, idx) => (r.status === "rejected" ? `${writes[idx][0]}:${r.reason?.code || "err"}` : null))
-        .filter(Boolean);
-
-      return { failed };
-    }
-
     async function handleAttendancePayload(raw, payload) {
       const match = verifyCardMatchesTeacher(payload);
       if (!match.ok) return showFeedback(match.reason, "err");
@@ -1486,38 +1377,88 @@
       const now = new Date();
       const dayKey = getDayKey(now);
       const dt = formatDateTimeExact(now);
+      const teacherName = getTeacherFullName();
+      const teacherPin = normalizePin(teacher.pin) || "default";
 
-      const { stage, scanNumber, completedDay } = await resolveSlotAction(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel);
-      lastAlarmCardKey = cardKey;
-      localStorage.setItem("wadiaa_last_alarm_card_key", lastAlarmCardKey);
+      let stage = getStageByKey(selectedSlotKey);
+      let scanNumber = 1;
+      let completedDay = false;
+      try {
+        const res = await resolveSlotAction(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel);
+        stage = res.stage; scanNumber = res.scanNumber; completedDay = res.completedDay;
+      } catch (_) {}
 
       const guardianEmail = resolveGuardianEmail(student, payload);
       const guardianPhone = resolveGuardianPhone(student, payload);
       const guardianWhatsapp = resolveGuardianWhatsapp(student, payload);
       const logId = `${schoolNum ?? "0"}_${dayKey}_${cardKey}_${stage.key}`;
+      const reportBody = `تقرير ${stage.fullLabel} للتلميذ ${fullName} (رقم ${studentNum || "—"}) في ${schoolLabel} بتاريخ ${dt.full} بواسطة ${getTeacherTitle()} ${teacherName}.`;
 
-      await Promise.all([
-        setDoc(doc(db, "attendance_logs", logId), {
-          teacherUid: currentUser.uid, teacherEmail: teacher.email, teacherName: getTeacherFullName(),
-          teacherPin: normalizePin(teacher.pin), schoolNum, المدرسة: schoolLabel, studentUid: studentDocId, studentNum,
-          studentName: fullName, section: teacher.section || "", action: stage.kind, stageKey: stage.key,
-          stageField: stage.field, parentField: stage.parentField, stageLabel: stage.fullLabel,
-          scanNumber, completedDay, dayKey, dateKey: dayKey, dateStr: dt.dateStr, timeStr: dt.timeStr,
-          [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr, createdAt: serverTimestamp()
-        }, { merge: true }),
-        writeStudentAttendanceSubdoc(studentDocId, dayKey, stage, dt, fullName, schoolLabel),
-        updateTeacherReportSummary({ schoolNum, schoolLabel, dayKey, studentUid: studentDocId, studentNum, fullName, stage, dt })
-      ]);
+      const basePayload = {
+        reportId: logId, schoolNum, المدرسة: schoolLabel,
+        teacherUid: currentUser.uid, teacherEmail: teacher.email, teacherName, teacherPin,
+        section: teacher.section || "", studentUid: studentDocId, studentId: studentDocId,
+        studentNum, studentName: fullName,
+        parentEmail: guardianEmail || "", guardianEmail: guardianEmail || "",
+        guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
+        action: stage.kind, stageKey: stage.key, stageField: stage.field,
+        parentField: stage.parentField, stageLabel: stage.fullLabel,
+        [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr,
+        scanNumber, completedDay, dayKey, dateKey: dayKey, date: dayKey,
+        dateStr: dt.dateStr, timeStr: dt.timeStr, summary: reportBody,
+        timestamp: Date.now(), createdAt: serverTimestamp()
+      };
 
-      const reportStatus = await sendReportsToAdminAndParent({
-        logId, schoolNum, schoolLabel, studentDocId, studentNum, fullName,
-        stage, scanNumber, completedDay, dayKey, dt, guardianEmail, guardianPhone, guardianWhatsapp
-      });
+      const targets = [
+        ["attendance_logs", logId, basePayload],
+        ["school_reports", logId, { ...basePayload, target: "school_admin" }],
+        ["parent_reports", logId, { ...basePayload, target: "parent" }],
+        ["notification_requests", `att_${logId}`, {
+          type: "attendance", targets: ["parent", "school_admin"], target: "parent_and_admin",
+          schoolNum, المدرسة: schoolLabel, teacherUid: currentUser.uid, teacherName,
+          studentUid: studentDocId, studentNum, studentName: fullName,
+          parentEmail: guardianEmail || "", guardianEmail: guardianEmail || "",
+          guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
+          action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel,
+          dayKey, timeStr: dt.timeStr, timestamp: dt.full, summary: reportBody, createdAt: serverTimestamp()
+        }],
+        ["teacher_reports", `${schoolNum ?? "0"}_${teacherPin}_${dayKey}`, {
+          schoolNum, dayKey, dateKey: dayKey, teacherPin, teacherName,
+          records: {
+            [studentDocId || cardKey]: {
+              studentUid: studentDocId, studentNum, studentName: fullName,
+              [stage.parentField]: dt.timeStr, [stage.field]: dt.timeStr,
+              status: "حاضر", lastStageKey: stage.key
+            }
+          },
+          updatedAt: serverTimestamp()
+        }]
+      ];
 
-      if (reportStatus.failed.length) {
-        showFeedback(`تم تسجيل ${stage.shortLabel} (${dt.timeStr})، لكن تعذر إرسال بعض التقارير (${reportStatus.failed.join(", ")})`, "err");
+      if (studentDocId) {
+        targets.push(["students", `${studentDocId}/attendance/${dayKey}`, {
+          date: dayKey, dayKey, dateKey: dayKey, studentName: fullName, المدرسة: schoolLabel,
+          teacherUid: currentUser.uid, teacherName, teacherPin,
+          [stage.parentField]: dt.timeStr, [stage.field]: dt.timeStr,
+          status: "حاضر", lastStageKey: stage.key, lastStageLabel: stage.fullLabel, updatedAt: serverTimestamp()
+        }]);
+      }
+
+      const results = await Promise.allSettled(
+        targets.map(([col, id, data]) => {
+          const ref = id.includes("/") ? doc(db, col, ...id.split("/")) : doc(db, col, id);
+          return setDoc(ref, data, { merge: true });
+        })
+      );
+
+      const failed = results
+        .map((r, i) => (r.status === "rejected" ? `${targets[i][0]}: ${r.reason?.code || r.reason?.message || "err"}` : null))
+        .filter(Boolean);
+
+      if (failed.length) {
+        showFeedback(`تم تسجيل ${stage.shortLabel} (${dt.timeStr}) مع تعذر إرسال بعض المسارات:\n${failed.join(" | ")}`, "err");
       } else {
-        showFeedback(`تم تسجيل ${stage.shortLabel} (${dt.timeStr}) وإرسال التقرير لولي الأمر والإدارة`, "ok");
+        showFeedback(`تم إرسال ${stage.shortLabel} (${dt.timeStr}) إلى إدارة المدرسة وتطبيق ولي الأمر بنجاح`, "ok");
       }
 
       const row = document.createElement("div");
@@ -1525,7 +1466,7 @@
       row.innerHTML = `
         <div>
           <strong>${fullName}</strong>
-          <div style="color:var(--muted);font-size:11.5px;">${stage.fullLabel} — ${dt.timeStr} • ${reportStatus.failed.length ? "تنبيه إرسال" : "أُرسل للولي والإدارة"}</div>
+          <div style="color:var(--muted);font-size:11.5px;">${stage.fullLabel} — ${dt.timeStr} • ${failed.length ? "تنبيه إرسال" : "أُرسل للولي والإدارة"}</div>
         </div>
         <span class="badge ${stage.kind}">${stage.shortLabel}</span>
       `;
