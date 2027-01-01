@@ -607,6 +607,7 @@
     const keyCache = new Map();
     const generatorKeyCache = new Map();
     let cachedStudentCandidates = null;
+    let cachedSchoolPins = null;
     const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
 
     const feedbackEl = document.getElementById("feedback");
@@ -1259,11 +1260,27 @@
       return key;
     }
 
+    async function getSchoolPinPool(schoolNum) {
+      const sNum = parseSchoolNum(schoolNum);
+      if (!sNum) return [];
+      if (cachedSchoolPins) return cachedSchoolPins;
+      const pins = new Set([normalizePin(teacher.pin)].filter(Boolean));
+      try {
+        const snap = await getDocs(query(collection(db, "pins"), where("schoolNum", "==", sNum), limit(100)));
+        snap.forEach((d) => {
+          const p = normalizePin(d.data()?.pin);
+          if (p) pins.add(p);
+        });
+      } catch (_) {}
+      cachedSchoolPins = Array.from(pins);
+      return cachedSchoolPins;
+    }
+
     async function getStudentCandidatesForSchool(schoolNum) {
       const sNum = parseSchoolNum(schoolNum);
       if (!sNum) return [];
       if (cachedStudentCandidates) return cachedStudentCandidates;
-      const candidates = [{ email: String(teacher.email || "").trim().toLowerCase(), studentNum: "", pin2: "" }, { email: "", studentNum: "", pin2: "" }];
+      const candidates = [{ email: String(teacher.email || "").trim().toLowerCase(), studentNum: "", pin1: normalizePin(teacher.pin), pin2: "" }, { email: "", studentNum: "", pin1: "", pin2: "" }];
       try {
         const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sNum), limit(200)));
         snap.forEach((d) => {
@@ -1271,6 +1288,7 @@
           candidates.push({
             email: String(data.guardianEmail || data.parentEmail || data.email || "").trim().toLowerCase(),
             studentNum: normalizeStudentNo(data.studentNumberFormatted || data.studentNumber || data.studentNum || ""),
+            pin1: normalizePin(data.teacherPin || data.pin || ""),
             pin2: normalizePin(data.teacherPin2 || data.pin2 || "")
           });
         });
@@ -1330,38 +1348,71 @@
       if (!packed) return null;
 
       const school = cleanDigits(teacher.schoolNum);
-      const pin1 = normalizePin(teacher.pin);
+      const teacherPin = normalizePin(teacher.pin);
+      const [candidates, schoolPins] = await Promise.all([
+        getStudentCandidatesForSchool(school),
+        getSchoolPinPool(school)
+      ]);
 
-      try {
-        const quickKey = await deriveGeneratorAesKey(teacher.email, school, pin1, "", "");
-        const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.iv, additionalData: packed.iv }, quickKey, packed.cipher);
-        const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
-        if (parsed && typeof parsed === "object") {
-          return fastAttendanceOnly
-            ? {
-                s: parsed.s || parsed.schoolNum, p: parsed.p || parsed.pin || parsed.teacherPin,
-                n: parsed.n || parsed.studentNum || parsed.studentNumber, i: parsed.i || parsed.docId,
-                t: parsed.t || parsed.studentName || [parsed.firstName, parsed.lastName].filter(Boolean).join(" ")
-              }
-            : parsed;
-        }
-      } catch (_) {}
+      const pin1Pool = Array.from(new Set([
+        teacherPin,
+        ...schoolPins,
+        ...candidates.map((c) => c.pin1),
+        ""
+      ]));
+      const emailPool = Array.from(new Set([
+        String(teacher.email || "").trim().toLowerCase(),
+        "",
+        ...candidates.map((c) => c.email)
+      ]));
+      const studentPool = Array.from(new Set(["", ...candidates.map((c) => c.studentNum)]));
+      const pin2Pool = Array.from(new Set(["", ...candidates.map((c) => c.pin2), ...schoolPins]));
 
-      const candidates = await getStudentCandidatesForSchool(school);
       for (const c of candidates) {
-        try {
-          const key = await deriveGeneratorAesKey(c.email, school, pin1, c.studentNum, c.pin2);
-          const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.iv, additionalData: packed.iv }, key, packed.cipher);
-          const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
-          if (parsed && typeof parsed === "object") return parsed;
-        } catch (_) {}
+        const cPins = Array.from(new Set([c.pin1, teacherPin, ...schoolPins].filter(Boolean)));
+        for (const p1 of cPins) {
+          for (const p2 of [c.pin2, "", p1]) {
+            try {
+              const key = await deriveGeneratorAesKey(c.email, school, p1, c.studentNum, p2);
+              const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.iv, additionalData: packed.iv }, key, packed.cipher);
+              const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+              if (parsed && typeof parsed === "object") {
+                parsed._matchedPins = Array.from(new Set([...(parsed._matchedPins || []), p1, p2].filter(Boolean)));
+                return parsed;
+              }
+            } catch (_) {}
+          }
+        }
       }
-      const scopes = [pin1, teacher.email, "admin"].filter(Boolean);
+
+      for (const p1 of pin1Pool) {
+        for (const email of emailPool) {
+          for (const stNum of studentPool) {
+            for (const p2 of pin2Pool) {
+              try {
+                const key = await deriveGeneratorAesKey(email, school, p1, stNum, p2);
+                const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.iv, additionalData: packed.iv }, key, packed.cipher);
+                const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+                if (parsed && typeof parsed === "object") {
+                  parsed._matchedPins = Array.from(new Set([...(parsed._matchedPins || []), p1, p2].filter(Boolean)));
+                  return parsed;
+                }
+              } catch (_) {}
+            }
+          }
+        }
+      }
+
+      const scopes = Array.from(new Set([...pin1Pool, teacher.email, "admin"].filter(Boolean)));
       return tryDecryptWithScopes(packed.iv, packed.cipher, [school].filter(Boolean), scopes, [120000, 60000]);
     }
 
     function extractCardPins(payload = {}) {
-      const rawList = [payload.p, payload.pin, payload.teacherPin, payload.p2, payload.pin2, ...(Array.isArray(payload.pins) ? payload.pins : [])];
+      const rawList = [
+        payload.p, payload.pin, payload.teacherPin, payload.p2, payload.pin2,
+        ...(Array.isArray(payload.pins) ? payload.pins : []),
+        ...(Array.isArray(payload._matchedPins) ? payload._matchedPins : [])
+      ];
       return Array.from(new Set(rawList.map(normalizePin).filter(Boolean)));
     }
 
@@ -1372,8 +1423,11 @@
       const teacherPin = normalizePin(teacher.pin);
       if (!teacherSchool || !teacherPin) return { ok: false, reason: "بيانات المعلم غير مكتملة." };
       if (cardSchool && cardSchool !== teacherSchool) return { ok: false, reason: `رقم المدرسة (${cardSchool}) لا يطابق مدرسة المعلم (${teacherSchool}).` };
-      if (cardPins.length && !cardPins.includes(teacherPin)) return { ok: false, reason: `رقم PIN (${cardPins.join(" / ")}) لا يطابق PIN المعلم (${teacherPin}).` };
-      return { ok: true, matchedPin: teacherPin };
+      const allowedPins = new Set([teacherPin, ...(cachedSchoolPins || [])].filter(Boolean));
+      if (cardPins.length && !cardPins.some((p) => allowedPins.has(p))) {
+        return { ok: false, reason: `رقم PIN (${cardPins.join(" / ")}) غير مرتبط بالمدرسة (${teacherSchool}).` };
+      }
+      return { ok: true, matchedPin: cardPins.find((p) => allowedPins.has(p)) || teacherPin };
     }
 
     async function lookupStudent(payload, minimalOnly = false) {
@@ -1878,6 +1932,7 @@
         await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
         if (schoolName) schoolNameCache.set(claim.schoolNum, schoolName);
         cachedStudentCandidates = null;
+        cachedSchoolPins = null;
         resetAuthModalViews();
         showAuthMsg("تم حفظ الإعدادات.");
       } catch (err) {
@@ -1919,6 +1974,7 @@
       if (summaryCheckTimer) { clearInterval(summaryCheckTimer); summaryCheckTimer = null; }
       currentUser = user || null;
       cachedStudentCandidates = null;
+      cachedSchoolPins = null;
       autoStartedOnce = false;
       isSuspended = false;
       resetAuthModalViews();
@@ -1942,6 +1998,7 @@
         };
         if (sNum && sName) schoolNameCache.set(sNum, sName);
         cachedStudentCandidates = null;
+        cachedSchoolPins = null;
         syncTeacherUI();
         if (isSuspended) {
           showFeedback("تم إيقاف هذا الحساب مؤقتاً من طرف إدارة المدرسة.", "err");
