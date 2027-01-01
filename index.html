@@ -733,30 +733,16 @@
       if (Array.isArray(docData.guardianSignatures)) {
         docData.guardianSignatures.forEach((item, idx) => {
           if (!item) return;
-          if (typeof item === "string") {
-            pushSig(item, idx === 0 ? "father" : "mother", idx);
-          } else {
-            pushSig(
-              item.image || item.dataUrl || item.url || item.signature || item.base64,
-              item.owner || item.parent || item.role,
-              idx
-            );
-          }
+          if (typeof item === "string") pushSig(item, idx === 0 ? "father" : "mother", idx);
+          else pushSig(item.image || item.dataUrl || item.url || item.signature || item.base64, item.owner || item.parent || item.role, idx);
         });
       }
 
       if (!result.length && Array.isArray(docData.signatures)) {
         docData.signatures.forEach((item, idx) => {
           if (!item) return;
-          if (typeof item === "string") {
-            pushSig(item, idx === 0 ? "father" : "mother", idx);
-          } else {
-            pushSig(
-              item.image || item.dataUrl || item.url || item.signature,
-              item.owner || item.parent || item.role,
-              idx
-            );
-          }
+          if (typeof item === "string") pushSig(item, idx === 0 ? "father" : "mother", idx);
+          else pushSig(item.image || item.dataUrl || item.url || item.signature, item.owner || item.parent || item.role, idx);
         });
       }
 
@@ -771,8 +757,7 @@
           || docData.parentSignature || sigObj.father || sigObj.fatherSignature || sigObj.fatherSig
           || sigObj.parent || parentSigs.father || authList[0]?.signature || authList[0]?.sig
           || payload.fs || payload.fatherSignature || payload.fatherSig,
-          "father",
-          0
+          "father", 0
         );
 
         pushSig(
@@ -782,8 +767,7 @@
           || sigObj.motherSignature || sigObj.motherSig || parentSigs.mother
           || authList[1]?.mts || authList[1]?.MTS || authList[1]?.signature
           || payload.mts || payload.MTS || payload.ms || payload.motherSignature,
-          "mother",
-          1
+          "mother", 1
         );
       }
 
@@ -1280,19 +1264,17 @@
       if (!sNum) return [];
       if (cachedStudentCandidates) return cachedStudentCandidates;
       const candidates = [{ email: String(teacher.email || "").trim().toLowerCase(), studentNum: "", pin2: "" }, { email: "", studentNum: "", pin2: "" }];
-      for (const sVal of [sNum, String(sNum)]) {
-        try {
-          const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), limit(200)));
-          snap.forEach((d) => {
-            const data = d.data() || {};
-            candidates.push({
-              email: String(data.guardianEmail || data.parentEmail || data.email || "").trim().toLowerCase(),
-              studentNum: normalizeStudentNo(data.studentNumberFormatted || data.studentNumber || data.studentNum || ""),
-              pin2: normalizePin(data.teacherPin2 || data.pin2 || "")
-            });
+      try {
+        const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sNum), limit(200)));
+        snap.forEach((d) => {
+          const data = d.data() || {};
+          candidates.push({
+            email: String(data.guardianEmail || data.parentEmail || data.email || "").trim().toLowerCase(),
+            studentNum: normalizeStudentNo(data.studentNumberFormatted || data.studentNumber || data.studentNum || ""),
+            pin2: normalizePin(data.teacherPin2 || data.pin2 || "")
           });
-        } catch (_) {}
-      }
+        });
+      } catch (_) {}
       cachedStudentCandidates = candidates;
       return candidates;
     }
@@ -1463,25 +1445,17 @@
         const sameDay = data.dayKey === dayKey;
         const slots = (sameDay && data.slots && typeof data.slots === "object") ? data.slots : {};
 
-        if (slots[stage.key] || data[stage.field]) {
-          return { duplicate: true };
-        }
+        if (slots[stage.key] || data[stage.field]) return { duplicate: true };
 
         const nextSlots = { ...slots, [stage.key]: timeStr };
         const nextCount = Object.keys(nextSlots).length;
 
         tx.set(stateRef, {
-          schoolNum,
-          المدرسة: schoolLabel,
-          studentKey,
-          dayKey,
-          slots: nextSlots,
-          scanCount: nextCount,
-          completedDay: nextCount >= SCAN_CYCLE.length,
-          lastStageKey: stage.key,
-          lastAction: stage.kind,
-          [stage.field]: timeStr,
-          [stage.parentField]: timeStr,
+          schoolNum, المدرسة: schoolLabel, studentKey, dayKey, slots: nextSlots,
+          scanCount: nextCount, completedDay: nextCount >= SCAN_CYCLE.length,
+          lastStageKey: stage.key, lastAction: stage.kind,
+          [stage.field]: timeStr, [stage.parentField]: timeStr,
+          lastUpdatedByUid: currentUser?.uid || "", lastTeacherName: getTeacherFullName(),
           updatedAt: serverTimestamp()
         }, { merge: true });
 
@@ -1565,12 +1539,21 @@
         }]);
       }
 
-      await Promise.allSettled(
+      const results = await Promise.allSettled(
         targets.map(([col, id, data]) => {
           const ref = id.includes("/") ? doc(db, col, ...id.split("/")) : doc(db, col, id);
           return setDoc(ref, data, { merge: true });
         })
       );
+
+      const failedCols = results
+        .map((r, i) => (r.status === "rejected" ? targets[i][0] : null))
+        .filter(Boolean);
+
+      if (failedCols.includes("attendance_logs")) {
+        showFeedback("تعذر حفظ سجل الحضور في قاعدة البيانات (تحقق من الصلاحيات).", "err");
+        return;
+      }
 
       showFeedback(`تم تسجيل ${stage.shortLabel} بنجاح — ${fullName} — ${dt.timeStr}`, "ok");
     }
@@ -1903,13 +1886,20 @@
     });
 
     document.getElementById("btn-delete-account").addEventListener("click", async () => {
-      if (!currentUser) return;
+      if (!currentUser?.email) return;
+      const pwd = prompt("أدخل كلمة المرور لتأكيد حذف الحساب نهائياً:");
+      if (!pwd) return;
+      try {
+        await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pwd));
+      } catch (err) {
+        return showAuthMsg(`تعذر تأكيد كلمة المرور (${err?.code || "auth"}).`, true);
+      }
       const uid = currentUser.uid, schoolNum = parseSchoolNum(teacher.schoolNum), pin = normalizePin(teacher.pin);
       stopCam();
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
+      await deleteUser(currentUser);
       if (schoolNum && pin) await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin))).catch(() => {});
       await deleteDoc(doc(db, TEACHERS_COLLECTION, uid)).catch(() => {});
-      await deleteUser(currentUser).catch(() => {});
       resetAuthModalViews(); authModal.classList.remove("open");
     });
 
