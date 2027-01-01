@@ -14,10 +14,10 @@
 
   <style>
     :root {
-      --navy: #0b2d4d; --navy-2: #12416b; --teal: #0b8a74; --green: #16a34a;
-      --amber: #e39e2b; --bg: #eef3f8; --card: #ffffff; --text: #0f2235;
-      --muted: #5a6d82; --border: #d5e0ea; --danger: #b91c1c;
-      --radius-lg: 22px; --radius-md: 14px; --radius-sm: 10px;
+      --navy: #0c3559; --navy-2: #12416b; --teal: #0b8a74; --green: #16a34a;
+      --amber: #e39e2b; --bg: #f4f7fa; --card: #ffffff; --text: #102030;
+      --muted: #5a6d82; --border: #d9e2ec; --danger: #b91c1c;
+      --radius-lg: 20px; --radius-md: 14px; --radius-sm: 10px;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -29,8 +29,8 @@
 
     .screen { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 18px; }
     .card {
-      width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 18px 42px rgba(11, 45, 77, 0.10);
+      width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 12px 30px rgba(12, 53, 89, 0.08);
     }
     .header {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -70,26 +70,39 @@
       box-shadow: 0 0 0 2px rgba(227, 158, 43, 0.35);
     }
 
-    .cam-box {
-      position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 270px;
-      border-radius: 18px; background: #071f36; border: 2.5px solid var(--amber);
+    /* واجهة الكاميرا المدمجة من index.html */
+    .camera-viewport {
+      position: relative; width: 100%; aspect-ratio: 1 / 1;
+      border-radius: 16px; background-color: var(--navy); border: 2px solid var(--border);
       overflow: hidden; margin-bottom: 12px; cursor: pointer; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.2s ease, transform 0.12s ease;
     }
-    .cam-box.live { border-color: var(--teal); }
-    video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .camera-viewport:active { transform: scale(0.99); }
+    .camera-viewport.live { border-color: var(--teal); }
+    .camera-viewport video { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .camera-viewport video.visible { display: block; }
 
-    .cam-overlay-hint {
-      position: absolute; inset: auto 12px 12px 12px;
-      background: rgba(7, 31, 54, 0.78); color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 12px; padding: 8px 12px;
-      font-size: 12px; font-weight: 800; text-align: center;
-      pointer-events: none; backdrop-filter: blur(4px);
+    .camera-prompt {
+      position: absolute; inset: 0; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; padding: 20px; text-align: center;
+      background-color: rgba(12, 53, 89, 0.9); color: #ffffff;
+      transition: background-color 0.2s ease;
     }
-    .cam-box.live .cam-overlay-hint { background: rgba(11, 138, 116, 0.82); }
+    .camera-viewport.live .camera-prompt {
+      inset: auto 12px 12px 12px; padding: 8px 12px; border-radius: 12px;
+      flex-direction: row; gap: 8px; background-color: rgba(11, 138, 116, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(4px);
+    }
+    .prompt-dot { width: 10px; height: 10px; border-radius: 999px; background-color: var(--amber); flex-shrink: 0; }
+    .camera-viewport.live .prompt-dot { background-color: #ffffff; }
+    .prompt-label { margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.45; color: #ffffff; }
+    .camera-viewport.live .prompt-label { font-size: 12px; font-weight: 800; }
 
     .qr-tracker {
-      position: absolute; left: 0; top: 0; width: 0; height: 0;
+      position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3;
       border: 3px solid #22c55e; border-radius: 14px;
       box-shadow: 0 0 0 9999px rgba(7, 31, 54, 0.25), 0 0 18px rgba(34, 197, 94, 0.65);
       pointer-events: none; opacity: 0; transform: translate3d(0, 0, 0);
@@ -140,7 +153,7 @@
 
     .section-card {
       background: #ffffff; border: 1px solid var(--border); border-radius: 20px;
-      padding: 14px; box-shadow: 0 8px 24px rgba(11, 45, 77, 0.06);
+      padding: 14px; box-shadow: 0 8px 24px rgba(12, 53, 89, 0.06);
       display: flex; flex-direction: column; gap: 10px;
     }
     .section-card.parents { background: #f4f8fc; }
@@ -276,10 +289,13 @@
       </nav>
 
       <section id="panel-files" class="panel active">
-        <div id="files-cam-box" class="cam-box" role="button" tabindex="0" aria-label="تشغيل أو إيقاف كاميرا ملفات التلاميذ">
+        <div id="files-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل الكاميرا">
           <video id="files-video" playsinline muted></video>
           <div id="files-tracker" class="qr-tracker"></div>
-          <div id="files-cam-hint" class="cam-overlay-hint">اضغط على المربع لتشغيل الكاميرا</div>
+          <div id="files-cam-prompt" class="camera-prompt">
+            <span class="prompt-dot" aria-hidden="true"></span>
+            <p id="files-cam-hint" class="prompt-label">اضغط هنا لتشغيل الكاميرا</p>
+          </div>
         </div>
       </section>
 
@@ -291,10 +307,13 @@
           <button class="slot-btn" type="button" data-slot="exit_evening">خروج المساء</button>
         </div>
 
-        <div id="att-cam-box" class="cam-box" role="button" tabindex="0" aria-label="تشغيل أو إيقاف كاميرا المنبه والحضور">
+        <div id="att-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل المنبه">
           <video id="att-video" playsinline muted></video>
           <div id="att-tracker" class="qr-tracker"></div>
-          <div id="att-cam-hint" class="cam-overlay-hint">اضغط على المربع لتشغيل المنبه</div>
+          <div id="att-cam-prompt" class="camera-prompt">
+            <span class="prompt-dot" aria-hidden="true"></span>
+            <p id="att-cam-hint" class="prompt-label">اضغط هنا لتشغيل المنبه</p>
+          </div>
         </div>
         <div id="att-logs" class="logs"></div>
       </section>
@@ -593,6 +612,7 @@
     let activeMode = null;
     let scanRafId = null;
     let scanning = false;
+    let isStarting = false;
     let busy = false;
     let selectedSlotKey = "entry_morning";
     let manualSlotSelected = false;
@@ -671,8 +691,8 @@
       const filesLive = scanning && activeMode === "files";
       const attLive = scanning && activeMode === "att";
       const slotLabel = getStageByKey(selectedSlotKey).shortLabel;
-      filesHint.textContent = filesLive ? "الكاميرا تعمل — اضغط للإيقاف" : "اضغط على المربع لتشغيل الكاميرا";
-      attHint.textContent = attLive ? `المنبه يعمل (${slotLabel}) — اضغط للإيقاف` : `اضغط على المربع لتشغيل المنبه (${slotLabel})`;
+      filesHint.textContent = filesLive ? "الكاميرا تعمل — اضغط للإيقاف" : "اضغط هنا لتشغيل الكاميرا";
+      attHint.textContent = attLive ? `المنبه يعمل (${slotLabel}) — اضغط للإيقاف` : `اضغط هنا لتشغيل المنبه (${slotLabel})`;
     }
 
     function normalizeSignatureSrc(val) {
@@ -1091,15 +1111,41 @@
 
     function stopCam() {
       scanning = false;
+      isStarting = false;
       activeMode = null;
       clearTimeout(trackerHideTimer);
       hideTracker("files");
       hideTracker("att");
       if (scanRafId) { cancelAnimationFrame(scanRafId); scanRafId = null; }
       if (activeStream) { activeStream.getTracks().forEach((t) => t.stop()); activeStream = null; }
+      ["files-video", "att-video"].forEach((id) => {
+        const v = document.getElementById(id);
+        if (v) { v.srcObject = null; v.classList.remove("visible"); }
+      });
       document.getElementById("files-cam-box").classList.remove("live");
       document.getElementById("att-cam-box").classList.remove("live");
       syncCameraHints();
+    }
+
+    async function acquireCameraStream() {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        throw new Error("Camera unavailable");
+      }
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+      } catch (_) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch (_) {
+          return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+      }
     }
 
     async function allocateNextPinForSchool(uid, schoolNum) {
@@ -1564,27 +1610,39 @@
     }
 
     async function startScanner(mode) {
+      if (isStarting) return;
       if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
         resetAuthModalViews();
         authModal.classList.add("open");
         return showFeedback("أكمل تسجيل الدخول وتفعيل الحساب أولاً.", "err");
       }
+      isStarting = true;
       const isAttendance = mode === "att";
       const video = document.getElementById(isAttendance ? "att-video" : "files-video");
       const box = document.getElementById(isAttendance ? "att-cam-box" : "files-cam-box");
+      const hint = document.getElementById(isAttendance ? "att-cam-hint" : "files-cam-hint");
 
       stopCam();
-      activeStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      });
-      video.srcObject = activeStream;
-      await video.play();
-      await tuneCameraForDistance(activeStream);
-      box.classList.add("live");
-      scanning = true;
-      activeMode = mode;
-      syncCameraHints();
+      hint.textContent = isAttendance ? "جاري تشغيل المنبه..." : "جاري تشغيل الكاميرا...";
+
+      try {
+        activeStream = await acquireCameraStream();
+        video.srcObject = activeStream;
+        video.setAttribute("playsinline", "true");
+        await video.play();
+        await tuneCameraForDistance(activeStream);
+        video.classList.add("visible");
+        box.classList.add("live");
+        scanning = true;
+        activeMode = mode;
+        syncCameraHints();
+      } catch (_) {
+        stopCam();
+        showFeedback("تعذر تشغيل الكاميرا.", "err");
+        return;
+      } finally {
+        isStarting = false;
+      }
 
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -1814,6 +1872,8 @@
       await signOut(auth);
       resetAuthModalViews(); authModal.classList.remove("open");
     });
+
+    window.addEventListener("pagehide", () => stopCam());
 
     onAuthStateChanged(auth, (user) => {
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
