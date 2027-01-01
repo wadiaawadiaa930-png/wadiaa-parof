@@ -683,7 +683,7 @@
     function normalizeSignatureSrc(val) {
       if (!val) return "";
       if (typeof val === "object") {
-        val = val.dataUrl || val.url || val.src || val.base64 || val.signature || val.val || val.mts || val.MTS || "";
+        val = val.dataUrl || val.signatureUrl || val.url || val.src || val.base64 || val.signature || val.val || val.mts || val.MTS || "";
       }
       const s = String(val || "").trim();
       if (!s) return "";
@@ -717,26 +717,28 @@
     function pickSignatureValue(docData = {}, parentDoc = {}, payload = {}, side = "father") {
       const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
       const pSigObj = (parentDoc.signatures && typeof parentDoc.signatures === "object") ? parentDoc.signatures : {};
+      const pParentSigs = (parentDoc.parentSignatures && typeof parentDoc.parentSignatures === "object") ? parentDoc.parentSignatures : {};
+      const dParentSigs = (docData.parentSignatures && typeof docData.parentSignatures === "object") ? docData.parentSignatures : {};
       const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
       const authItem = side === "father" ? authList[0] : authList[1];
 
       const candidates = side === "father"
         ? [
-            docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData, docData.fatherSignatureUrl,
+            docData.fatherSignatureUrl, docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
             docData.father_signature, docData.fatherSignatureBase64, docData.parentSignature,
             sigObj.father, sigObj.fatherSignature, sigObj.fatherSig, sigObj.parent,
-            authItem?.signature, authItem?.signatureData, authItem?.sig,
-            parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData, parentDoc.fatherSignatureUrl,
-            pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig,
+            dParentSigs.father, authItem?.signature, authItem?.signatureData, authItem?.sig,
+            parentDoc.fatherSignatureUrl, parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData,
+            pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig, pParentSigs.father,
             payload.fs, payload.fatherSignature, payload.fatherSig
           ]
         : [
-            docData.mts, docData.MTS, docData.motherSignature, docData.motherSig, docData.motherSignatureData,
-            docData.motherSignatureUrl, docData.mother_signature, docData.motherSignatureBase64,
+            docData.motherSignatureUrl, docData.mts, docData.MTS, docData.motherSignature, docData.motherSig,
+            docData.motherSignatureData, docData.mother_signature, docData.motherSignatureBase64,
             sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
-            authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
-            parentDoc.mts, parentDoc.MTS, parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
-            pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature,
+            dParentSigs.mother, authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
+            parentDoc.motherSignatureUrl, parentDoc.mts, parentDoc.MTS, parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
+            pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature, pParentSigs.mother,
             payload.mts, payload.MTS, payload.ms, payload.motherSignature
           ];
 
@@ -778,6 +780,23 @@
           const pSnap = await getDoc(doc(db, PARENT_OF_STUDENT_COLLECTION, resolvedId));
           if (pSnap.exists()) parentDoc = pSnap.data() || {};
         } catch (_) {}
+
+        if (!Object.keys(parentDoc).length) {
+          try {
+            const qParent = await getDocs(
+              query(collection(db, PARENT_OF_STUDENT_COLLECTION), where("studentId", "==", String(resolvedId)), limit(5))
+            );
+            qParent.forEach((pDoc) => {
+              const pd = pDoc.data() || {};
+              const rel = String(pd.relation || pd.parentRole || pd.role || "").trim().toLowerCase();
+              if (["father", "dad", "الأب", "اب", "أب"].includes(rel)) {
+                parentDoc.fatherSignatureUrl = parentDoc.fatherSignatureUrl || pd.signatureUrl || pd.signature || "";
+              } else if (["mother", "mom", "الأم", "ام", "أم"].includes(rel)) {
+                parentDoc.motherSignatureUrl = parentDoc.motherSignatureUrl || pd.signatureUrl || pd.signature || "";
+              }
+            });
+          } catch (_) {}
+        }
       }
 
       return { studentDoc, parentDoc };
