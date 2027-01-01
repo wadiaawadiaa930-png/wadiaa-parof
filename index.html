@@ -678,7 +678,7 @@
     function normalizeSignatureSrc(val) {
       if (!val) return "";
       if (typeof val === "object") {
-        val = val.dataUrl || val.url || val.src || val.base64 || val.signature || val.val || val.mts || "";
+        val = val.dataUrl || val.url || val.src || val.base64 || val.signature || val.val || val.mts || val.MTS || "";
       }
       const s = String(val || "").trim();
       if (!s) return "";
@@ -718,17 +718,21 @@
       const candidates = side === "father"
         ? [
             docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData, docData.fatherSignatureUrl,
-            sigObj.father, sigObj.fatherSignature, sigObj.fatherSig,
+            docData.father_signature, docData.fatherSignatureBase64, docData.parentSignature,
+            sigObj.father, sigObj.fatherSignature, sigObj.fatherSig, sigObj.parent,
             parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData, parentDoc.fatherSignatureUrl,
             pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig,
-            authItem?.signature, authItem?.signatureData, payload.fs, payload.fatherSignature
+            authItem?.signature, authItem?.signatureData, authItem?.sig,
+            payload.fs, payload.fatherSignature, payload.fatherSig
           ]
         : [
             docData.mts, docData.MTS, docData.motherSignature, docData.motherSig, docData.motherSignatureData,
-            sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature,
+            docData.motherSignatureUrl, docData.mother_signature, docData.motherSignatureBase64,
+            sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
             parentDoc.mts, parentDoc.MTS, parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
             pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature,
-            authItem?.mts, authItem?.signature, payload.mts, payload.MTS, payload.ms
+            authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
+            payload.mts, payload.MTS, payload.ms, payload.motherSignature
           ];
 
       for (const c of candidates) {
@@ -738,14 +742,40 @@
       return "";
     }
 
-    async function fetchParentSignaturesFallback(studentDocId) {
-      if (!studentDocId) return {};
-      try {
-        const snap = await getDoc(doc(db, PARENT_OF_STUDENT_COLLECTION, studentDocId));
-        return snap.exists() ? (snap.data() || {}) : {};
-      } catch (_) {
-        return {};
+    async function fetchStudentAndParentSignatures(studentDocId, schoolNum, studentNum) {
+      let studentDoc = {};
+      let parentDoc = {};
+
+      if (studentDocId) {
+        try {
+          const snap = await getDoc(doc(db, STUDENTS_COLLECTION, studentDocId));
+          if (snap.exists()) studentDoc = { id: snap.id, ...(snap.data() || {}) };
+        } catch (_) {}
       }
+
+      if (!Object.keys(studentDoc).length && schoolNum && studentNum) {
+        for (const sVal of [schoolNum, String(schoolNum)]) {
+          try {
+            const qSnap = await getDocs(
+              query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), where("studentNum", "==", studentNum), limit(1))
+            );
+            if (!qSnap.empty) {
+              studentDoc = { id: qSnap.docs[0].id, ...(qSnap.docs[0].data() || {}) };
+              break;
+            }
+          } catch (_) {}
+        }
+      }
+
+      const resolvedId = studentDoc.id || studentDocId;
+      if (resolvedId) {
+        try {
+          const pSnap = await getDoc(doc(db, PARENT_OF_STUDENT_COLLECTION, resolvedId));
+          if (pSnap.exists()) parentDoc = pSnap.data() || {};
+        } catch (_) {}
+      }
+
+      return { studentDoc, parentDoc };
     }
 
     function renderSignatures(docData = {}, parentDoc = {}, payload = {}) {
@@ -1289,18 +1319,26 @@
 
     async function openFileReader(raw, payload, docData) {
       stopCam();
-      const nameParts = String(docData.studentName || payload.t || "").trim().split(/\s+/);
-      const firstName = docData.firstName || nameParts[0] || "—";
-      const lastName = docData.lastName || nameParts.slice(1).join(" ") || "—";
-      const dob = docData.dob || docData.birthDate || "—";
-      const fullName = `${firstName} ${lastName}`.trim() || "تلميذ";
       const schoolNum = parseSchoolNum(payload.s || docData.schoolNum || teacher.schoolNum);
+      const studentNum = normalizeStudentNo(payload.n || docData.studentNum);
       const studentDocId = docData.id || payload.i || "";
+
+      const fetched = await fetchStudentAndParentSignatures(studentDocId, schoolNum, studentNum);
+      const mergedDoc = { ...(fetched.studentDoc || {}), ...(docData || {}) };
+      const parentDoc = fetched.parentDoc || {};
+
+      const nameParts = String(mergedDoc.studentName || payload.t || "").trim().split(/\s+/);
+      const firstName = mergedDoc.firstName || nameParts[0] || "—";
+      const lastName = mergedDoc.lastName || nameParts.slice(1).join(" ") || "—";
+      const dob = mergedDoc.dob || mergedDoc.birthDate || "—";
+      const fullName = `${firstName} ${lastName}`.trim() || "تلميذ";
+      const resolvedDocId = mergedDoc.id || studentDocId;
+
       const ctx = {
-        docId: studentDocId, firstName, lastName, section: docData.section || teacher.section || "—",
-        fullName, schoolNum, studentNum: normalizeStudentNo(payload.n || docData.studentNum),
-        guardianEmail: resolveGuardianEmail(docData, payload), guardianPhone: resolveGuardianPhone(docData, payload),
-        guardianWhatsapp: resolveGuardianWhatsapp(docData, payload)
+        docId: resolvedDocId, firstName, lastName, section: mergedDoc.section || teacher.section || "—",
+        fullName, schoolNum, studentNum,
+        guardianEmail: resolveGuardianEmail(mergedDoc, payload), guardianPhone: resolveGuardianPhone(mergedDoc, payload),
+        guardianWhatsapp: resolveGuardianWhatsapp(mergedDoc, payload)
       };
       activeStudentContext = ctx;
 
@@ -1308,21 +1346,20 @@
       document.getElementById("f-last-name").textContent = lastName;
       document.getElementById("f-dob").textContent = dob;
       document.getElementById("f-age").textContent = computeAgeText(dob);
-      document.getElementById("f-birthplace").textContent = docData.birthPlace || "—";
-      document.getElementById("f-father-name").textContent = docData.fatherName || "—";
-      document.getElementById("f-mother-name").textContent = docData.motherFirstName || "—";
-      document.getElementById("f-mother-last").textContent = docData.motherLastName || "—";
-      document.getElementById("f-father-job").textContent = docData.fatherJob || "—";
-      document.getElementById("f-mother-job").textContent = docData.motherJob || "—";
-      document.getElementById("f-blood").textContent = docData.bloodType || "—";
-      document.getElementById("f-allergy").textContent = docData.allergy || DEFAULT_MEDICAL_TEXT;
-      document.getElementById("f-diseases").textContent = docData.diseases || DEFAULT_MEDICAL_TEXT;
-      document.getElementById("f-psych").textContent = docData.psychNotes || "—";
-      document.getElementById("f-sensory").textContent = docData.sensoryAbilities || "—";
+      document.getElementById("f-birthplace").textContent = mergedDoc.birthPlace || "—";
+      document.getElementById("f-father-name").textContent = mergedDoc.fatherName || "—";
+      document.getElementById("f-mother-name").textContent = mergedDoc.motherFirstName || "—";
+      document.getElementById("f-mother-last").textContent = mergedDoc.motherLastName || "—";
+      document.getElementById("f-father-job").textContent = mergedDoc.fatherJob || "—";
+      document.getElementById("f-mother-job").textContent = mergedDoc.motherJob || "—";
+      document.getElementById("f-blood").textContent = mergedDoc.bloodType || "—";
+      document.getElementById("f-allergy").textContent = mergedDoc.allergy || DEFAULT_MEDICAL_TEXT;
+      document.getElementById("f-diseases").textContent = mergedDoc.diseases || DEFAULT_MEDICAL_TEXT;
+      document.getElementById("f-psych").textContent = mergedDoc.psychNotes || "—";
+      document.getElementById("f-sensory").textContent = mergedDoc.sensoryAbilities || "—";
 
-      renderAuthorizedAndContact(docData, payload, schoolNum, ctx);
-      const parentDoc = await fetchParentSignaturesFallback(studentDocId);
-      renderSignatures(docData, parentDoc, payload);
+      renderAuthorizedAndContact(mergedDoc, payload, schoolNum, ctx);
+      renderSignatures(mergedDoc, parentDoc, payload);
       document.getElementById("main-screen").classList.add("hidden");
       document.getElementById("file-page").classList.add("active");
     }
@@ -1421,17 +1458,6 @@
           guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
           action: stage.kind, stageKey: stage.key, stageLabel: stage.fullLabel,
           dayKey, timeStr: dt.timeStr, timestamp: dt.full, summary: reportBody, createdAt: serverTimestamp()
-        }],
-        ["teacher_reports", `${schoolNum ?? "0"}_${teacherPin}_${dayKey}`, {
-          schoolNum, dayKey, dateKey: dayKey, teacherPin, teacherName,
-          records: {
-            [studentDocId || cardKey]: {
-              studentUid: studentDocId, studentNum, studentName: fullName,
-              [stage.parentField]: dt.timeStr, [stage.field]: dt.timeStr,
-              status: "حاضر", lastStageKey: stage.key
-            }
-          },
-          updatedAt: serverTimestamp()
         }]
       ];
 
