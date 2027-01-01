@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>تطبيق معلم</title>
+  <title>حساب معلم</title>
 
   <meta name="theme-color" content="#0c3559" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,6 +28,7 @@
     }
 
     .screen { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 18px; }
+    .screen.auth-gate { align-items: center; }
     .card {
       width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 12px 30px rgba(12, 53, 89, 0.08);
@@ -46,6 +47,8 @@
     .chip.ok .led { background: var(--green); }
     .chip.locked { background: #fee2e2; border-color: var(--danger); color: var(--danger); }
     .chip.locked .led { background: var(--danger); }
+    .chip.pending { background: #fffbeb; border-color: var(--amber); color: #b45309; }
+    .chip.pending .led { background: var(--amber); }
 
     .app-tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--bg);
@@ -64,6 +67,22 @@
       border-radius: 14px; padding: 14px; margin-bottom: 12px; text-align: center;
       font-size: 13px; font-weight: 800; line-height: 1.6;
     }
+    .pending-box {
+      border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
+      border-radius: 14px; padding: 14px; margin-bottom: 12px; text-align: center;
+      font-size: 13px; font-weight: 800; line-height: 1.6;
+    }
+
+    .levels-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+      padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafc;
+    }
+    .level-check {
+      display: flex; align-items: center; gap: 7px; padding: 7px 9px;
+      border-radius: 9px; border: 1px solid var(--border); background: #fff;
+      font-size: 12.5px; font-weight: 700; color: var(--navy); cursor: pointer; user-select: none;
+    }
+    .level-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); cursor: pointer; }
 
     .slot-bar {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px;
@@ -131,7 +150,7 @@
       border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
       border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; font-weight: 800;
     }
-    .verify-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .verify-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
 
     .file-page { display: none; position: fixed; inset: 0; z-index: 500; background: #eef3f8; flex-direction: column; }
     .file-page.active { display: flex; }
@@ -244,11 +263,15 @@
     .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .profile-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
     .profile-label { font-size: 11px; color: var(--muted); font-weight: 700; display: block; }
-    .profile-val { font-size: 13px; font-weight: 800; color: var(--navy); }
+    .profile-val { font-size: 13px; font-weight: 800; color: var(--navy); word-break: break-word; }
     .f { margin-bottom: 10px; }
     .f label { display: block; font-size: 12px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
     .f input, .f select, .f textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); font-family: inherit; }
     .f input[readonly] { background: #eef3f8; color: var(--muted); cursor: not-allowed; }
+    .settings-divider {
+      margin: 12px 0 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+      font-size: 12px; font-weight: 800; color: var(--navy);
+    }
     .role-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .role-btn { padding: 9px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; color: var(--navy); font-family: inherit; font-weight: 800; cursor: pointer; }
     .role-btn.active { background: #e8f5f2; border-color: var(--teal); color: var(--teal); }
@@ -264,15 +287,19 @@
   </style>
 </head>
 <body>
-  <div id="main-screen" class="screen">
+  <div id="main-screen" class="screen hidden">
     <main class="card">
       <header class="header">
-        <h1 id="app-main-title" class="title">تطبيق معلم</h1>
+        <h1 id="app-main-title" class="title">معلم</h1>
         <button id="btn-open-auth" class="chip" type="button">
           <span class="led"></span>
           <span id="auth-chip-text">الحساب</span>
         </button>
       </header>
+
+      <div id="pending-banner" class="pending-box hidden">
+        تم تسجيل معلوماتك وإرسالها إلى إدارة المدرسة. يرجى انتظار تفعيل الحساب من طرف إدارة المدرسة.
+      </div>
 
       <div id="suspended-banner" class="suspended-box hidden">
         تم إيقاف هذا الحساب مؤقتاً من طرف إدارة المدرسة. يرجى مراجعة الإدارة لإعادة التفعيل.
@@ -416,24 +443,27 @@
     </div>
   </section>
 
-  <div id="auth-modal" class="modal" role="dialog" aria-modal="true">
+  <div id="auth-modal" class="modal open" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="auth-modal-title" style="margin:0;font-size:16px;color:var(--navy);">حساب المعلم</h2>
+        <h2 id="auth-modal-title" style="margin:0;font-size:16px;color:var(--navy);">معلم</h2>
         <div class="modal-head-actions">
           <button id="btn-toggle-settings" class="icon-btn hidden" type="button" title="إعدادات الحساب" aria-label="إعدادات الحساب">⚙️</button>
-          <button id="btn-close-auth" class="btn" type="button">إغلاق</button>
+          <button id="btn-close-auth" class="btn hidden" type="button">إغلاق</button>
         </div>
       </div>
 
       <div id="auth-session" class="hidden">
         <div id="session-overview">
           <div id="verify-banner" class="verify-banner hidden">
-            <div>البريد الإلكتروني غير مفعّل بعد. يرجى تأكيد الحساب من صندوق الوارد أو الرسائل غير المرغوب فيها.</div>
+            <div>البريد الإلكتروني غير مفعّل بعد. يرجى تأكيد الحساب عبر الرابط المرسل إلى بريدك الإلكتروني، ثم انتظار تفعيل الحساب من إدارة المدرسة.</div>
             <div class="verify-actions">
               <button id="btn-resend-verify" class="btn amber" type="button">إعادة إرسال الرابط</button>
-              <button id="btn-refresh-verify" class="btn primary" type="button">تحديث الحالة</button>
             </div>
+          </div>
+
+          <div id="modal-pending-note" class="pending-box hidden">
+            حسابك قيد المراجعة وفي انتظار التفعيل من طرف إدارة المدرسة. معلوماتك محفوظة ومرسلة إلى الإدارة تلقائياً.
           </div>
 
           <div id="modal-suspended-note" class="suspended-box hidden">
@@ -443,12 +473,12 @@
           <div class="profile-grid">
             <div class="profile-item"><span class="profile-label">الاسم</span><strong id="p-first" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">اللقب</span><strong id="p-last" class="profile-val">—</strong></div>
-            <div class="profile-item"><span class="profile-label">المستوى الدراسي</span><strong id="p-section" class="profile-val">—</strong></div>
+            <div class="profile-item" style="grid-column:span 2;"><span class="profile-label">المستويات الدراسية</span><strong id="p-section" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">الصفة</span><strong id="p-role" class="profile-val">معلم</strong></div>
             <div class="profile-item"><span class="profile-label">المدرسة</span><strong id="p-school-name" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">PIN</span><strong id="p-pin" class="profile-val" dir="ltr">—</strong></div>
             <div class="profile-item"><span class="profile-label">رقم الهاتف</span><strong id="p-phone" class="profile-val" dir="ltr">—</strong></div>
-            <div class="profile-item"><span class="profile-label">الواتساب</span><strong id="p-whatsapp" class="profile-val" dir="ltr">—</strong></div>
+            <div class="profile-item" style="grid-column:span 2;"><span class="profile-label">الواتساب</span><strong id="p-whatsapp" class="profile-val" dir="ltr">—</strong></div>
           </div>
 
           <button id="btn-delete-account" class="btn danger" style="width:100%;margin-bottom:8px;" type="button">حذف الحساب وتحرير الـ PIN</button>
@@ -480,16 +510,31 @@
           <div class="f"><label for="e-phone">رقم الهاتف</label><input id="e-phone" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f"><label for="e-whatsapp">رقم الواتساب</label><input id="e-whatsapp" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f">
-            <label for="e-section">المستوى الدراسي</label>
-            <select id="e-section">
-              <option value="تحضيري">تحضيري</option>
-              <option value="السنة الأولى">السنة الأولى</option>
-              <option value="السنة الثانية">السنة الثانية</option>
-              <option value="السنة الثالثة">السنة الثالثة</option>
-              <option value="السنة الرابعة">السنة الرابعة</option>
-              <option value="السنة الخامسة">السنة الخامسة</option>
-            </select>
+            <label>المستويات الدراسية (يمكن اختيار أكثر من مستوى)</label>
+            <div id="e-sections-group" class="levels-grid">
+              <label class="level-check"><input type="checkbox" value="تحضيري" /><span>تحضيري</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الأولى" /><span>السنة الأولى</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الثانية" /><span>السنة الثانية</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الثالثة" /><span>السنة الثالثة</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الرابعة" /><span>السنة الرابعة</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الخامسة" /><span>السنة الخامسة</span></label>
+            </div>
           </div>
+
+          <div class="settings-divider">تغيير البريد الإلكتروني وكلمة السر</div>
+          <div class="f">
+            <label for="e-email">البريد الإلكتروني</label>
+            <input id="e-email" type="email" dir="ltr" required />
+          </div>
+          <div class="f">
+            <label for="e-new-password">كلمة سر جديدة (اختياري)</label>
+            <input id="e-new-password" type="password" minlength="6" placeholder="اتركها فارغة لعدم التغيير" />
+          </div>
+          <div class="f">
+            <label for="e-confirm-password">تأكيد كلمة السر الجديدة</label>
+            <input id="e-confirm-password" type="password" minlength="6" placeholder="أعد إدخال كلمة السر الجديدة" />
+          </div>
+
           <button id="btn-save-settings" class="btn teal" style="width:100%;" type="button">حفظ الإعدادات</button>
         </div>
       </div>
@@ -514,15 +559,16 @@
           <div class="f"><label>اللقب</label><input id="r-last" type="text" required /></div>
           <div class="f"><label>رقم الهاتف</label><input id="r-phone" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f"><label>رقم الواتساب</label><input id="r-whatsapp" type="tel" inputmode="tel" dir="ltr" required /></div>
-          <div class="f"><label>المستوى الدراسي</label>
-            <select id="r-section" required>
-              <option value="تحضيري">تحضيري</option>
-              <option value="السنة الأولى">السنة الأولى</option>
-              <option value="السنة الثانية">السنة الثانية</option>
-              <option value="السنة الثالثة">السنة الثالثة</option>
-              <option value="السنة الرابعة">السنة الرابعة</option>
-              <option value="السنة الخامسة">السنة الخامسة</option>
-            </select>
+          <div class="f">
+            <label>المستويات الدراسية (اختر جميع المستويات التي تدرّسها)</label>
+            <div id="r-sections-group" class="levels-grid">
+              <label class="level-check"><input type="checkbox" value="تحضيري" /><span>تحضيري</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الأولى" /><span>السنة الأولى</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الثانية" /><span>السنة الثانية</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الثالثة" /><span>السنة الثالثة</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الرابعة" /><span>السنة الرابعة</span></label>
+              <label class="level-check"><input type="checkbox" value="السنة الخامسة" /><span>السنة الخامسة</span></label>
+            </div>
           </div>
           <div class="f"><label>رقم المدرسة (للمطابقة)</label><input id="r-school" type="number" min="1" step="1" inputmode="numeric" required /></div>
           <div class="f"><label>البريد الإلكتروني</label><input id="r-email" type="email" required /></div>
@@ -538,7 +584,8 @@
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-      sendEmailVerification, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence,
+      sendEmailVerification, verifyBeforeUpdateEmail, updatePassword,
+      signOut, onAuthStateChanged, setPersistence, browserLocalPersistence,
       deleteUser, EmailAuthProvider, reauthenticateWithCredential
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
@@ -590,12 +637,14 @@
     let schoolLookupTimer = null;
     let autoStartedOnce = false;
     let isSuspended = false;
+    let isPendingApproval = false;
     let teacher = {
       email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
-      phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
+      phone: "", whatsapp: "", section: "", sections: [], gender: "male", role: "teacher"
     };
     let activeStudentContext = null;
     let settingsUnlocked = false;
+    let unlockedPassword = "";
     let activeStream = null;
     let activeMode = null;
     let scanRafId = null;
@@ -638,6 +687,31 @@
       const s = parseSchoolNum(schoolNum);
       return `${s ?? cleanDigits(schoolNum)}__${normalizePin(pin)}`;
     }
+    function getSelectedSections(containerId) {
+      const box = document.getElementById(containerId);
+      if (!box) return [];
+      return Array.from(box.querySelectorAll('input[type="checkbox"]:checked')).map((el) => el.value.trim()).filter(Boolean);
+    }
+    function setSelectedSections(containerId, values = []) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      const set = new Set(Array.isArray(values) ? values.map((v) => String(v).trim()).filter(Boolean) : []);
+      box.querySelectorAll('input[type="checkbox"]').forEach((el) => {
+        el.checked = set.has(el.value.trim());
+      });
+    }
+    function parseTeacherSections(data = {}) {
+      if (Array.isArray(data.sections) && data.sections.length) {
+        return data.sections.map((s) => String(s).trim()).filter(Boolean);
+      }
+      if (typeof data.section === "string" && data.section.trim()) {
+        return data.section.split(/[،,]+/).map((s) => s.trim()).filter(Boolean);
+      }
+      return [];
+    }
+    function formatSectionsText(sections = []) {
+      return Array.isArray(sections) && sections.length ? sections.join("، ") : "";
+    }
     function getDayKey(d = new Date()) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
@@ -646,11 +720,20 @@
       const timeStr = d.toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
       return { dateStr, timeStr, full: `${dateStr} — ${timeStr}` };
     }
+    function isTeacherDocPending(data = {}) {
+      if (!data || typeof data !== "object") return false;
+      const st = String(data.accountStatus || "").toLowerCase();
+      return st === "pending";
+    }
     function isTeacherDocSuspended(data = {}) {
       if (!data || typeof data !== "object") return false;
+      if (isTeacherDocPending(data)) return false;
       if (data.enabled === false || data.subscriptionSuspended === true) return true;
       const st = String(data.accountStatus || "active").toLowerCase();
       return st === "suspended" || st === "disabled";
+    }
+    function isBlockedForTeacher() {
+      return isPendingApproval || isSuspended;
     }
     function showFeedback(msg, kind = "info") {
       feedbackEl.textContent = msg;
@@ -684,7 +767,7 @@
 
     document.querySelectorAll(".slot-btn[data-slot]").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (isSuspended) return;
+        if (isBlockedForTeacher()) return;
         selectedSlotKey = btn.dataset.slot;
         syncSlotButtons();
         if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
@@ -911,7 +994,7 @@
     }
 
     function getTeacherTitle() { return teacher.gender === "female" ? "معلمة" : "معلم"; }
-    function getTeacherFullName() { return [teacher.firstName, teacher.lastName].filter(Boolean).join(" ").trim() || "معلم"; }
+    function getTeacherFullName() { return [teacher.firstName, teacher.lastName].filter(Boolean).join(" ").trim() || getTeacherTitle(); }
 
     async function resolveSchoolNameFromFirebase(schoolNum, forceRefresh = false) {
       const sNum = parseSchoolNum(schoolNum);
@@ -1082,10 +1165,9 @@
     function applyDynamicRoleBranding() {
       const isFemale = teacher.gender === "female";
       const roleLabel = isFemale ? "معلمة" : "معلم";
-      const appTitle = `تطبيق ${roleLabel}`;
-      document.title = appTitle;
-      document.getElementById("app-main-title").textContent = appTitle;
-      document.getElementById("auth-modal-title").textContent = `حساب ${roleLabel}`;
+      document.title = currentUser ? roleLabel : `حساب ${roleLabel}`;
+      document.getElementById("app-main-title").textContent = roleLabel;
+      document.getElementById("auth-modal-title").textContent = currentUser ? `حساب ${roleLabel}` : roleLabel;
       document.getElementById("p-role").textContent = roleLabel;
     }
 
@@ -1098,23 +1180,43 @@
       document.getElementById("e-last").value = teacher.lastName || "";
       document.getElementById("e-phone").value = teacher.phone || "";
       document.getElementById("e-whatsapp").value = teacher.whatsapp || "";
-      document.getElementById("e-section").value = teacher.section || "تحضيري";
+      setSelectedSections("e-sections-group", teacher.sections);
       document.getElementById("e-school").value = teacher.schoolNum ? String(teacher.schoolNum) : "";
       document.getElementById("e-school-name").value = teacher.schoolName || "";
       document.getElementById("e-pin").value = teacher.pin || "";
+      document.getElementById("e-email").value = currentUser?.email || teacher.email || "";
+      document.getElementById("e-new-password").value = "";
+      document.getElementById("e-confirm-password").value = "";
       if (teacher.schoolNum) autoFillSettingsSchoolName(teacher.schoolNum, false).catch(() => {});
     }
 
     function resetAuthModalViews() {
       settingsUnlocked = false;
+      unlockedPassword = "";
       document.getElementById("session-overview").classList.remove("hidden");
       document.getElementById("settings-password-gate").classList.add("hidden");
       document.getElementById("account-settings-panel").classList.add("hidden");
       document.getElementById("btn-toggle-settings").classList.remove("active");
       document.getElementById("gate-password").value = "";
+      document.getElementById("e-new-password").value = "";
+      document.getElementById("e-confirm-password").value = "";
+    }
+
+    function syncAuthGateVisibility() {
+      const mainScreen = document.getElementById("main-screen");
+      const closeBtn = document.getElementById("btn-close-auth");
+      if (!currentUser) {
+        mainScreen.classList.add("hidden");
+        closeBtn.classList.add("hidden");
+        authModal.classList.add("open");
+      } else {
+        mainScreen.classList.remove("hidden");
+        closeBtn.classList.remove("hidden");
+      }
     }
 
     function syncTeacherUI() {
+      syncAuthGateVisibility();
       applyDynamicRoleBranding();
       document.getElementById("p-first").textContent = teacher.firstName || "—";
       document.getElementById("p-last").textContent = teacher.lastName || "—";
@@ -1126,24 +1228,32 @@
       syncEditFormFromTeacher();
 
       const chip = document.getElementById("btn-open-auth");
-      const ok = Boolean(currentUser && currentUser.emailVerified && !isSuspended);
+      const blocked = isBlockedForTeacher();
+      const ok = Boolean(currentUser && currentUser.emailVerified && !blocked);
       chip.classList.toggle("ok", ok);
       chip.classList.toggle("locked", Boolean(currentUser && isSuspended));
+      chip.classList.toggle("pending", Boolean(currentUser && isPendingApproval));
       document.getElementById("auth-chip-text").textContent = currentUser
-        ? (isSuspended ? "موقوف" : (ok ? "متصل" : "تفعيل"))
+        ? (isPendingApproval ? "قيد التفعيل" : (isSuspended ? "موقوف" : (ok ? "متصل" : "تأكيد الإيميل")))
         : "الحساب";
 
+      document.getElementById("pending-banner").classList.toggle("hidden", !currentUser || !isPendingApproval);
+      document.getElementById("modal-pending-note").classList.toggle("hidden", !currentUser || !isPendingApproval);
       document.getElementById("suspended-banner").classList.toggle("hidden", !currentUser || !isSuspended);
       document.getElementById("modal-suspended-note").classList.toggle("hidden", !currentUser || !isSuspended);
-      document.getElementById("teacher-active-workspace").classList.toggle("hidden", Boolean(currentUser && isSuspended));
-      document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser || isSuspended);
+      document.getElementById("teacher-active-workspace").classList.toggle("hidden", Boolean(currentUser && blocked));
+      document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser || blocked);
       document.getElementById("verify-banner").classList.toggle("hidden", !currentUser || currentUser.emailVerified || isSuspended);
 
-      if (isSuspended) {
+      if (blocked) {
         stopCam();
         document.getElementById("file-page").classList.remove("active");
-        document.getElementById("main-screen").classList.remove("hidden");
+        if (currentUser) mainScreenShow();
       }
+    }
+
+    function mainScreenShow() {
+      document.getElementById("main-screen").classList.remove("hidden");
     }
 
     function stopCam() {
@@ -1443,7 +1553,7 @@
     }
 
     async function openFileReader(raw, payload, docData) {
-      if (isSuspended) return;
+      if (isBlockedForTeacher()) return;
       stopCam();
       const schoolNum = parseSchoolNum(payload.s || docData.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || docData.studentNum);
@@ -1518,7 +1628,7 @@
     }
 
     async function handleAttendancePayload(raw, payload) {
-      if (isSuspended) return showFeedback("الحساب موقوف من طرف إدارة المدرسة.", "err");
+      if (isBlockedForTeacher()) return showFeedback(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
       const match = verifyCardMatchesTeacher(payload);
       if (!match.ok) return showFeedback(match.reason, "err");
 
@@ -1557,7 +1667,7 @@
       const basePayload = {
         reportId: logId, schoolNum, المدرسة: schoolLabel,
         teacherUid: currentUser.uid, teacherEmail: teacher.email, teacherName, teacherPin,
-        section: teacher.section || "", studentUid: studentDocId, studentId: studentDocId,
+        section: teacher.section || "", sections: teacher.sections || [], studentUid: studentDocId, studentId: studentDocId,
         studentNum, studentName: fullName,
         parentEmail: guardianEmail || "", guardianEmail: guardianEmail || "",
         guardianPhone: guardianPhone || "", guardianWhatsapp: guardianWhatsapp || "",
@@ -1613,7 +1723,7 @@
     }
 
     async function runSixPmAttendanceSummaryIfNeeded() {
-      if (!currentUser?.emailVerified || isSuspended || !teacher.schoolNum || new Date().getHours() < 18) return;
+      if (!currentUser?.emailVerified || isBlockedForTeacher() || !teacher.schoolNum || new Date().getHours() < 18) return;
       const now = new Date();
       const dayKey = getDayKey(now);
       const schoolNum = parseSchoolNum(teacher.schoolNum);
@@ -1632,7 +1742,7 @@
     }
 
     async function processDecodedRaw(raw, isAttendance) {
-      if (isSuspended) return false;
+      if (isBlockedForTeacher()) return false;
       const payload = await decodeGeneratorPayload(raw, isAttendance);
       if (!payload) { showFeedback("تعذر فك تشفير البطاقة.", "info"); return false; }
       if (isAttendance) { await handleAttendancePayload(raw, payload); return true; }
@@ -1679,9 +1789,9 @@
 
     async function startScanner(mode, silentFail = false) {
       if (isStarting) return;
-      if (isSuspended) {
+      if (isBlockedForTeacher()) {
         stopCam();
-        if (!silentFail) showFeedback("الحساب موقوف من طرف إدارة المدرسة.", "err");
+        if (!silentFail) showFeedback(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
         return;
       }
       if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
@@ -1723,7 +1833,7 @@
       let lastRawAt = 0;
 
       const step = async () => {
-        if (!scanning || isSuspended) { stopCam(); return; }
+        if (!scanning || isBlockedForTeacher()) { stopCam(); return; }
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
           let hit = null;
           if (detector) {
@@ -1761,7 +1871,7 @@
     }
 
     async function toggleScanner(mode) {
-      if (isSuspended) return showFeedback("الحساب موقوف من طرف إدارة المدرسة.", "err");
+      if (isBlockedForTeacher()) return showFeedback(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
       if (scanning && activeMode === mode) { stopCam(); return; }
       await startScanner(mode, false);
     }
@@ -1770,14 +1880,14 @@
       stopCam();
       document.getElementById("tab-files").classList.add("active"); document.getElementById("tab-attendance").classList.remove("active");
       document.getElementById("panel-files").classList.add("active"); document.getElementById("panel-attendance").classList.remove("active");
-      if (!isSuspended && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("files", true).catch(() => {});
+      if (!isBlockedForTeacher() && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("files", true).catch(() => {});
     });
     document.getElementById("tab-attendance").addEventListener("click", async () => {
       stopCam();
       document.getElementById("tab-attendance").classList.add("active"); document.getElementById("tab-files").classList.remove("active");
       document.getElementById("panel-attendance").classList.add("active"); document.getElementById("panel-files").classList.remove("active");
       syncSlotButtons();
-      if (!isSuspended && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("att", true).catch(() => {});
+      if (!isBlockedForTeacher() && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("att", true).catch(() => {});
     });
 
     const filesCamBox = document.getElementById("files-cam-box");
@@ -1789,9 +1899,9 @@
 
     document.getElementById("btn-back-files").addEventListener("click", async () => {
       document.getElementById("file-page").classList.remove("active");
-      document.getElementById("main-screen").classList.remove("hidden");
+      mainScreenShow();
       const mode = document.getElementById("panel-attendance").classList.contains("active") ? "att" : "files";
-      if (!isSuspended && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
+      if (!isBlockedForTeacher() && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
         await startScanner(mode, true).catch(() => {});
       }
     });
@@ -1826,16 +1936,9 @@
       try { await sendEmailVerification(currentUser); showAuthMsg("تم إرسال رابط التفعيل إلى بريدك الإلكتروني."); startResendCooldown(60); }
       catch (err) { showAuthMsg(`تعذر إرسال رابط التفعيل (${err?.code || "error"}).`, true); }
     });
-    document.getElementById("btn-refresh-verify").addEventListener("click", async () => {
-      if (!currentUser) return;
-      await currentUser.reload().catch(() => {});
-      currentUser = auth.currentUser;
-      syncTeacherUI();
-      showAuthMsg(currentUser?.emailVerified ? "تم تأكيد البريد الإلكتروني بنجاح." : "لم يتم تأكيد البريد الإلكتروني بعد.", !currentUser?.emailVerified);
-    });
 
     document.getElementById("btn-toggle-settings").addEventListener("click", () => {
-      if (isSuspended) return showAuthMsg("الحساب موقوف من طرف إدارة المدرسة.", true);
+      if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
       const gate = document.getElementById("settings-password-gate");
       const panel = document.getElementById("account-settings-panel");
       const overview = document.getElementById("session-overview");
@@ -1856,7 +1959,9 @@
       if (!pwd) return showAuthMsg("أدخل كلمة السر.", true);
       try {
         await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pwd));
-        settingsUnlocked = true; syncEditFormFromTeacher();
+        settingsUnlocked = true;
+        unlockedPassword = pwd;
+        syncEditFormFromTeacher();
         document.getElementById("settings-password-gate").classList.add("hidden");
         document.getElementById("account-settings-panel").classList.remove("hidden");
         autoFillSettingsSchoolName(document.getElementById("e-school").value, true).catch(() => {});
@@ -1867,7 +1972,11 @@
       if (currentUser && !currentUser.emailVerified) { await currentUser.reload().catch(() => {}); currentUser = auth.currentUser; }
       resetAuthModalViews(); syncTeacherUI(); authModal.classList.add("open");
     });
-    document.getElementById("btn-close-auth").addEventListener("click", () => { resetAuthModalViews(); authModal.classList.remove("open"); });
+    document.getElementById("btn-close-auth").addEventListener("click", () => {
+      if (!currentUser) return;
+      resetAuthModalViews();
+      authModal.classList.remove("open");
+    });
     document.getElementById("subtab-login").addEventListener("click", () => {
       document.getElementById("subtab-login").classList.add("active"); document.getElementById("subtab-signup").classList.remove("active");
       document.getElementById("form-login").classList.remove("hidden"); document.getElementById("form-signup").classList.add("hidden");
@@ -1889,6 +1998,8 @@
       e.preventDefault();
       const email = document.getElementById("r-email").value.trim().toLowerCase();
       const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
+      const selectedSections = getSelectedSections("r-sections-group");
+      if (!selectedSections.length) return showAuthMsg("اختر مستوى دراسياً واحداً على الأقل.", true);
       if (!schoolNum) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
       try {
         const fetchedSchoolName = await resolveSchoolNameFromFirebase(schoolNum, true);
@@ -1896,45 +2007,99 @@
         await sendEmailVerification(cred.user).catch(() => {});
         startResendCooldown(60);
         const pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
+        const sectionText = formatSectionsText(selectedSections);
+        const genderVal = document.getElementById("r-role").value === "female" ? "female" : "male";
         const payload = {
           uid: cred.user.uid, email, firstName: document.getElementById("r-first").value.trim(),
           lastName: document.getElementById("r-last").value.trim(), phone: cleanPhone(document.getElementById("r-phone").value),
-          whatsapp: cleanPhone(document.getElementById("r-whatsapp").value), section: document.getElementById("r-section").value,
-          gender: document.getElementById("r-role").value === "female" ? "female" : "male", role: "teacher", appRole: "teacher",
-          enabled: true, subscriptionSuspended: false, accountStatus: "active",
+          whatsapp: cleanPhone(document.getElementById("r-whatsapp").value),
+          section: sectionText, sections: selectedSections,
+          gender: genderVal, role: "teacher", appRole: "teacher",
+          enabled: false, subscriptionSuspended: true, accountStatus: "pending",
           schoolName: fetchedSchoolName, المدرسة: `المدرسة: ${fetchedSchoolName || schoolNum}`, schoolNum, pin, updatedAt: Date.now()
         };
         await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
         await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), payload, { merge: true }).catch(() => {});
-        showAuthMsg(`تم إنشاء الحساب وتعيين PIN (${pin}) وإرسال رابط التفعيل.`);
+        showAuthMsg(`تم حفظ معلوماتك وإرسالها إلى إدارة المدرسة وتعيين PIN (${pin}).\nيرجى تأكيد بريدك الإلكتروني عبر الرابط المرسل، ثم انتظار التفعيل من لوحة إدارة المدرسة.`);
       } catch (err) { showAuthMsg(`تعذر إنشاء الحساب (${err?.code || "error"}).`, true); }
     });
 
     document.getElementById("btn-save-settings").addEventListener("click", async () => {
       if (!currentUser) return;
-      if (isSuspended) return showAuthMsg("الحساب موقوف من طرف إدارة المدرسة.", true);
+      if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
+      const selectedSections = getSelectedSections("e-sections-group");
+      const nextEmail = String(document.getElementById("e-email").value || "").trim().toLowerCase();
+      const newPassword = document.getElementById("e-new-password").value;
+      const confirmPassword = document.getElementById("e-confirm-password").value;
+
+      if (!selectedSections.length) return showAuthMsg("اختر مستوى دراسياً واحداً على الأقل.", true);
       if (!nextSchool) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
+      if (!isValidEmail(nextEmail)) return showAuthMsg("أدخل بريداً إلكترونياً صحيحاً.", true);
+
+      if (newPassword || confirmPassword) {
+        if (newPassword.length < 6) return showAuthMsg("كلمة السر الجديدة يجب أن تكون 6 أحرف على الأقل.", true);
+        if (newPassword !== confirmPassword) return showAuthMsg("تأكيد كلمة السر الجديدة غير متطابق.", true);
+      }
+
       const claim = await validateAndClaimSchoolPin(currentUser.uid, nextSchool, nextPin, teacher.schoolNum, teacher.pin);
       if (!claim.ok) return showAuthMsg(claim.error, true);
+
+      const currentAuthEmail = String(currentUser.email || teacher.email || "").trim().toLowerCase();
+      const emailChanged = nextEmail !== currentAuthEmail;
+      const passwordChanged = Boolean(newPassword);
+
+      if ((emailChanged || passwordChanged) && unlockedPassword && currentUser.email) {
+        try {
+          await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, unlockedPassword));
+        } catch (_) {}
+      }
+
+      const notes = [];
+
+      if (emailChanged) {
+        try {
+          await verifyBeforeUpdateEmail(currentUser, nextEmail);
+          notes.push(`تم إرسال رابط تأكيد إلى البريد الجديد (${nextEmail}).`);
+        } catch (err) {
+          return showAuthMsg(`تعذر تحديث البريد الإلكتروني (${err?.code || "auth"}).`, true);
+        }
+      }
+
+      if (passwordChanged) {
+        try {
+          await updatePassword(currentUser, newPassword);
+          unlockedPassword = newPassword;
+          notes.push("تم تغيير كلمة السر بنجاح.");
+        } catch (err) {
+          return showAuthMsg(`تعذر تغيير كلمة السر (${err?.code || "auth"}).`, true);
+        }
+      }
+
       const schoolName = await resolveSchoolNameFromFirebase(claim.schoolNum, true);
       document.getElementById("e-school-name").value = schoolName;
+      const sectionText = formatSectionsText(selectedSections);
+      const effectiveEmail = emailChanged ? currentAuthEmail : nextEmail;
       const payload = {
-        uid: currentUser.uid, email: teacher.email || currentUser.email || "",
+        uid: currentUser.uid,
+        email: effectiveEmail,
+        pendingEmail: emailChanged ? nextEmail : "",
         firstName: document.getElementById("e-first").value.trim(), lastName: document.getElementById("e-last").value.trim(),
         phone: cleanPhone(document.getElementById("e-phone").value), whatsapp: cleanPhone(document.getElementById("e-whatsapp").value),
-        section: document.getElementById("e-section").value, gender: document.getElementById("e-role").value === "female" ? "female" : "male",
+        section: sectionText, sections: selectedSections,
+        gender: document.getElementById("e-role").value === "female" ? "female" : "male",
         role: "teacher", appRole: "teacher", schoolName, المدرسة: `المدرسة: ${schoolName || claim.schoolNum}`,
         schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
       };
       try {
         await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
+        await setDoc(doc(db, "account_directory", normalizeEmailKey(effectiveEmail)), payload, { merge: true }).catch(() => {});
         if (schoolName) schoolNameCache.set(claim.schoolNum, schoolName);
         cachedStudentCandidates = null;
         cachedSchoolPins = null;
         resetAuthModalViews();
-        showAuthMsg("تم حفظ الإعدادات.");
+        showAuthMsg(notes.length ? `تم حفظ الإعدادات.\n${notes.join("\n")}` : "تم حفظ الإعدادات.");
       } catch (err) {
         showAuthMsg(`تعذر حفظ الإعدادات (${err?.code || "permission-denied"}).`, true);
       }
@@ -1962,9 +2127,11 @@
       stopCam();
       autoStartedOnce = false;
       isSuspended = false;
+      isPendingApproval = false;
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       await signOut(auth);
-      resetAuthModalViews(); authModal.classList.remove("open");
+      resetAuthModalViews();
+      authModal.classList.add("open");
     });
 
     window.addEventListener("pagehide", () => stopCam());
@@ -1977,29 +2144,38 @@
       cachedSchoolPins = null;
       autoStartedOnce = false;
       isSuspended = false;
+      isPendingApproval = false;
       resetAuthModalViews();
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
       if (!user) {
-        teacher = { email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "", phone: "", whatsapp: "", section: "", gender: "male", role: "teacher" };
+        teacher = { email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "", phone: "", whatsapp: "", section: "", sections: [], gender: "male", role: "teacher" };
+        authModal.classList.add("open");
         return syncTeacherUI();
       }
+      authModal.classList.remove("open");
       unsubTeacher = onSnapshot(doc(db, TEACHERS_COLLECTION, user.uid), async (snap) => {
         const d = snap.exists() ? snap.data() : {};
+        isPendingApproval = isTeacherDocPending(d);
         isSuspended = isTeacherDocSuspended(d);
         const sNum = parseSchoolNum(d.schoolNum);
         let sName = String(d.schoolName || "").trim();
         if (sNum && !sName) sName = await resolveSchoolNameFromFirebase(sNum, true);
+        const sections = parseTeacherSections(d);
         teacher = {
           email: user.email || d.email || "", schoolNum: sNum, schoolName: sName, pin: normalizePin(d.pin),
           firstName: d.firstName || "", lastName: d.lastName || "", phone: cleanPhone(d.phone || ""),
-          whatsapp: cleanPhone(d.whatsapp || ""), section: d.section || "",
+          whatsapp: cleanPhone(d.whatsapp || ""), section: formatSectionsText(sections), sections,
           gender: (d.gender === "female" || d.role === "female") ? "female" : "male", role: "teacher"
         };
         if (sNum && sName) schoolNameCache.set(sNum, sName);
         cachedStudentCandidates = null;
         cachedSchoolPins = null;
         syncTeacherUI();
+        if (isPendingApproval) {
+          showFeedback("تم إرسال بياناتك إلى إدارة المدرسة — في انتظار التفعيل.", "info");
+          return;
+        }
         if (isSuspended) {
           showFeedback("تم إيقاف هذا الحساب مؤقتاً من طرف إدارة المدرسة.", "err");
           return;
