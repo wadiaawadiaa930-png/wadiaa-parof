@@ -160,6 +160,7 @@
     }
     .signature-img { max-width: 100%; max-height: 82px; object-fit: contain; display: none; }
     .signature-img.visible { display: block; }
+    .signature-empty { font-size: 12px; font-weight: 700; color: var(--muted); }
 
     .pill-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .pill-label { font-size: 11.5px; font-weight: 800; color: var(--navy); }
@@ -394,19 +395,21 @@
           <div id="c-home-address" class="home-address-bar"></div>
         </div>
 
-        <div id="f-signatures-card" class="section-card signatures-card hidden">
+        <div id="f-signatures-card" class="section-card signatures-card">
           <h2 class="section-title">إمضاء الوالدين</h2>
           <div id="f-signatures-grid" class="signatures-grid">
-            <div id="f-father-sig-field" class="pill-field hidden">
+            <div id="f-father-sig-field" class="pill-field">
               <span class="pill-label">إمضاء الأب</span>
               <div class="signature-box">
                 <img id="f-father-sig-img" class="signature-img" alt="إمضاء الأب" />
+                <span id="f-father-sig-empty" class="signature-empty">غير متوفر</span>
               </div>
             </div>
-            <div id="f-mother-sig-field" class="pill-field hidden">
+            <div id="f-mother-sig-field" class="pill-field">
               <span class="pill-label">إمضاء الأم (MTS)</span>
               <div class="signature-box">
                 <img id="f-mother-sig-img" class="signature-img" alt="إمضاء الأم" />
+                <span id="f-mother-sig-empty" class="signature-empty">غير متوفر</span>
               </div>
             </div>
           </div>
@@ -704,15 +707,15 @@
 
       const candidates = side === "father"
         ? [
-            docData.fatherSignatureUrl, docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
-            docData.father_signature, docData.fatherSignatureBase64, docData.parentSignature,
+            docData.fatherSignatureUrl, docData.fatherSignature, docData.fatherSig, docData.fatherSigUrl,
+            docData.fatherSignatureData, docData.father_signature, docData.fatherSignatureBase64, docData.parentSignature,
             sigObj.father, sigObj.fatherSignature, sigObj.fatherSig, sigObj.parent,
             parentSigs.father, authItem?.signature, authItem?.signatureData, authItem?.sig,
             payload.fs, payload.fatherSignature, payload.fatherSig
           ]
         : [
             docData.motherSignatureUrl, docData.mts, docData.MTS, docData.motherSignature, docData.motherSig,
-            docData.motherSignatureData, docData.mother_signature, docData.motherSignatureBase64,
+            docData.motherSigUrl, docData.motherSignatureData, docData.mother_signature, docData.motherSignatureBase64,
             sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
             parentSigs.mother, authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
             payload.mts, payload.MTS, payload.ms, payload.motherSignature
@@ -754,23 +757,17 @@
     }
 
     function wireSignatureErrorHandlers() {
-      const card = document.getElementById("f-signatures-card");
-      const syncCard = () => {
-        const fVisible = document.getElementById("f-father-sig-img").classList.contains("visible");
-        const mVisible = document.getElementById("f-mother-sig-img").classList.contains("visible");
-        card.classList.toggle("hidden", !(fVisible || mVisible));
-      };
       [
-        ["f-father-sig-field", "f-father-sig-img"],
-        ["f-mother-sig-field", "f-mother-sig-img"]
-      ].forEach(([fieldId, imgId]) => {
-        const fieldEl = document.getElementById(fieldId);
+        ["f-father-sig-img", "f-father-sig-empty"],
+        ["f-mother-sig-img", "f-mother-sig-empty"]
+      ].forEach(([imgId, emptyId]) => {
         const imgEl = document.getElementById(imgId);
+        const emptyEl = document.getElementById(emptyId);
         imgEl.addEventListener("error", () => {
           imgEl.removeAttribute("src");
           imgEl.classList.remove("visible");
-          fieldEl.classList.add("hidden");
-          syncCard();
+          emptyEl.textContent = "تعذر تحميل الإمضاء";
+          emptyEl.classList.remove("hidden");
         });
       });
     }
@@ -780,27 +777,23 @@
       const fatherSrc = pickSignatureFromStudent(docData, payload, "father");
       const motherSrc = pickSignatureFromStudent(docData, payload, "mother");
 
-      const card = document.getElementById("f-signatures-card");
-      const fField = document.getElementById("f-father-sig-field");
-      const mField = document.getElementById("f-mother-sig-field");
-      const fImg = document.getElementById("f-father-sig-img");
-      const mImg = document.getElementById("f-mother-sig-img");
-
-      const applySide = (src, fieldEl, imgEl) => {
+      const applySide = (src, imgId, emptyId) => {
+        const imgEl = document.getElementById(imgId);
+        const emptyEl = document.getElementById(emptyId);
         if (src) {
           imgEl.src = src;
           imgEl.classList.add("visible");
-          fieldEl.classList.remove("hidden");
+          emptyEl.classList.add("hidden");
         } else {
           imgEl.removeAttribute("src");
           imgEl.classList.remove("visible");
-          fieldEl.classList.add("hidden");
+          emptyEl.textContent = "غير متوفر";
+          emptyEl.classList.remove("hidden");
         }
       };
 
-      applySide(fatherSrc, fField, fImg);
-      applySide(motherSrc, mField, mImg);
-      card.classList.toggle("hidden", !(fatherSrc || motherSrc));
+      applySide(fatherSrc, "f-father-sig-img", "f-father-sig-empty");
+      applySide(motherSrc, "f-mother-sig-img", "f-mother-sig-empty");
     }
 
     function hideTracker(mode) {
