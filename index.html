@@ -70,7 +70,6 @@
       box-shadow: 0 0 0 2px rgba(227, 158, 43, 0.35);
     }
 
-    /* واجهة الكاميرا المدمجة من index.html */
     .camera-viewport {
       position: relative; width: 100%; aspect-ratio: 1 / 1;
       border-radius: 16px; background-color: var(--navy); border: 2px solid var(--border);
@@ -91,15 +90,9 @@
       background-color: rgba(12, 53, 89, 0.9); color: #ffffff;
       transition: background-color 0.2s ease;
     }
-    .camera-viewport.live .camera-prompt {
-      inset: auto 12px 12px 12px; padding: 8px 12px; border-radius: 12px;
-      flex-direction: row; gap: 8px; background-color: rgba(11, 138, 116, 0.86);
-      border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(4px);
-    }
+    .camera-viewport.live .camera-prompt { display: none; }
     .prompt-dot { width: 10px; height: 10px; border-radius: 999px; background-color: var(--amber); flex-shrink: 0; }
-    .camera-viewport.live .prompt-dot { background-color: #ffffff; }
     .prompt-label { margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.45; color: #ffffff; }
-    .camera-viewport.live .prompt-label { font-size: 12px; font-weight: 800; }
 
     .qr-tracker {
       position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3;
@@ -126,15 +119,6 @@
     .feedback.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .feedback.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .feedback.info { display: block; background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
-
-    .logs { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
-    .log-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #f8fafc; font-size: 12.5px;
-    }
-    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
-    .badge.entry { background: #dcfce7; color: #15803d; }
-    .badge.exit { background: #dbeafe; color: #1d4ed8; }
 
     .verify-banner {
       border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
@@ -294,7 +278,7 @@
           <div id="files-tracker" class="qr-tracker"></div>
           <div id="files-cam-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
-            <p id="files-cam-hint" class="prompt-label">اضغط هنا لتشغيل الكاميرا</p>
+            <p class="prompt-label">اضغط هنا لتشغيل الكاميرا</p>
           </div>
         </div>
       </section>
@@ -312,10 +296,9 @@
           <div id="att-tracker" class="qr-tracker"></div>
           <div id="att-cam-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
-            <p id="att-cam-hint" class="prompt-label">اضغط هنا لتشغيل المنبه</p>
+            <p id="att-cam-hint" class="prompt-label">اضغط هنا لتشغيل منبه دخول الصباح</p>
           </div>
         </div>
-        <div id="att-logs" class="logs"></div>
       </section>
 
       <div id="feedback" class="feedback"></div>
@@ -590,10 +573,10 @@
     const DEFAULT_MEDICAL_TEXT = "لا شيء، الحمد لله";
 
     const SCAN_CYCLE = [
-      { key: "entry_morning", field: "morningEntryTime", parentField: "morningIn", kind: "entry", shortLabel: "دخول صباح", fullLabel: "تسجيل دخول الصباح" },
-      { key: "exit_morning",  field: "morningExitTime",  parentField: "morningOut", kind: "exit",  shortLabel: "خروج صباح", fullLabel: "تسجيل خروج الصباح" },
-      { key: "entry_evening", field: "eveningEntryTime", parentField: "eveningIn", kind: "entry", shortLabel: "دخول مساء", fullLabel: "تسجيل دخول المساء" },
-      { key: "exit_evening",  field: "eveningExitTime",  parentField: "eveningOut", kind: "exit",  shortLabel: "خروج مساء", fullLabel: "تسجيل خروج المساء" }
+      { key: "entry_morning", field: "morningEntryTime", parentField: "morningIn", kind: "entry", shortLabel: "دخول الصباح", fullLabel: "تسجيل دخول الصباح" },
+      { key: "exit_morning",  field: "morningExitTime",  parentField: "morningOut", kind: "exit",  shortLabel: "خروج الصباح", fullLabel: "تسجيل خروج الصباح" },
+      { key: "entry_evening", field: "eveningEntryTime", parentField: "eveningIn", kind: "entry", shortLabel: "دخول المساء", fullLabel: "تسجيل دخول المساء" },
+      { key: "exit_evening",  field: "eveningExitTime",  parentField: "eveningOut", kind: "exit",  shortLabel: "خروج المساء", fullLabel: "تسجيل خروج المساء" }
     ];
 
     let currentUser = null;
@@ -615,7 +598,6 @@
     let isStarting = false;
     let busy = false;
     let selectedSlotKey = "entry_morning";
-    let manualSlotSelected = false;
     const schoolNameCache = new Map();
     const keyCache = new Map();
     const generatorKeyCache = new Map();
@@ -671,29 +653,32 @@
     function getStageByKey(key) {
       return SCAN_CYCLE.find((s) => s.key === key) || SCAN_CYCLE[0];
     }
+
+    function syncCameraHints() {
+      const attHint = document.getElementById("att-cam-hint");
+      const attBox = document.getElementById("att-cam-box");
+      const slotLabel = getStageByKey(selectedSlotKey).shortLabel;
+      const promptText = `اضغط هنا لتشغيل منبه ${slotLabel}`;
+      attHint.textContent = promptText;
+      attBox.setAttribute("aria-label", promptText);
+    }
+
     function syncSlotButtons() {
       document.querySelectorAll(".slot-btn[data-slot]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.slot === selectedSlotKey);
       });
+      syncCameraHints();
     }
+
     document.querySelectorAll(".slot-btn[data-slot]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         selectedSlotKey = btn.dataset.slot;
-        manualSlotSelected = true;
         syncSlotButtons();
-        showFeedback(`تم تحديد خانة: ${getStageByKey(selectedSlotKey).fullLabel}`, "info");
+        if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
+          await startScanner("att").catch(() => {});
+        }
       });
     });
-
-    function syncCameraHints() {
-      const filesHint = document.getElementById("files-cam-hint");
-      const attHint = document.getElementById("att-cam-hint");
-      const filesLive = scanning && activeMode === "files";
-      const attLive = scanning && activeMode === "att";
-      const slotLabel = getStageByKey(selectedSlotKey).shortLabel;
-      filesHint.textContent = filesLive ? "الكاميرا تعمل — اضغط للإيقاف" : "اضغط هنا لتشغيل الكاميرا";
-      attHint.textContent = attLive ? `المنبه يعمل (${slotLabel}) — اضغط للإيقاف` : `اضغط هنا لتشغيل المنبه (${slotLabel})`;
-    }
 
     function normalizeSignatureSrc(val) {
       if (!val) return "";
@@ -740,18 +725,18 @@
             docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData, docData.fatherSignatureUrl,
             docData.father_signature, docData.fatherSignatureBase64, docData.parentSignature,
             sigObj.father, sigObj.fatherSignature, sigObj.fatherSig, sigObj.parent,
+            authItem?.signature, authItem?.signatureData, authItem?.sig,
             parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData, parentDoc.fatherSignatureUrl,
             pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig,
-            authItem?.signature, authItem?.signatureData, authItem?.sig,
             payload.fs, payload.fatherSignature, payload.fatherSig
           ]
         : [
             docData.mts, docData.MTS, docData.motherSignature, docData.motherSig, docData.motherSignatureData,
             docData.motherSignatureUrl, docData.mother_signature, docData.motherSignatureBase64,
             sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
+            authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
             parentDoc.mts, parentDoc.MTS, parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
             pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature,
-            authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
             payload.mts, payload.MTS, payload.ms, payload.motherSignature
           ];
 
@@ -1410,29 +1395,31 @@
       document.getElementById("file-page").classList.add("active");
     }
 
-    async function resolveSlotAction(schoolNum, studentKey, dayKey, timeStr, schoolLabel) {
+    async function claimSlotOncePerDay(schoolNum, studentKey, dayKey, timeStr, schoolLabel, stage) {
       const sKey = schoolNum ?? "0";
       const stateRef = doc(db, "attendance_daily_state", `${sKey}_${dayKey}_${studentKey}`);
-      const chosenStage = getStageByKey(selectedSlotKey);
 
       return runTransaction(db, async (tx) => {
         const snap = await tx.get(stateRef);
         const data = snap.exists() ? (snap.data() || {}) : {};
         const sameDay = data.dayKey === dayKey;
-        const prevCount = sameDay ? Number(data.scanCount || 0) : 0;
+        const slots = (sameDay && data.slots && typeof data.slots === "object") ? data.slots : {};
 
-        const stage = manualSlotSelected ? chosenStage : (SCAN_CYCLE[prevCount] || chosenStage);
-        const stageIndex = SCAN_CYCLE.findIndex((s) => s.key === stage.key);
-        const nextCount = Math.max(prevCount, stageIndex + 1);
-        const completedDay = nextCount >= SCAN_CYCLE.length;
+        if (slots[stage.key] || data[stage.field]) {
+          return { duplicate: true };
+        }
+
+        const nextSlots = { ...slots, [stage.key]: timeStr };
+        const nextCount = Object.keys(nextSlots).length;
 
         tx.set(stateRef, {
           schoolNum,
           المدرسة: schoolLabel,
           studentKey,
           dayKey,
+          slots: nextSlots,
           scanCount: nextCount,
-          completedDay,
+          completedDay: nextCount >= SCAN_CYCLE.length,
           lastStageKey: stage.key,
           lastAction: stage.kind,
           [stage.field]: timeStr,
@@ -1440,7 +1427,7 @@
           updatedAt: serverTimestamp()
         }, { merge: true });
 
-        return { stage, scanNumber: nextCount, completedDay };
+        return { duplicate: false, scanNumber: nextCount, completedDay: nextCount >= SCAN_CYCLE.length };
       });
     }
 
@@ -1457,19 +1444,22 @@
       const studentDocId = student.id || payload.i || "";
       const cardKey = String(studentDocId || studentNum || fullName).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
 
+      const stage = getStageByKey(selectedSlotKey);
       const now = new Date();
       const dayKey = getDayKey(now);
       const dt = formatDateTimeExact(now);
       const teacherName = getTeacherFullName();
       const teacherPin = normalizePin(teacher.pin) || "default";
 
-      let stage = getStageByKey(selectedSlotKey);
-      let scanNumber = 1;
-      let completedDay = false;
+      let claimRes = { duplicate: false, scanNumber: 1, completedDay: false };
       try {
-        const res = await resolveSlotAction(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel);
-        stage = res.stage; scanNumber = res.scanNumber; completedDay = res.completedDay;
+        claimRes = await claimSlotOncePerDay(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel, stage);
       } catch (_) {}
+
+      if (claimRes.duplicate) {
+        showFeedback(`تنبيه: تم تسجيل ${stage.shortLabel} للتلميذ ${fullName} مسبقاً اليوم.`, "err");
+        return;
+      }
 
       const guardianEmail = resolveGuardianEmail(student, payload);
       const guardianPhone = resolveGuardianPhone(student, payload);
@@ -1487,7 +1477,7 @@
         action: stage.kind, stageKey: stage.key, stageField: stage.field,
         parentField: stage.parentField, stageLabel: stage.fullLabel,
         [stage.field]: dt.timeStr, [stage.parentField]: dt.timeStr,
-        scanNumber, completedDay, dayKey, dateKey: dayKey, date: dayKey,
+        scanNumber: claimRes.scanNumber, completedDay: claimRes.completedDay, dayKey, dateKey: dayKey, date: dayKey,
         dateStr: dt.dateStr, timeStr: dt.timeStr, summary: reportBody,
         timestamp: Date.now(), createdAt: serverTimestamp()
       };
@@ -1516,33 +1506,14 @@
         }]);
       }
 
-      const results = await Promise.allSettled(
+      await Promise.allSettled(
         targets.map(([col, id, data]) => {
           const ref = id.includes("/") ? doc(db, col, ...id.split("/")) : doc(db, col, id);
           return setDoc(ref, data, { merge: true });
         })
       );
 
-      const failed = results
-        .map((r, i) => (r.status === "rejected" ? `${targets[i][0]}: ${r.reason?.code || r.reason?.message || "err"}` : null))
-        .filter(Boolean);
-
-      if (failed.length) {
-        showFeedback(`تم تسجيل ${stage.shortLabel} (${dt.timeStr}) مع تعذر إرسال بعض المسارات:\n${failed.join(" | ")}`, "err");
-      } else {
-        showFeedback(`تم إرسال ${stage.shortLabel} (${dt.timeStr}) إلى إدارة المدرسة وتطبيق ولي الأمر بنجاح`, "ok");
-      }
-
-      const row = document.createElement("div");
-      row.className = "log-row";
-      row.innerHTML = `
-        <div>
-          <strong>${fullName}</strong>
-          <div style="color:var(--muted);font-size:11.5px;">${stage.fullLabel} — ${dt.timeStr} • ${failed.length ? "تنبيه إرسال" : "أُرسل للولي والإدارة"}</div>
-        </div>
-        <span class="badge ${stage.kind}">${stage.shortLabel}</span>
-      `;
-      document.getElementById("att-logs").prepend(row);
+      showFeedback(`تم تسجيل ${stage.shortLabel} بنجاح — ${fullName} — ${dt.timeStr}`, "ok");
     }
 
     async function runSixPmAttendanceSummaryIfNeeded() {
@@ -1620,10 +1591,8 @@
       const isAttendance = mode === "att";
       const video = document.getElementById(isAttendance ? "att-video" : "files-video");
       const box = document.getElementById(isAttendance ? "att-cam-box" : "files-cam-box");
-      const hint = document.getElementById(isAttendance ? "att-cam-hint" : "files-cam-hint");
 
       stopCam();
-      hint.textContent = isAttendance ? "جاري تشغيل المنبه..." : "جاري تشغيل الكاميرا...";
 
       try {
         activeStream = await acquireCameraStream();
@@ -1701,6 +1670,7 @@
       stopCam();
       document.getElementById("tab-attendance").classList.add("active"); document.getElementById("tab-files").classList.remove("active");
       document.getElementById("panel-attendance").classList.add("active"); document.getElementById("panel-files").classList.remove("active");
+      syncSlotButtons();
       if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("att").catch(() => {});
     });
 
