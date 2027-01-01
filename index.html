@@ -41,7 +41,7 @@
       padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border); background: #f4f7fa;
       color: var(--navy); font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
     }
-    .led { width: 9px; height: 9px; border-radius: 999px; background: #dc2626; }
+    .led { width: 9px; height: 9px; border-radius: 999px; background: #94a3b8; }
     .chip.ok { background: #e8f5f2; border-color: var(--green); color: #15803d; }
     .chip.ok .led { background: var(--green); }
 
@@ -273,12 +273,12 @@
       </nav>
 
       <section id="panel-files" class="panel active">
-        <div id="files-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل الكاميرا">
+        <div id="files-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="تشغيل الكاميرا">
           <video id="files-video" playsinline muted></video>
           <div id="files-tracker" class="qr-tracker"></div>
           <div id="files-cam-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
-            <p class="prompt-label">اضغط هنا لتشغيل الكاميرا</p>
+            <p class="prompt-label">جاري تشغيل الكاميرا...</p>
           </div>
         </div>
       </section>
@@ -291,12 +291,12 @@
           <button class="slot-btn" type="button" data-slot="exit_evening">خروج المساء</button>
         </div>
 
-        <div id="att-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="اضغط هنا لتشغيل المنبه">
+        <div id="att-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="تشغيل منبه دخول الصباح">
           <video id="att-video" playsinline muted></video>
           <div id="att-tracker" class="qr-tracker"></div>
           <div id="att-cam-prompt" class="camera-prompt">
             <span class="prompt-dot" aria-hidden="true"></span>
-            <p id="att-cam-hint" class="prompt-label">اضغط هنا لتشغيل منبه دخول الصباح</p>
+            <p id="att-cam-hint" class="prompt-label">جاري تشغيل منبه دخول الصباح...</p>
           </div>
         </div>
       </section>
@@ -585,6 +585,7 @@
     let summaryCheckTimer = null;
     let trackerHideTimer = null;
     let schoolLookupTimer = null;
+    let autoStartedOnce = false;
     let teacher = {
       email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
       phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
@@ -658,7 +659,7 @@
       const attHint = document.getElementById("att-cam-hint");
       const attBox = document.getElementById("att-cam-box");
       const slotLabel = getStageByKey(selectedSlotKey).shortLabel;
-      const promptText = `اضغط هنا لتشغيل منبه ${slotLabel}`;
+      const promptText = `منبه ${slotLabel}`;
       attHint.textContent = promptText;
       attBox.setAttribute("aria-label", promptText);
     }
@@ -749,6 +750,36 @@
       return "";
     }
 
+    async function fetchParentDocFallback(studentId) {
+      if (!studentId) return {};
+      const directSnap = await getDoc(doc(db, PARENT_OF_STUDENT_COLLECTION, String(studentId))).catch(() => null);
+      if (directSnap?.exists()) return directSnap.data() || {};
+
+      const merged = {};
+      for (const field of ["studentId", "studentUid", "uid"]) {
+        try {
+          const qSnap = await getDocs(
+            query(collection(db, PARENT_OF_STUDENT_COLLECTION), where(field, "==", String(studentId)), limit(5))
+          );
+          qSnap.forEach((pDoc) => {
+            const pd = pDoc.data() || {};
+            const rel = String(pd.relation || pd.parentRole || pd.role || "").trim().toLowerCase();
+            if (["father", "dad", "الأب", "اب", "أب"].includes(rel)) {
+              merged.fatherSignatureUrl = merged.fatherSignatureUrl || pd.signatureUrl || pd.signature || "";
+              merged.fatherSignature = merged.fatherSignature || pd.fatherSignature || "";
+            } else if (["mother", "mom", "الأم", "ام", "أم"].includes(rel)) {
+              merged.motherSignatureUrl = merged.motherSignatureUrl || pd.signatureUrl || pd.signature || "";
+              merged.motherSignature = merged.motherSignature || pd.motherSignature || pd.mts || "";
+            } else {
+              Object.assign(merged, pd);
+            }
+          });
+          if (Object.keys(merged).length) return merged;
+        } catch (_) {}
+      }
+      return merged;
+    }
+
     async function fetchStudentAndParentSignatures(studentDocId, schoolNum, studentNum) {
       let studentDoc = {};
       let parentDoc = {};
@@ -776,27 +807,7 @@
 
       const resolvedId = studentDoc.id || studentDocId;
       if (resolvedId) {
-        try {
-          const pSnap = await getDoc(doc(db, PARENT_OF_STUDENT_COLLECTION, resolvedId));
-          if (pSnap.exists()) parentDoc = pSnap.data() || {};
-        } catch (_) {}
-
-        if (!Object.keys(parentDoc).length) {
-          try {
-            const qParent = await getDocs(
-              query(collection(db, PARENT_OF_STUDENT_COLLECTION), where("studentId", "==", String(resolvedId)), limit(5))
-            );
-            qParent.forEach((pDoc) => {
-              const pd = pDoc.data() || {};
-              const rel = String(pd.relation || pd.parentRole || pd.role || "").trim().toLowerCase();
-              if (["father", "dad", "الأب", "اب", "أب"].includes(rel)) {
-                parentDoc.fatherSignatureUrl = parentDoc.fatherSignatureUrl || pd.signatureUrl || pd.signature || "";
-              } else if (["mother", "mom", "الأم", "ام", "أم"].includes(rel)) {
-                parentDoc.motherSignatureUrl = parentDoc.motherSignatureUrl || pd.signatureUrl || pd.signature || "";
-              }
-            });
-          } catch (_) {}
-        }
+        parentDoc = await fetchParentDocFallback(resolvedId);
       }
 
       return { studentDoc, parentDoc };
@@ -1556,10 +1567,10 @@
 
     async function processDecodedRaw(raw, isAttendance) {
       const payload = await decodeGeneratorPayload(raw, isAttendance);
-      if (!payload) { showFeedback("تعذر فك تشفير البطاقة.", "err"); return false; }
+      if (!payload) { showFeedback("تعذر فك تشفير البطاقة.", "info"); return false; }
       if (isAttendance) { await handleAttendancePayload(raw, payload); return true; }
       const match = verifyCardMatchesTeacher(payload);
-      if (!match.ok) { showFeedback(match.reason, "err"); return false; }
+      if (!match.ok) { showFeedback(match.reason, "info"); return false; }
       await openFileReader(raw, payload, await lookupStudent(payload, false));
       return true;
     }
@@ -1599,12 +1610,14 @@
       } catch (_) {}
     }
 
-    async function startScanner(mode) {
+    async function startScanner(mode, silentFail = false) {
       if (isStarting) return;
       if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
-        resetAuthModalViews();
-        authModal.classList.add("open");
-        return showFeedback("أكمل تسجيل الدخول وتفعيل الحساب أولاً.", "err");
+        if (!silentFail) {
+          resetAuthModalViews();
+          authModal.classList.add("open");
+        }
+        return;
       }
       isStarting = true;
       const isAttendance = mode === "att";
@@ -1626,7 +1639,7 @@
         syncCameraHints();
       } catch (_) {
         stopCam();
-        showFeedback("تعذر تشغيل الكاميرا.", "err");
+        if (!silentFail) showFeedback("جاري إعادة محاولة الكاميرا، اضغط على الإطار.", "info");
         return;
       } finally {
         isStarting = false;
@@ -1677,20 +1690,21 @@
 
     async function toggleScanner(mode) {
       if (scanning && activeMode === mode) { stopCam(); return; }
-      await startScanner(mode);
+      await startScanner(mode, false);
     }
 
-    document.getElementById("tab-files").addEventListener("click", () => {
+    document.getElementById("tab-files").addEventListener("click", async () => {
       stopCam();
       document.getElementById("tab-files").classList.add("active"); document.getElementById("tab-attendance").classList.remove("active");
       document.getElementById("panel-files").classList.add("active"); document.getElementById("panel-attendance").classList.remove("active");
+      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("files", true).catch(() => {});
     });
     document.getElementById("tab-attendance").addEventListener("click", async () => {
       stopCam();
       document.getElementById("tab-attendance").classList.add("active"); document.getElementById("tab-files").classList.remove("active");
       document.getElementById("panel-attendance").classList.add("active"); document.getElementById("panel-files").classList.remove("active");
       syncSlotButtons();
-      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("att").catch(() => {});
+      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("att", true).catch(() => {});
     });
 
     const filesCamBox = document.getElementById("files-cam-box");
@@ -1703,8 +1717,9 @@
     document.getElementById("btn-back-files").addEventListener("click", async () => {
       document.getElementById("file-page").classList.remove("active");
       document.getElementById("main-screen").classList.remove("hidden");
-      if (document.getElementById("panel-attendance").classList.contains("active") && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
-        await startScanner("att").catch(() => {});
+      const mode = document.getElementById("panel-attendance").classList.contains("active") ? "att" : "files";
+      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
+        await startScanner(mode, true).catch(() => {});
       }
     });
 
@@ -1857,6 +1872,7 @@
 
     document.getElementById("btn-logout").addEventListener("click", async () => {
       stopCam();
+      autoStartedOnce = false;
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       await signOut(auth);
       resetAuthModalViews(); authModal.classList.remove("open");
@@ -1869,6 +1885,7 @@
       if (summaryCheckTimer) { clearInterval(summaryCheckTimer); summaryCheckTimer = null; }
       currentUser = user || null;
       cachedStudentCandidates = null;
+      autoStartedOnce = false;
       resetAuthModalViews();
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
@@ -1890,6 +1907,11 @@
         if (sNum && sName) schoolNameCache.set(sNum, sName);
         cachedStudentCandidates = null;
         syncTeacherUI();
+        if (user.emailVerified && teacher.schoolNum && teacher.pin && !autoStartedOnce && !scanning) {
+          autoStartedOnce = true;
+          const mode = document.getElementById("panel-attendance").classList.contains("active") ? "att" : "files";
+          startScanner(mode, true).catch(() => {});
+        }
         runSixPmAttendanceSummaryIfNeeded().catch(() => {});
       });
       summaryCheckTimer = setInterval(() => runSixPmAttendanceSummaryIfNeeded().catch(() => {}), 60000);
