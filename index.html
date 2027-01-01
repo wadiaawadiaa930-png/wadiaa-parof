@@ -158,8 +158,7 @@
       background: #ffffff; border: 1px dashed #94a3b8; border-radius: var(--radius-sm);
       padding: 10px; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     }
-    .signature-img { max-width: 100%; max-height: 82px; object-fit: contain; display: none; }
-    .signature-img.visible { display: block; }
+    .signature-img { max-width: 100%; max-height: 82px; object-fit: contain; display: block; }
     .signature-empty { font-size: 12px; font-weight: 700; color: var(--muted); }
 
     .pill-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -397,22 +396,7 @@
 
         <div id="f-signatures-card" class="section-card signatures-card">
           <h2 class="section-title">إمضاء الوالدين</h2>
-          <div id="f-signatures-grid" class="signatures-grid">
-            <div id="f-father-sig-field" class="pill-field">
-              <span class="pill-label">إمضاء الأب</span>
-              <div class="signature-box">
-                <img id="f-father-sig-img" class="signature-img" alt="إمضاء الأب" />
-                <span id="f-father-sig-empty" class="signature-empty">غير متوفر</span>
-              </div>
-            </div>
-            <div id="f-mother-sig-field" class="pill-field">
-              <span class="pill-label">إمضاء الأم (MTS)</span>
-              <div class="signature-box">
-                <img id="f-mother-sig-img" class="signature-img" alt="إمضاء الأم" />
-                <span id="f-mother-sig-empty" class="signature-empty">غير متوفر</span>
-              </div>
-            </div>
-          </div>
+          <div id="f-signatures-grid" class="signatures-grid"></div>
         </div>
       </div>
     </div>
@@ -685,7 +669,7 @@
     function normalizeSignatureSrc(val) {
       if (!val) return "";
       if (typeof val === "object") {
-        val = val.dataUrl || val.signatureUrl || val.url || val.src || val.base64 || val.signature || val.val || val.mts || val.MTS || "";
+        val = val.image || val.dataUrl || val.signatureUrl || val.url || val.src || val.base64 || val.signature || val.val || val.mts || val.MTS || "";
       }
       const s = String(val || "").trim();
       if (!s) return "";
@@ -699,33 +683,85 @@
       return "";
     }
 
-    function pickSignatureFromStudent(docData = {}, payload = {}, side = "father") {
-      const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
-      const parentSigs = (docData.parentSignatures && typeof docData.parentSignatures === "object") ? docData.parentSignatures : {};
-      const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
-      const authItem = side === "father" ? authList[0] : authList[1];
+    function normalizeOwner(rawOwner, fallbackIndex = 0) {
+      const v = String(rawOwner || "").trim().toLowerCase();
+      if (["mother", "mom", "أم", "الأم", "ام", "الام", "mts"].includes(v)) return "mother";
+      if (["father", "dad", "أب", "الأب", "اب", "الاب"].includes(v)) return "father";
+      return fallbackIndex === 1 ? "mother" : "father";
+    }
 
-      const candidates = side === "father"
-        ? [
-            docData.fatherSignatureUrl, docData.fatherSignature, docData.fatherSig, docData.fatherSigUrl,
-            docData.fatherSignatureData, docData.father_signature, docData.fatherSignatureBase64, docData.parentSignature,
-            sigObj.father, sigObj.fatherSignature, sigObj.fatherSig, sigObj.parent,
-            parentSigs.father, authItem?.signature, authItem?.signatureData, authItem?.sig,
-            payload.fs, payload.fatherSignature, payload.fatherSig
-          ]
-        : [
-            docData.motherSignatureUrl, docData.mts, docData.MTS, docData.motherSignature, docData.motherSig,
-            docData.motherSigUrl, docData.motherSignatureData, docData.mother_signature, docData.motherSignatureBase64,
-            sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
-            parentSigs.mother, authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
-            payload.mts, payload.MTS, payload.ms, payload.motherSignature
-          ];
+    function extractSignaturesList(docData = {}, payload = {}) {
+      const result = [];
+      const seenImages = new Set();
 
-      for (const c of candidates) {
-        const normalized = normalizeSignatureSrc(c);
-        if (normalized) return normalized;
+      const pushSig = (rawImage, rawOwner, fallbackIndex) => {
+        const image = normalizeSignatureSrc(rawImage);
+        if (!image || seenImages.has(image) || result.length >= 2) return;
+        seenImages.add(image);
+        result.push({
+          owner: normalizeOwner(rawOwner, fallbackIndex),
+          image
+        });
+      };
+
+      if (Array.isArray(docData.guardianSignatures)) {
+        docData.guardianSignatures.forEach((item, idx) => {
+          if (!item) return;
+          if (typeof item === "string") {
+            pushSig(item, idx === 0 ? "father" : "mother", idx);
+          } else {
+            pushSig(
+              item.image || item.dataUrl || item.url || item.signature || item.base64,
+              item.owner || item.parent || item.role,
+              idx
+            );
+          }
+        });
       }
-      return "";
+
+      if (!result.length && Array.isArray(docData.signatures)) {
+        docData.signatures.forEach((item, idx) => {
+          if (!item) return;
+          if (typeof item === "string") {
+            pushSig(item, idx === 0 ? "father" : "mother", idx);
+          } else {
+            pushSig(
+              item.image || item.dataUrl || item.url || item.signature,
+              item.owner || item.parent || item.role,
+              idx
+            );
+          }
+        });
+      }
+
+      if (!result.length) {
+        const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
+        const parentSigs = (docData.parentSignatures && typeof docData.parentSignatures === "object") ? docData.parentSignatures : {};
+        const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
+
+        pushSig(
+          docData.fatherSignatureUrl || docData.fatherSignature || docData.fatherSig || docData.fatherSigUrl
+          || docData.fatherSignatureData || docData.father_signature || docData.fatherSignatureBase64
+          || docData.parentSignature || sigObj.father || sigObj.fatherSignature || sigObj.fatherSig
+          || sigObj.parent || parentSigs.father || authList[0]?.signature || authList[0]?.sig
+          || payload.fs || payload.fatherSignature || payload.fatherSig,
+          "father",
+          0
+        );
+
+        pushSig(
+          docData.motherSignatureUrl || docData.mts || docData.MTS || docData.motherSignature || docData.motherSig
+          || docData.motherSigUrl || docData.motherSignatureData || docData.mother_signature
+          || docData.motherSignatureBase64 || sigObj.mts || sigObj.MTS || sigObj.mother
+          || sigObj.motherSignature || sigObj.motherSig || parentSigs.mother
+          || authList[1]?.mts || authList[1]?.MTS || authList[1]?.signature
+          || payload.mts || payload.MTS || payload.ms || payload.motherSignature,
+          "mother",
+          1
+        );
+      }
+
+      return result;
     }
 
     async function fetchStudentDocFromCollection(studentDocId, schoolNum, studentNum) {
@@ -756,44 +792,50 @@
       return {};
     }
 
-    function wireSignatureErrorHandlers() {
-      [
-        ["f-father-sig-img", "f-father-sig-empty"],
-        ["f-mother-sig-img", "f-mother-sig-empty"]
-      ].forEach(([imgId, emptyId]) => {
-        const imgEl = document.getElementById(imgId);
-        const emptyEl = document.getElementById(emptyId);
-        imgEl.addEventListener("error", () => {
-          imgEl.removeAttribute("src");
-          imgEl.classList.remove("visible");
-          emptyEl.textContent = "تعذر تحميل الإمضاء";
-          emptyEl.classList.remove("hidden");
-        });
-      });
-    }
-    wireSignatureErrorHandlers();
-
     function renderSignatures(docData = {}, payload = {}) {
-      const fatherSrc = pickSignatureFromStudent(docData, payload, "father");
-      const motherSrc = pickSignatureFromStudent(docData, payload, "mother");
+      const grid = document.getElementById("f-signatures-grid");
+      if (!grid) return;
+      grid.innerHTML = "";
 
-      const applySide = (src, imgId, emptyId) => {
-        const imgEl = document.getElementById(imgId);
-        const emptyEl = document.getElementById(emptyId);
-        if (src) {
-          imgEl.src = src;
-          imgEl.classList.add("visible");
-          emptyEl.classList.add("hidden");
-        } else {
-          imgEl.removeAttribute("src");
-          imgEl.classList.remove("visible");
-          emptyEl.textContent = "غير متوفر";
-          emptyEl.classList.remove("hidden");
-        }
-      };
+      const sigs = extractSignaturesList(docData, payload);
+      if (!sigs.length) {
+        const emptyField = document.createElement("div");
+        emptyField.className = "pill-field";
+        emptyField.innerHTML = `
+          <span class="pill-label">إمضاء ولي الأمر</span>
+          <div class="signature-box"><span class="signature-empty">غير متوفر</span></div>
+        `;
+        grid.appendChild(emptyField);
+        return;
+      }
 
-      applySide(fatherSrc, "f-father-sig-img", "f-father-sig-empty");
-      applySide(motherSrc, "f-mother-sig-img", "f-mother-sig-empty");
+      sigs.forEach((sig, idx) => {
+        const isMother = sig.owner === "mother";
+        const labelText = isMother ? "إمضاء الأم" : "إمضاء الأب";
+        const altText = `${labelText} ${idx + 1}`;
+
+        const field = document.createElement("div");
+        field.className = "pill-field";
+
+        const label = document.createElement("span");
+        label.className = "pill-label";
+        label.textContent = labelText;
+
+        const box = document.createElement("div");
+        box.className = "signature-box";
+
+        const img = document.createElement("img");
+        img.className = "signature-img";
+        img.alt = altText;
+        img.src = sig.image;
+        img.addEventListener("error", () => {
+          box.innerHTML = '<span class="signature-empty">تعذر عرض الإمضاء</span>';
+        });
+
+        box.appendChild(img);
+        field.append(label, box);
+        grid.appendChild(field);
+      });
     }
 
     function hideTracker(mode) {
