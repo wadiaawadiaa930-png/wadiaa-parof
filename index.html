@@ -226,8 +226,7 @@
     .auth-person-name { font-size: 12.5px; font-weight: 800; color: var(--navy); line-height: 1.25; word-break: break-word; }
     .auth-person-id { font-size: 11px; font-weight: 800; color: #475569; direction: ltr; letter-spacing: 1px; font-family: 'Inter', monospace; }
 
-    .contact-icons-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
-    .contact-icons-grid > .contact-tile { flex: 1 1 calc(25% - 6px); min-width: 118px; }
+    .contact-icons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; align-items: stretch; }
     .contact-tile {
       background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-sm);
       padding: 12px 8px; text-decoration: none; color: var(--navy); cursor: pointer;
@@ -248,6 +247,7 @@
       border: 1px dashed #cbd5e1; background: #ffffff;
       font-size: 12px; font-weight: 700; color: var(--navy); line-height: 1.5; word-break: break-word;
     }
+    .home-address-bar:empty { display: none; }
 
     .modal { display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(7, 31, 54, 0.58); align-items: center; justify-content: center; padding: 16px; }
     .modal.open { display: flex; }
@@ -282,7 +282,7 @@
       .identity-grid, .parents-grid-3, .parents-grid-2, .medical-grid-top, .medical-grid-bottom, .signatures-grid { grid-template-columns: 1fr; }
       .auth-cards-grid { flex-wrap: nowrap; }
       .auth-person-tile { flex: 1 1 0; min-width: 0; }
-      .contact-icons-grid > .contact-tile { flex: 1 1 calc(50% - 4px); }
+      .contact-icons-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -638,6 +638,9 @@
     let autoStartedOnce = false;
     let isSuspended = false;
     let isPendingApproval = false;
+    let isSubmittingAuth = false;
+    let isSavingSettings = false;
+    let isDeletingAccount = false;
     let teacher = {
       email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
       phone: "", whatsapp: "", section: "", sections: [], gender: "male", role: "teacher"
@@ -663,6 +666,10 @@
 
     const cleanDigits = (v) => String(v || "").replace(/[^0-9]/g, "");
     const cleanPhone = (v) => String(v || "").replace(/[^+\d]/g, "");
+    function clearCryptoCaches() {
+      keyCache.clear();
+      generatorKeyCache.clear();
+    }
     function parseSchoolNum(val) {
       if (typeof val === "number" && Number.isInteger(val) && val > 0) return val;
       const n = parseInt(cleanDigits(val), 10);
@@ -721,8 +728,7 @@
     }
     function isTeacherDocPending(data = {}) {
       if (!data || typeof data !== "object") return false;
-      const st = String(data.accountStatus || "").toLowerCase();
-      return st === "pending";
+      return String(data.accountStatus || "").toLowerCase() === "pending";
     }
     function isTeacherDocSuspended(data = {}) {
       if (!data || typeof data !== "object") return false;
@@ -926,10 +932,16 @@
       if (!sigs.length) {
         const emptyField = document.createElement("div");
         emptyField.className = "pill-field";
-        emptyField.innerHTML = `
-          <span class="pill-label">إمضاء ولي الأمر</span>
-          <div class="signature-box"><span class="signature-empty">غير متوفر</span></div>
-        `;
+        const lbl = document.createElement("span");
+        lbl.className = "pill-label";
+        lbl.textContent = "إمضاء ولي الأمر";
+        const box = document.createElement("div");
+        box.className = "signature-box";
+        const empty = document.createElement("span");
+        empty.className = "signature-empty";
+        empty.textContent = "غير متوفر";
+        box.appendChild(empty);
+        emptyField.append(lbl, box);
         grid.appendChild(emptyField);
         return;
       }
@@ -954,7 +966,11 @@
         img.alt = altText;
         img.src = sig.image;
         img.addEventListener("error", () => {
-          box.innerHTML = '<span class="signature-empty">تعذر عرض الإمضاء</span>';
+          box.textContent = "";
+          const errSpan = document.createElement("span");
+          errSpan.className = "signature-empty";
+          errSpan.textContent = "تعذر عرض الإمضاء";
+          box.appendChild(errSpan);
         });
 
         box.appendChild(img);
@@ -1167,8 +1183,21 @@
         const card = document.createElement("a");
         card.className = `auth-person-tile${pHref ? "" : " disabled"}`;
         if (pHref) card.href = `tel:${pHref}`;
+
+        const relEl = document.createElement("span");
+        relEl.className = "auth-rel-pill";
+        relEl.textContent = person.relation || `مخول ${idx + 1}`;
+
+        const nameEl = document.createElement("strong");
+        nameEl.className = "auth-person-name";
+        nameEl.textContent = person.fullName || "—";
+
         const nid = String(person.nationalIdLast4 || "").replace(/\D/g, "").slice(0, 4) || "----";
-        card.innerHTML = `<span class="auth-rel-pill">${person.relation || `مخول ${idx + 1}`}</span><strong class="auth-person-name">${person.fullName || "—"}</strong><span class="auth-person-id">ID: ${nid}</span>`;
+        const idEl = document.createElement("span");
+        idEl.className = "auth-person-id";
+        idEl.textContent = `ID: ${nid}`;
+
+        card.append(relEl, nameEl, idEl);
         grid.appendChild(card);
       });
 
@@ -1431,14 +1460,7 @@
         const studentNum = normalizeStudentNo(rec.studentNumberFormatted || rec.studentNumber || rec.studentNum || "");
         const pin1 = normalizePin(rec.teacherPin || rec.pin || "");
         const pin2 = normalizePin(rec.teacherPin2 || rec.pin2 || "");
-        list.push({
-          id: rec.id || "",
-          email,
-          studentNum,
-          pin1,
-          pin2,
-          record: rec
-        });
+        list.push({ id: rec.id || "", email, studentNum, pin1, pin2, record: rec });
       }
 
       if (!list.length && teacherPin) {
@@ -1661,10 +1683,13 @@
       const teacherName = getTeacherFullName();
       const teacherPin = normalizePin(teacher.pin) || "default";
 
-      let claimRes = { duplicate: false, scanNumber: 1, completedDay: false };
+      let claimRes;
       try {
         claimRes = await claimSlotOncePerDay(schoolNum, cardKey, dayKey, dt.timeStr, schoolLabel, stage);
-      } catch (_) {}
+      } catch (err) {
+        showFeedback(`تعذر التحقق من قفل الحضور اليومي (${err?.code || "error"}).`, "err");
+        return;
+      }
 
       if (claimRes.duplicate) {
         showFeedback(`تنبيه: تم تسجيل ${stage.shortLabel} للتلميذ ${fullName} مسبقاً اليوم.`, "err");
@@ -2001,19 +2026,33 @@
 
     document.getElementById("form-login").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isSubmittingAuth) return;
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      isSubmittingAuth = true;
+      if (btn) btn.disabled = true;
       try {
         await signInWithEmailAndPassword(auth, document.getElementById("l-email").value.trim().toLowerCase(), document.getElementById("l-pass").value);
         resetAuthModalViews(); authModal.classList.remove("open");
-      } catch (err) { showAuthMsg(`تعذر تسجيل الدخول (${err?.code || "auth"}).`, true); }
+      } catch (err) {
+        showAuthMsg(`تعذر تسجيل الدخول (${err?.code || "auth"}).`, true);
+      } finally {
+        isSubmittingAuth = false;
+        if (btn) btn.disabled = false;
+      }
     });
 
     document.getElementById("form-signup").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isSubmittingAuth) return;
       const email = document.getElementById("r-email").value.trim().toLowerCase();
       const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
       const selectedSections = getSelectedSections("r-sections-group");
       if (!selectedSections.length) return showAuthMsg("اختر مستوى دراسياً واحداً على الأقل.", true);
       if (!schoolNum) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
+
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      isSubmittingAuth = true;
+      if (btn) btn.disabled = true;
       try {
         const fetchedSchoolName = await resolveSchoolNameFromFirebase(schoolNum, true);
         const cred = await createUserWithEmailAndPassword(auth, email, document.getElementById("r-pass").value);
@@ -2034,11 +2073,16 @@
         await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
         await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), payload, { merge: true }).catch(() => {});
         showAuthMsg(`تم حفظ معلوماتك وإرسالها إلى إدارة المدرسة وتعيين PIN (${pin}).\nيرجى تأكيد بريدك الإلكتروني عبر الرابط المرسل، ثم انتظار التفعيل من لوحة إدارة المدرسة.`);
-      } catch (err) { showAuthMsg(`تعذر إنشاء الحساب (${err?.code || "error"}).`, true); }
+      } catch (err) {
+        showAuthMsg(`تعذر إنشاء الحساب (${err?.code || "error"}).`, true);
+      } finally {
+        isSubmittingAuth = false;
+        if (btn) btn.disabled = false;
+      }
     });
 
     document.getElementById("btn-save-settings").addEventListener("click", async () => {
-      if (!currentUser) return;
+      if (!currentUser || isSavingSettings) return;
       if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
@@ -2056,83 +2100,126 @@
         if (newPassword !== confirmPassword) return showAuthMsg("تأكيد كلمة السر الجديدة غير متطابق.", true);
       }
 
-      const claim = await validateAndClaimSchoolPin(currentUser.uid, nextSchool, nextPin, teacher.schoolNum, teacher.pin);
-      if (!claim.ok) return showAuthMsg(claim.error, true);
+      const btn = document.getElementById("btn-save-settings");
+      isSavingSettings = true;
+      btn.disabled = true;
 
-      const currentAuthEmail = String(currentUser.email || teacher.email || "").trim().toLowerCase();
-      const emailChanged = nextEmail !== currentAuthEmail;
-      const passwordChanged = Boolean(newPassword);
-
-      if ((emailChanged || passwordChanged) && unlockedPassword && currentUser.email) {
-        try {
-          await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, unlockedPassword));
-        } catch (_) {}
-      }
-
-      const notes = [];
-
-      if (emailChanged) {
-        try {
-          await verifyBeforeUpdateEmail(currentUser, nextEmail);
-          notes.push(`تم إرسال رابط تأكيد إلى البريد الجديد (${nextEmail}).`);
-        } catch (err) {
-          return showAuthMsg(`تعذر تحديث البريد الإلكتروني (${err?.code || "auth"}).`, true);
-        }
-      }
-
-      if (passwordChanged) {
-        try {
-          await updatePassword(currentUser, newPassword);
-          unlockedPassword = newPassword;
-          notes.push("تم تغيير كلمة السر بنجاح.");
-        } catch (err) {
-          return showAuthMsg(`تعذر تغيير كلمة السر (${err?.code || "auth"}).`, true);
-        }
-      }
-
-      const schoolName = await resolveSchoolNameFromFirebase(claim.schoolNum, true);
-      document.getElementById("e-school-name").value = schoolName;
-      const sectionText = formatSectionsText(selectedSections);
-      const effectiveEmail = emailChanged ? currentAuthEmail : nextEmail;
-      const payload = {
-        uid: currentUser.uid,
-        email: effectiveEmail,
-        pendingEmail: emailChanged ? nextEmail : "",
-        firstName: document.getElementById("e-first").value.trim(), lastName: document.getElementById("e-last").value.trim(),
-        phone: cleanPhone(document.getElementById("e-phone").value), whatsapp: cleanPhone(document.getElementById("e-whatsapp").value),
-        section: sectionText, sections: selectedSections,
-        gender: document.getElementById("e-role").value === "female" ? "female" : "male",
-        role: "teacher", appRole: "teacher", schoolName, المدرسة: `المدرسة: ${schoolName || claim.schoolNum}`,
-        schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
-      };
       try {
+        const claim = await validateAndClaimSchoolPin(currentUser.uid, nextSchool, nextPin, teacher.schoolNum, teacher.pin);
+        if (!claim.ok) { showAuthMsg(claim.error, true); return; }
+
+        const currentAuthEmail = String(currentUser.email || teacher.email || "").trim().toLowerCase();
+        const emailChanged = nextEmail !== currentAuthEmail;
+        const passwordChanged = Boolean(newPassword);
+
+        if ((emailChanged || passwordChanged) && unlockedPassword && currentUser.email) {
+          try {
+            await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, unlockedPassword));
+          } catch (_) {}
+        }
+
+        const notes = [];
+
+        if (emailChanged) {
+          try {
+            await verifyBeforeUpdateEmail(currentUser, nextEmail);
+            notes.push(`تم إرسال رابط تأكيد إلى البريد الجديد (${nextEmail}).`);
+          } catch (err) {
+            showAuthMsg(`تعذر تحديث البريد الإلكتروني (${err?.code || "auth"}).`, true);
+            return;
+          }
+        }
+
+        if (passwordChanged) {
+          try {
+            await updatePassword(currentUser, newPassword);
+            unlockedPassword = newPassword;
+            notes.push("تم تغيير كلمة السر بنجاح.");
+          } catch (err) {
+            showAuthMsg(`تعذر تغيير كلمة السر (${err?.code || "auth"}).`, true);
+            return;
+          }
+        }
+
+        const schoolName = await resolveSchoolNameFromFirebase(claim.schoolNum, true);
+        document.getElementById("e-school-name").value = schoolName;
+        const sectionText = formatSectionsText(selectedSections);
+        const effectiveEmail = emailChanged ? currentAuthEmail : nextEmail;
+        const payload = {
+          uid: currentUser.uid,
+          email: effectiveEmail,
+          pendingEmail: emailChanged ? nextEmail : "",
+          firstName: document.getElementById("e-first").value.trim(), lastName: document.getElementById("e-last").value.trim(),
+          phone: cleanPhone(document.getElementById("e-phone").value), whatsapp: cleanPhone(document.getElementById("e-whatsapp").value),
+          section: sectionText, sections: selectedSections,
+          gender: document.getElementById("e-role").value === "female" ? "female" : "male",
+          role: "teacher", appRole: "teacher", schoolName, المدرسة: `المدرسة: ${schoolName || claim.schoolNum}`,
+          schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
+        };
+
         await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
         await setDoc(doc(db, "account_directory", normalizeEmailKey(effectiveEmail)), payload, { merge: true }).catch(() => {});
         if (schoolName) schoolNameCache.set(claim.schoolNum, schoolName);
         studentRecordCache.clear();
+        clearCryptoCaches();
         resetAuthModalViews();
         showAuthMsg(notes.length ? `تم حفظ الإعدادات.\n${notes.join("\n")}` : "تم حفظ الإعدادات.");
       } catch (err) {
         showAuthMsg(`تعذر حفظ الإعدادات (${err?.code || "permission-denied"}).`, true);
+      } finally {
+        isSavingSettings = false;
+        btn.disabled = false;
       }
     });
 
     document.getElementById("btn-delete-account").addEventListener("click", async () => {
-      if (!currentUser?.email) return;
+      if (!currentUser?.email || isDeletingAccount) return;
       const pwd = prompt("أدخل كلمة المرور لتأكيد حذف الحساب نهائياً:");
       if (!pwd) return;
+
+      const btn = document.getElementById("btn-delete-account");
+      isDeletingAccount = true;
+      btn.disabled = true;
+
       try {
         await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pwd));
       } catch (err) {
+        isDeletingAccount = false;
+        btn.disabled = false;
         return showAuthMsg(`تعذر تأكيد كلمة المرور (${err?.code || "auth"}).`, true);
       }
-      const uid = currentUser.uid, schoolNum = parseSchoolNum(teacher.schoolNum), pin = normalizePin(teacher.pin);
+
+      const uid = currentUser.uid;
+      const emailKey = normalizeEmailKey(currentUser.email || teacher.email);
+      const schoolNum = parseSchoolNum(teacher.schoolNum);
+      const pin = normalizePin(teacher.pin);
+
       stopCam();
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
-      await deleteUser(currentUser);
-      if (schoolNum && pin) await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin))).catch(() => {});
-      await deleteDoc(doc(db, TEACHERS_COLLECTION, uid)).catch(() => {});
-      resetAuthModalViews(); authModal.classList.remove("open");
+
+      try {
+        if (schoolNum && pin) await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin)));
+        await deleteDoc(doc(db, TEACHERS_COLLECTION, uid));
+        if (emailKey) await deleteDoc(doc(db, "account_directory", emailKey)).catch(() => {});
+      } catch (err) {
+        isDeletingAccount = false;
+        btn.disabled = false;
+        return showAuthMsg(`تعذر حذف بيانات الحساب من قاعدة البيانات (${err?.code || "permission-denied"}).`, true);
+      }
+
+      try {
+        await deleteUser(currentUser);
+        clearCryptoCaches();
+        studentRecordCache.clear();
+        resetAuthModalViews();
+        authModal.classList.add("open");
+        showAuthMsg("تم حذف الحساب وتحرير رقم PIN بنجاح.");
+      } catch (err) {
+        showAuthMsg(`تم حذف بيانات الحساب، لكن تعذر حذف جلسة الدخول (${err?.code || "auth"}).`, true);
+      } finally {
+        isDeletingAccount = false;
+        btn.disabled = false;
+      }
     });
 
     document.getElementById("btn-logout").addEventListener("click", async () => {
@@ -2140,6 +2227,8 @@
       autoStartedOnce = false;
       isSuspended = false;
       isPendingApproval = false;
+      clearCryptoCaches();
+      studentRecordCache.clear();
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       await signOut(auth);
       resetAuthModalViews();
@@ -2153,6 +2242,7 @@
       if (summaryCheckTimer) { clearInterval(summaryCheckTimer); summaryCheckTimer = null; }
       currentUser = user || null;
       studentRecordCache.clear();
+      clearCryptoCaches();
       autoStartedOnce = false;
       isSuspended = false;
       isPendingApproval = false;
@@ -2181,6 +2271,7 @@
         };
         if (sNum && sName) schoolNameCache.set(sNum, sName);
         studentRecordCache.clear();
+        clearCryptoCaches();
         syncTeacherUI();
         if (isPendingApproval) {
           showFeedback("تم إرسال بياناتك إلى إدارة المدرسة — في انتظار التفعيل.", "info");
