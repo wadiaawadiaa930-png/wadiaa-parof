@@ -117,8 +117,7 @@
 
     .feedback { padding: 10px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 800; text-align: center; display: none; margin-bottom: 10px; white-space: pre-line; }
     .feedback.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .feedback.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .feedback.info { display: block; background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+    .feedback.err, .feedback.info { display: block; background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 
     .verify-banner {
       border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
@@ -561,7 +560,6 @@
     const TEACHERS_COLLECTION = "school_teachers";
     const STUDENTS_COLLECTION = "students";
     const SCHOOLS_COLLECTION = "schools";
-    const PARENT_OF_STUDENT_COLLECTION = "parent_of_student";
 
     const CRYPTO_CFG = {
       header: "9",
@@ -643,12 +641,12 @@
     }
     function showFeedback(msg, kind = "info") {
       feedbackEl.textContent = msg;
-      feedbackEl.className = `feedback ${kind}`;
+      feedbackEl.className = `feedback ${kind === "err" ? "info" : kind}`;
     }
     function showAuthMsg(msg, isErr = false) {
       const el = document.getElementById("auth-msg");
       el.textContent = msg;
-      el.className = `feedback ${isErr ? "err" : "ok"}`;
+      el.className = `feedback ${isErr ? "info" : "ok"}`;
     }
 
     function getStageByKey(key) {
@@ -698,28 +696,9 @@
       return "";
     }
 
-    function isSignatureEnabled(docData = {}, side = "father") {
+    function pickSignatureFromStudent(docData = {}, payload = {}, side = "father") {
       const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
-      const flagCandidates = side === "father"
-        ? [docData.fatherSignatureEnabled, docData.fatherSigEnabled, docData.enableFatherSignature, sigObj.fatherEnabled]
-        : [docData.motherSignatureEnabled, docData.motherSigEnabled, docData.enableMotherSignature, sigObj.motherEnabled];
-
-      for (const f of flagCandidates) {
-        if (typeof f === "boolean") return f;
-        if (typeof f === "string") {
-          const v = f.trim().toLowerCase();
-          if (v === "true" || v === "1" || v === "enabled" || v === "active") return true;
-          if (v === "false" || v === "0" || v === "disabled" || v === "inactive") return false;
-        }
-      }
-      return true;
-    }
-
-    function pickSignatureValue(docData = {}, parentDoc = {}, payload = {}, side = "father") {
-      const sigObj = (docData.signatures && typeof docData.signatures === "object") ? docData.signatures : {};
-      const pSigObj = (parentDoc.signatures && typeof parentDoc.signatures === "object") ? parentDoc.signatures : {};
-      const pParentSigs = (parentDoc.parentSignatures && typeof parentDoc.parentSignatures === "object") ? parentDoc.parentSignatures : {};
-      const dParentSigs = (docData.parentSignatures && typeof docData.parentSignatures === "object") ? docData.parentSignatures : {};
+      const parentSigs = (docData.parentSignatures && typeof docData.parentSignatures === "object") ? docData.parentSignatures : {};
       const authList = Array.isArray(docData.authorizedPersons) ? docData.authorizedPersons : [];
       const authItem = side === "father" ? authList[0] : authList[1];
 
@@ -728,18 +707,14 @@
             docData.fatherSignatureUrl, docData.fatherSignature, docData.fatherSig, docData.fatherSignatureData,
             docData.father_signature, docData.fatherSignatureBase64, docData.parentSignature,
             sigObj.father, sigObj.fatherSignature, sigObj.fatherSig, sigObj.parent,
-            dParentSigs.father, authItem?.signature, authItem?.signatureData, authItem?.sig,
-            parentDoc.fatherSignatureUrl, parentDoc.fatherSignature, parentDoc.fatherSig, parentDoc.fatherSignatureData,
-            pSigObj.father, pSigObj.fatherSignature, pSigObj.fatherSig, pParentSigs.father,
+            parentSigs.father, authItem?.signature, authItem?.signatureData, authItem?.sig,
             payload.fs, payload.fatherSignature, payload.fatherSig
           ]
         : [
             docData.motherSignatureUrl, docData.mts, docData.MTS, docData.motherSignature, docData.motherSig,
             docData.motherSignatureData, docData.mother_signature, docData.motherSignatureBase64,
             sigObj.mts, sigObj.MTS, sigObj.mother, sigObj.motherSignature, sigObj.motherSig,
-            dParentSigs.mother, authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
-            parentDoc.motherSignatureUrl, parentDoc.mts, parentDoc.MTS, parentDoc.motherSignature, parentDoc.motherSig, parentDoc.motherSignatureData,
-            pSigObj.mts, pSigObj.MTS, pSigObj.mother, pSigObj.motherSignature, pParentSigs.mother,
+            parentSigs.mother, authItem?.mts, authItem?.MTS, authItem?.signature, authItem?.signatureData,
             payload.mts, payload.MTS, payload.ms, payload.motherSignature
           ];
 
@@ -750,72 +725,60 @@
       return "";
     }
 
-    async function fetchParentDocFallback(studentId) {
-      if (!studentId) return {};
-      const directSnap = await getDoc(doc(db, PARENT_OF_STUDENT_COLLECTION, String(studentId))).catch(() => null);
-      if (directSnap?.exists()) return directSnap.data() || {};
-
-      const merged = {};
-      for (const field of ["studentId", "studentUid", "uid"]) {
-        try {
-          const qSnap = await getDocs(
-            query(collection(db, PARENT_OF_STUDENT_COLLECTION), where(field, "==", String(studentId)), limit(5))
-          );
-          qSnap.forEach((pDoc) => {
-            const pd = pDoc.data() || {};
-            const rel = String(pd.relation || pd.parentRole || pd.role || "").trim().toLowerCase();
-            if (["father", "dad", "الأب", "اب", "أب"].includes(rel)) {
-              merged.fatherSignatureUrl = merged.fatherSignatureUrl || pd.signatureUrl || pd.signature || "";
-              merged.fatherSignature = merged.fatherSignature || pd.fatherSignature || "";
-            } else if (["mother", "mom", "الأم", "ام", "أم"].includes(rel)) {
-              merged.motherSignatureUrl = merged.motherSignatureUrl || pd.signatureUrl || pd.signature || "";
-              merged.motherSignature = merged.motherSignature || pd.motherSignature || pd.mts || "";
-            } else {
-              Object.assign(merged, pd);
-            }
-          });
-          if (Object.keys(merged).length) return merged;
-        } catch (_) {}
-      }
-      return merged;
-    }
-
-    async function fetchStudentAndParentSignatures(studentDocId, schoolNum, studentNum) {
-      let studentDoc = {};
-      let parentDoc = {};
-
+    async function fetchStudentDocFromCollection(studentDocId, schoolNum, studentNum) {
       if (studentDocId) {
         try {
-          const snap = await getDoc(doc(db, STUDENTS_COLLECTION, studentDocId));
-          if (snap.exists()) studentDoc = { id: snap.id, ...(snap.data() || {}) };
+          const snap = await getDoc(doc(db, STUDENTS_COLLECTION, String(studentDocId)));
+          if (snap.exists()) return { id: snap.id, ...(snap.data() || {}) };
         } catch (_) {}
       }
 
-      if (!Object.keys(studentDoc).length && schoolNum && studentNum) {
+      if (schoolNum && studentNum) {
+        const rawNum = String(studentNum).trim();
+        const normNum = normalizeStudentNo(studentNum);
+        const candidates = Array.from(new Set([rawNum, normNum].filter(Boolean)));
         for (const sVal of [schoolNum, String(schoolNum)]) {
-          try {
-            const qSnap = await getDocs(
-              query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), where("studentNum", "==", studentNum), limit(1))
-            );
-            if (!qSnap.empty) {
-              studentDoc = { id: qSnap.docs[0].id, ...(qSnap.docs[0].data() || {}) };
-              break;
+          for (const field of ["studentNum", "studentNumber", "studentNumberFormatted"]) {
+            for (const nVal of candidates) {
+              try {
+                const qSnap = await getDocs(
+                  query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), where(field, "==", nVal), limit(1))
+                );
+                if (!qSnap.empty) return { id: qSnap.docs[0].id, ...(qSnap.docs[0].data() || {}) };
+              } catch (_) {}
             }
-          } catch (_) {}
+          }
         }
       }
-
-      const resolvedId = studentDoc.id || studentDocId;
-      if (resolvedId) {
-        parentDoc = await fetchParentDocFallback(resolvedId);
-      }
-
-      return { studentDoc, parentDoc };
+      return {};
     }
 
-    function renderSignatures(docData = {}, parentDoc = {}, payload = {}) {
-      const fatherSrc = isSignatureEnabled(docData, "father") ? pickSignatureValue(docData, parentDoc, payload, "father") : "";
-      const motherSrc = isSignatureEnabled(docData, "mother") ? pickSignatureValue(docData, parentDoc, payload, "mother") : "";
+    function wireSignatureErrorHandlers() {
+      const card = document.getElementById("f-signatures-card");
+      const syncCard = () => {
+        const fVisible = document.getElementById("f-father-sig-img").classList.contains("visible");
+        const mVisible = document.getElementById("f-mother-sig-img").classList.contains("visible");
+        card.classList.toggle("hidden", !(fVisible || mVisible));
+      };
+      [
+        ["f-father-sig-field", "f-father-sig-img"],
+        ["f-mother-sig-field", "f-mother-sig-img"]
+      ].forEach(([fieldId, imgId]) => {
+        const fieldEl = document.getElementById(fieldId);
+        const imgEl = document.getElementById(imgId);
+        imgEl.addEventListener("error", () => {
+          imgEl.removeAttribute("src");
+          imgEl.classList.remove("visible");
+          fieldEl.classList.add("hidden");
+          syncCard();
+        });
+      });
+    }
+    wireSignatureErrorHandlers();
+
+    function renderSignatures(docData = {}, payload = {}) {
+      const fatherSrc = pickSignatureFromStudent(docData, payload, "father");
+      const motherSrc = pickSignatureFromStudent(docData, payload, "mother");
 
       const card = document.getElementById("f-signatures-card");
       const fField = document.getElementById("f-father-sig-field");
@@ -1364,17 +1327,8 @@
       if (minimalOnly) {
         return { studentName: payload.t || payload.studentName || `تلميذ #${studentNum || "—"}`, studentNum, schoolNum, id: docId };
       }
-      if (docId) {
-        try { const snap = await getDoc(doc(db, STUDENTS_COLLECTION, docId)); if (snap.exists()) return { id: snap.id, ...snap.data() }; } catch (_) {}
-      }
-      if (schoolNum && studentNum) {
-        for (const sVal of [schoolNum, String(schoolNum)]) {
-          try {
-            const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where("schoolNum", "==", sVal), where("studentNum", "==", studentNum), limit(1)));
-            if (!snap.empty) return { id: snap.docs[0].id, ...snap.docs[0].data() };
-          } catch (_) {}
-        }
-      }
+      const found = await fetchStudentDocFromCollection(docId, schoolNum, payload.n || payload.studentNum || studentNum);
+      if (found && Object.keys(found).length) return found;
       return { studentName: payload.t || payload.studentName || `تلميذ #${studentNum || "—"}`, studentNum, schoolNum, guardianEmail: payload.e || payload.email || "" };
     }
 
@@ -1384,9 +1338,8 @@
       const studentNum = normalizeStudentNo(payload.n || docData.studentNum);
       const studentDocId = docData.id || payload.i || "";
 
-      const fetched = await fetchStudentAndParentSignatures(studentDocId, schoolNum, studentNum);
-      const mergedDoc = { ...(fetched.studentDoc || {}), ...(docData || {}) };
-      const parentDoc = fetched.parentDoc || {};
+      const freshStudentDoc = await fetchStudentDocFromCollection(studentDocId, schoolNum, payload.n || docData.studentNum || studentNum);
+      const mergedDoc = { ...(freshStudentDoc || {}), ...(docData || {}) };
 
       const nameParts = String(mergedDoc.studentName || payload.t || "").trim().split(/\s+/);
       const firstName = mergedDoc.firstName || nameParts[0] || "—";
@@ -1420,7 +1373,7 @@
       document.getElementById("f-sensory").textContent = mergedDoc.sensoryAbilities || "—";
 
       renderAuthorizedAndContact(mergedDoc, payload, schoolNum, ctx);
-      renderSignatures(mergedDoc, parentDoc, payload);
+      renderSignatures(mergedDoc, payload);
       document.getElementById("main-screen").classList.add("hidden");
       document.getElementById("file-page").classList.add("active");
     }
