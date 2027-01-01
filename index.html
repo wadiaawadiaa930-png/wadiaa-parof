@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>تطبيق معلم — وديعة | WADIAA</title>
+  <title>تطبيق معلم</title>
 
   <meta name="theme-color" content="#0c3559" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -44,6 +44,8 @@
     .led { width: 9px; height: 9px; border-radius: 999px; background: #94a3b8; }
     .chip.ok { background: #e8f5f2; border-color: var(--green); color: #15803d; }
     .chip.ok .led { background: var(--green); }
+    .chip.locked { background: #fee2e2; border-color: var(--danger); color: var(--danger); }
+    .chip.locked .led { background: var(--danger); }
 
     .app-tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--bg);
@@ -56,6 +58,12 @@
     .tab-btn.active { background: var(--navy); color: #fff; }
     .panel { display: none; }
     .panel.active { display: block; }
+
+    .suspended-box {
+      border: 1px solid #fca5a5; background: #fef2f2; color: #991b1b;
+      border-radius: 14px; padding: 14px; margin-bottom: 12px; text-align: center;
+      font-size: 13px; font-weight: 800; line-height: 1.6;
+    }
 
     .slot-bar {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px;
@@ -259,46 +267,52 @@
   <div id="main-screen" class="screen">
     <main class="card">
       <header class="header">
-        <h1 id="app-main-title" class="title">تطبيق معلم — وديعة</h1>
+        <h1 id="app-main-title" class="title">تطبيق معلم</h1>
         <button id="btn-open-auth" class="chip" type="button">
           <span class="led"></span>
           <span id="auth-chip-text">الحساب</span>
         </button>
       </header>
 
-      <nav class="app-tabs">
-        <button id="tab-files" class="tab-btn active" type="button">تلاميذ</button>
-        <button id="tab-attendance" class="tab-btn" type="button">المنبه / الحضور والانصراف</button>
-      </nav>
+      <div id="suspended-banner" class="suspended-box hidden">
+        تم إيقاف هذا الحساب مؤقتاً من طرف إدارة المدرسة. يرجى مراجعة الإدارة لإعادة التفعيل.
+      </div>
 
-      <section id="panel-files" class="panel active">
-        <div id="files-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="تشغيل الكاميرا">
-          <video id="files-video" playsinline muted></video>
-          <div id="files-tracker" class="qr-tracker"></div>
-          <div id="files-cam-prompt" class="camera-prompt">
-            <span class="prompt-dot" aria-hidden="true"></span>
-            <p class="prompt-label">جاري تشغيل الكاميرا...</p>
+      <div id="teacher-active-workspace">
+        <nav class="app-tabs">
+          <button id="tab-files" class="tab-btn active" type="button">تلاميذ</button>
+          <button id="tab-attendance" class="tab-btn" type="button">المنبه / الحضور والانصراف</button>
+        </nav>
+
+        <section id="panel-files" class="panel active">
+          <div id="files-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="تشغيل الكاميرا">
+            <video id="files-video" playsinline muted></video>
+            <div id="files-tracker" class="qr-tracker"></div>
+            <div id="files-cam-prompt" class="camera-prompt">
+              <span class="prompt-dot" aria-hidden="true"></span>
+              <p class="prompt-label">جاري تشغيل الكاميرا...</p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section id="panel-attendance" class="panel">
-        <div class="slot-bar" role="group" aria-label="اختيار خانة الحضور">
-          <button class="slot-btn active" type="button" data-slot="entry_morning">دخول الصباح</button>
-          <button class="slot-btn" type="button" data-slot="exit_morning">خروج الصباح</button>
-          <button class="slot-btn" type="button" data-slot="entry_evening">دخول المساء</button>
-          <button class="slot-btn" type="button" data-slot="exit_evening">خروج المساء</button>
-        </div>
-
-        <div id="att-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="تشغيل منبه دخول الصباح">
-          <video id="att-video" playsinline muted></video>
-          <div id="att-tracker" class="qr-tracker"></div>
-          <div id="att-cam-prompt" class="camera-prompt">
-            <span class="prompt-dot" aria-hidden="true"></span>
-            <p id="att-cam-hint" class="prompt-label">جاري تشغيل منبه دخول الصباح...</p>
+        <section id="panel-attendance" class="panel">
+          <div class="slot-bar" role="group" aria-label="اختيار خانة الحضور">
+            <button class="slot-btn active" type="button" data-slot="entry_morning">دخول الصباح</button>
+            <button class="slot-btn" type="button" data-slot="exit_morning">خروج الصباح</button>
+            <button class="slot-btn" type="button" data-slot="entry_evening">دخول المساء</button>
+            <button class="slot-btn" type="button" data-slot="exit_evening">خروج المساء</button>
           </div>
-        </div>
-      </section>
+
+          <div id="att-cam-box" class="camera-viewport" role="button" tabindex="0" aria-label="تشغيل منبه دخول الصباح">
+            <video id="att-video" playsinline muted></video>
+            <div id="att-tracker" class="qr-tracker"></div>
+            <div id="att-cam-prompt" class="camera-prompt">
+              <span class="prompt-dot" aria-hidden="true"></span>
+              <p id="att-cam-hint" class="prompt-label">جاري تشغيل منبه دخول الصباح...</p>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <div id="feedback" class="feedback"></div>
     </main>
@@ -359,23 +373,23 @@
         </div>
 
         <div class="section-card contact-card">
-          <h2 class="section-title">Contact</h2>
+          <h2 class="section-title">التواصل</h2>
           <div class="contact-icons-grid">
             <a id="c-phone" class="contact-tile">
               <svg class="contact-svg" viewBox="0 0 24 24" fill="#16a34a"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.3 1.2.4 2.5.6 3.9.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.4.2 2.7.6 3.9.1.4 0 .8-.3 1.1l-2.2 1.8z"/></svg>
-              <span class="contact-tile-title">Téléphone</span>
+              <span class="contact-tile-title">الهاتف</span>
               <span id="c-phone-sub" class="owner-tag father">أب</span>
             </a>
 
             <a id="c-whatsapp" class="contact-tile" target="_blank" rel="noopener noreferrer">
               <svg class="contact-svg" viewBox="0 0 24 24" fill="#16a34a"><path d="M12 2a10 10 0 0 0-8.66 15L2 22l5.16-1.35A10 10 0 1 0 12 2zm5.5 14.2c-.23.65-1.35 1.24-1.86 1.32-.48.07-1.1.1-1.78-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36h.55c.18 0 .42-.07.66.5.24.57.82 2 .89 2.15.07.15.12.33.02.52-.1.19-.15.31-.3.48-.15.17-.31.38-.45.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.26.1 1.66.78 1.95.92.29.14.48.22.55.34.07.12.07.7-.16 1.35z"/></svg>
-              <span class="contact-tile-title">WhatsApp</span>
+              <span class="contact-tile-title">واتساب</span>
               <span id="c-whatsapp-sub" class="owner-tag father">أب</span>
             </a>
 
             <a id="c-gmail" class="contact-tile">
               <svg class="contact-svg" viewBox="0 0 24 24" fill="#ea4335"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 2v.4l8 5 8-5V8H4z"/></svg>
-              <span class="contact-tile-title">Gmail</span>
+              <span class="contact-tile-title">البريد</span>
               <span id="c-gmail-sub" class="owner-tag father">أب</span>
             </a>
 
@@ -387,7 +401,7 @@
 
             <a id="c-maps" class="contact-tile" target="_blank" rel="noopener noreferrer">
               <svg class="contact-svg" viewBox="0 0 24 24" fill="#0284c7"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
-              <span class="contact-tile-title">Google Maps</span>
+              <span class="contact-tile-title">الخريطة</span>
               <span class="owner-tag father">المنزل</span>
             </a>
           </div>
@@ -420,6 +434,10 @@
               <button id="btn-resend-verify" class="btn amber" type="button">إعادة إرسال الرابط</button>
               <button id="btn-refresh-verify" class="btn primary" type="button">تحديث الحالة</button>
             </div>
+          </div>
+
+          <div id="modal-suspended-note" class="suspended-box hidden">
+            الحساب موقوف من طرف إدارة المدرسة. لا يمكن تعديل الإعدادات أو استخدام الماسح حتى يتم التفعيل.
           </div>
 
           <div class="profile-grid">
@@ -571,6 +589,7 @@
     let trackerHideTimer = null;
     let schoolLookupTimer = null;
     let autoStartedOnce = false;
+    let isSuspended = false;
     let teacher = {
       email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
       phone: "", whatsapp: "", section: "", gender: "male", role: "teacher"
@@ -626,6 +645,12 @@
       const timeStr = d.toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
       return { dateStr, timeStr, full: `${dateStr} — ${timeStr}` };
     }
+    function isTeacherDocSuspended(data = {}) {
+      if (!data || typeof data !== "object") return false;
+      if (data.enabled === false || data.subscriptionSuspended === true) return true;
+      const st = String(data.accountStatus || "active").toLowerCase();
+      return st === "suspended" || st === "disabled";
+    }
     function showFeedback(msg, kind = "info") {
       feedbackEl.textContent = msg;
       feedbackEl.className = `feedback ${kind === "err" ? "info" : kind}`;
@@ -658,6 +683,7 @@
 
     document.querySelectorAll(".slot-btn[data-slot]").forEach((btn) => {
       btn.addEventListener("click", async () => {
+        if (isSuspended) return;
         selectedSlotKey = btn.dataset.slot;
         syncSlotButtons();
         if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
@@ -934,7 +960,7 @@
     function getSchoolLabel(schoolNum, resolvedName = "") {
       const sName = String(resolvedName || teacher.schoolName || "").trim();
       if (sName) return `المدرسة: ${sName}`;
-      return schoolNum ? `المدرسة: ${schoolNum}` : "المدرسة: وديعة";
+      return schoolNum ? `المدرسة: ${schoolNum}` : "المدرسة";
     }
 
     function buildMailtoHref(toEmail, schoolLabel, bodyText = "") {
@@ -1071,8 +1097,8 @@
     function applyDynamicRoleBranding() {
       const isFemale = teacher.gender === "female";
       const roleLabel = isFemale ? "معلمة" : "معلم";
-      const appTitle = isFemale ? "تطبيق معلمة — وديعة" : "تطبيق معلم — وديعة";
-      document.title = `${appTitle} | WADIAA`;
+      const appTitle = `تطبيق ${roleLabel}`;
+      document.title = appTitle;
       document.getElementById("app-main-title").textContent = appTitle;
       document.getElementById("auth-modal-title").textContent = `حساب ${roleLabel}`;
       document.getElementById("p-role").textContent = roleLabel;
@@ -1115,11 +1141,24 @@
       syncEditFormFromTeacher();
 
       const chip = document.getElementById("btn-open-auth");
-      const ok = Boolean(currentUser && currentUser.emailVerified);
+      const ok = Boolean(currentUser && currentUser.emailVerified && !isSuspended);
       chip.classList.toggle("ok", ok);
-      document.getElementById("auth-chip-text").textContent = currentUser ? (ok ? "متصل" : "تفعيل") : "الحساب";
-      document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser);
-      document.getElementById("verify-banner").classList.toggle("hidden", !currentUser || ok);
+      chip.classList.toggle("locked", Boolean(currentUser && isSuspended));
+      document.getElementById("auth-chip-text").textContent = currentUser
+        ? (isSuspended ? "موقوف" : (ok ? "متصل" : "تفعيل"))
+        : "الحساب";
+
+      document.getElementById("suspended-banner").classList.toggle("hidden", !currentUser || !isSuspended);
+      document.getElementById("modal-suspended-note").classList.toggle("hidden", !currentUser || !isSuspended);
+      document.getElementById("teacher-active-workspace").classList.toggle("hidden", Boolean(currentUser && isSuspended));
+      document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser || isSuspended);
+      document.getElementById("verify-banner").classList.toggle("hidden", !currentUser || currentUser.emailVerified || isSuspended);
+
+      if (isSuspended) {
+        stopCam();
+        document.getElementById("file-page").classList.remove("active");
+        document.getElementById("main-screen").classList.remove("hidden");
+      }
     }
 
     function stopCam() {
@@ -1368,6 +1407,7 @@
     }
 
     async function openFileReader(raw, payload, docData) {
+      if (isSuspended) return;
       stopCam();
       const schoolNum = parseSchoolNum(payload.s || docData.schoolNum || teacher.schoolNum);
       const studentNum = normalizeStudentNo(payload.n || docData.studentNum);
@@ -1450,6 +1490,7 @@
     }
 
     async function handleAttendancePayload(raw, payload) {
+      if (isSuspended) return showFeedback("الحساب موقوف من طرف إدارة المدرسة.", "err");
       const match = verifyCardMatchesTeacher(payload);
       if (!match.ok) return showFeedback(match.reason, "err");
 
@@ -1535,7 +1576,7 @@
     }
 
     async function runSixPmAttendanceSummaryIfNeeded() {
-      if (!currentUser?.emailVerified || !teacher.schoolNum || new Date().getHours() < 18) return;
+      if (!currentUser?.emailVerified || isSuspended || !teacher.schoolNum || new Date().getHours() < 18) return;
       const now = new Date();
       const dayKey = getDayKey(now);
       const schoolNum = parseSchoolNum(teacher.schoolNum);
@@ -1554,6 +1595,7 @@
     }
 
     async function processDecodedRaw(raw, isAttendance) {
+      if (isSuspended) return false;
       const payload = await decodeGeneratorPayload(raw, isAttendance);
       if (!payload) { showFeedback("تعذر فك تشفير البطاقة.", "info"); return false; }
       if (isAttendance) { await handleAttendancePayload(raw, payload); return true; }
@@ -1600,6 +1642,11 @@
 
     async function startScanner(mode, silentFail = false) {
       if (isStarting) return;
+      if (isSuspended) {
+        stopCam();
+        if (!silentFail) showFeedback("الحساب موقوف من طرف إدارة المدرسة.", "err");
+        return;
+      }
       if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
         if (!silentFail) {
           resetAuthModalViews();
@@ -1639,7 +1686,7 @@
       let lastRawAt = 0;
 
       const step = async () => {
-        if (!scanning) return;
+        if (!scanning || isSuspended) { stopCam(); return; }
         if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
           let hit = null;
           if (detector) {
@@ -1677,6 +1724,7 @@
     }
 
     async function toggleScanner(mode) {
+      if (isSuspended) return showFeedback("الحساب موقوف من طرف إدارة المدرسة.", "err");
       if (scanning && activeMode === mode) { stopCam(); return; }
       await startScanner(mode, false);
     }
@@ -1685,14 +1733,14 @@
       stopCam();
       document.getElementById("tab-files").classList.add("active"); document.getElementById("tab-attendance").classList.remove("active");
       document.getElementById("panel-files").classList.add("active"); document.getElementById("panel-attendance").classList.remove("active");
-      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("files", true).catch(() => {});
+      if (!isSuspended && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("files", true).catch(() => {});
     });
     document.getElementById("tab-attendance").addEventListener("click", async () => {
       stopCam();
       document.getElementById("tab-attendance").classList.add("active"); document.getElementById("tab-files").classList.remove("active");
       document.getElementById("panel-attendance").classList.add("active"); document.getElementById("panel-files").classList.remove("active");
       syncSlotButtons();
-      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("att", true).catch(() => {});
+      if (!isSuspended && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) await startScanner("att", true).catch(() => {});
     });
 
     const filesCamBox = document.getElementById("files-cam-box");
@@ -1706,7 +1754,7 @@
       document.getElementById("file-page").classList.remove("active");
       document.getElementById("main-screen").classList.remove("hidden");
       const mode = document.getElementById("panel-attendance").classList.contains("active") ? "att" : "files";
-      if (currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
+      if (!isSuspended && currentUser?.emailVerified && teacher.schoolNum && teacher.pin) {
         await startScanner(mode, true).catch(() => {});
       }
     });
@@ -1750,6 +1798,7 @@
     });
 
     document.getElementById("btn-toggle-settings").addEventListener("click", () => {
+      if (isSuspended) return showAuthMsg("الحساب موقوف من طرف إدارة المدرسة.", true);
       const gate = document.getElementById("settings-password-gate");
       const panel = document.getElementById("account-settings-panel");
       const overview = document.getElementById("session-overview");
@@ -1815,6 +1864,7 @@
           lastName: document.getElementById("r-last").value.trim(), phone: cleanPhone(document.getElementById("r-phone").value),
           whatsapp: cleanPhone(document.getElementById("r-whatsapp").value), section: document.getElementById("r-section").value,
           gender: document.getElementById("r-role").value === "female" ? "female" : "male", role: "teacher", appRole: "teacher",
+          enabled: true, subscriptionSuspended: false, accountStatus: "active",
           schoolName: fetchedSchoolName, المدرسة: `المدرسة: ${fetchedSchoolName || schoolNum}`, schoolNum, pin, updatedAt: Date.now()
         };
         await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
@@ -1825,6 +1875,7 @@
 
     document.getElementById("btn-save-settings").addEventListener("click", async () => {
       if (!currentUser) return;
+      if (isSuspended) return showAuthMsg("الحساب موقوف من طرف إدارة المدرسة.", true);
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
       if (!nextSchool) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
@@ -1840,11 +1891,15 @@
         role: "teacher", appRole: "teacher", schoolName, المدرسة: `المدرسة: ${schoolName || claim.schoolNum}`,
         schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
       };
-      await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
-      if (schoolName) schoolNameCache.set(claim.schoolNum, schoolName);
-      cachedStudentCandidates = null;
-      resetAuthModalViews();
-      showAuthMsg("تم حفظ الإعدادات.");
+      try {
+        await setDoc(doc(db, TEACHERS_COLLECTION, currentUser.uid), payload, { merge: true });
+        if (schoolName) schoolNameCache.set(claim.schoolNum, schoolName);
+        cachedStudentCandidates = null;
+        resetAuthModalViews();
+        showAuthMsg("تم حفظ الإعدادات.");
+      } catch (err) {
+        showAuthMsg(`تعذر حفظ الإعدادات (${err?.code || "permission-denied"}).`, true);
+      }
     });
 
     document.getElementById("btn-delete-account").addEventListener("click", async () => {
@@ -1861,6 +1916,7 @@
     document.getElementById("btn-logout").addEventListener("click", async () => {
       stopCam();
       autoStartedOnce = false;
+      isSuspended = false;
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
       await signOut(auth);
       resetAuthModalViews(); authModal.classList.remove("open");
@@ -1874,6 +1930,7 @@
       currentUser = user || null;
       cachedStudentCandidates = null;
       autoStartedOnce = false;
+      isSuspended = false;
       resetAuthModalViews();
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
@@ -1883,6 +1940,7 @@
       }
       unsubTeacher = onSnapshot(doc(db, TEACHERS_COLLECTION, user.uid), async (snap) => {
         const d = snap.exists() ? snap.data() : {};
+        isSuspended = isTeacherDocSuspended(d);
         const sNum = parseSchoolNum(d.schoolNum);
         let sName = String(d.schoolName || "").trim();
         if (sNum && !sName) sName = await resolveSchoolNameFromFirebase(sNum, true);
@@ -1895,6 +1953,10 @@
         if (sNum && sName) schoolNameCache.set(sNum, sName);
         cachedStudentCandidates = null;
         syncTeacherUI();
+        if (isSuspended) {
+          showFeedback("تم إيقاف هذا الحساب مؤقتاً من طرف إدارة المدرسة.", "err");
+          return;
+        }
         if (user.emailVerified && teacher.schoolNum && teacher.pin && !autoStartedOnce && !scanning) {
           autoStartedOnce = true;
           const mode = document.getElementById("panel-attendance").classList.contains("active") ? "att" : "files";
