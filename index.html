@@ -1012,7 +1012,7 @@
     function rectFromJsQrLocation(loc) {
       if (!loc?.topLeftCorner || !loc?.bottomRightCorner) return null;
       const xs = [loc.topLeftCorner.x, loc.bottomRightCorner.x, loc.topRightCorner?.x ?? loc.bottomRightCorner.x, loc.bottomLeftCorner?.x ?? loc.topLeftCorner.x];
-      const ys = [loc.topLeftCorner.y, loc.bottomRightCorner.y, loc.topRightCorner?.y ?? loc.topLeftCorner.y, loc.bottomLeftCorner?.y ?? loc.bottomRightCorner.y];
+      const ys = [loc.topLeftCorner.y, loc.bottomRightCorner.y, loc.topRightCorner?.y ?? loc.topLeftCorner.y, loc.bottomLeftCorner?.y ?? loc.topLeftCorner.y];
       return {
         x: Math.min(...xs),
         y: Math.min(...ys),
@@ -1359,22 +1359,29 @@
       const sNum = parseSchoolNum(schoolNum);
       if (!sNum) throw new Error("invalid_school_num");
       const counterRef = doc(db, "counters", String(sNum));
+
       return runTransaction(db, async (tx) => {
         const snap = await tx.get(counterRef);
         let candidate = snap.exists() ? (Number(snap.data().lastSeq || 0) + 1) : 1;
-        if (candidate < 1) candidate = 1;
+        if (!Number.isFinite(candidate) || candidate < 1) candidate = 1;
+
         let pin = String(candidate);
         let pRef = doc(db, "pins", pinKey(sNum, pin));
         let pSnap = await tx.get(pRef);
+
         while (pSnap.exists() && pSnap.data().uid !== uid) {
           candidate += 1;
           pin = String(candidate);
           pRef = doc(db, "pins", pinKey(sNum, pin));
           pSnap = await tx.get(pRef);
         }
-        const fRef = doc(db, "freed_pins", pinKey(sNum, pin));
-        if ((await tx.get(fRef)).exists()) tx.delete(fRef);
-        tx.set(counterRef, { schoolNum: sNum, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
+
+        if (!snap.exists()) {
+          tx.set(counterRef, { schoolNum: sNum, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
+        } else {
+          tx.update(counterRef, { lastSeq: candidate, updatedAt: Date.now() });
+        }
+
         tx.set(pRef, { uid, pin, schoolNum: sNum, createdAt: Date.now() }, { merge: true });
         return pin;
       });
@@ -1387,16 +1394,14 @@
       if (!pClean) return { ok: false, error: "أدخل رقم PIN صحيحاً (1 فأعلى)." };
 
       const targetRef = doc(db, "pins", pinKey(sNum, pClean));
-      const freedRef = doc(db, "freed_pins", pinKey(sNum, pClean));
       const prevNum = parseSchoolNum(prevSchoolNum);
       const prevPinClean = normalizePin(prevPin);
       const changed = prevNum && prevPinClean && (prevNum !== sNum || prevPinClean !== pClean);
 
       try {
         await runTransaction(db, async (tx) => {
-          const [pSnap, fSnap] = await Promise.all([tx.get(targetRef), tx.get(freedRef)]);
+          const pSnap = await tx.get(targetRef);
           if (pSnap.exists() && pSnap.data().uid !== uid) throw new Error("PIN_TAKEN");
-          if (fSnap.exists()) tx.delete(freedRef);
           if (changed) {
             tx.delete(doc(db, "pins", pinKey(prevNum, prevPinClean)));
             tx.set(doc(db, "freed_pins", pinKey(prevNum, prevPinClean)), { schoolNum: prevNum, pin: prevPinClean, previousOwnerUid: uid, freedAt: Date.now() }, { merge: true });
@@ -2053,26 +2058,45 @@
       const btn = e.currentTarget.querySelector('button[type="submit"]');
       isSubmittingAuth = true;
       if (btn) btn.disabled = true;
+
       try {
         const fetchedSchoolName = await resolveSchoolNameFromFirebase(schoolNum, true);
         const cred = await createUserWithEmailAndPassword(auth, email, document.getElementById("r-pass").value);
         await sendEmailVerification(cred.user).catch(() => {});
         startResendCooldown(60);
-        const pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
+
+        let pin = "";
+        let pinAllocated = false;
+        try {
+          pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
+          pinAllocated = true;
+        } catch (_) {
+          pin = "";
+        }
+
         const sectionText = formatSectionsText(selectedSections);
         const genderVal = document.getElementById("r-role").value === "female" ? "female" : "male";
         const payload = {
-          uid: cred.user.uid, email, firstName: document.getElementById("r-first").value.trim(),
-          lastName: document.getElementById("r-last").value.trim(), phone: cleanPhone(document.getElementById("r-phone").value),
+          uid: cred.user.uid, email,
+          firstName: document.getElementById("r-first").value.trim(),
+          lastName: document.getElementById("r-last").value.trim(),
+          phone: cleanPhone(document.getElementById("r-phone").value),
           whatsapp: cleanPhone(document.getElementById("r-whatsapp").value),
           section: sectionText, sections: selectedSections,
           gender: genderVal, role: "teacher", appRole: "teacher",
           enabled: false, subscriptionSuspended: true, accountStatus: "pending",
-          schoolName: fetchedSchoolName, المدرسة: `المدرسة: ${fetchedSchoolName || schoolNum}`, schoolNum, pin, updatedAt: Date.now()
+          schoolName: fetchedSchoolName, المدرسة: `المدرسة: ${fetchedSchoolName || schoolNum}`,
+          schoolNum, pin, updatedAt: Date.now()
         };
+
         await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
         await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), payload, { merge: true }).catch(() => {});
-        showAuthMsg(`تم حفظ معلوماتك وإرسالها إلى إدارة المدرسة وتعيين PIN (${pin}).\nيرجى تأكيد بريدك الإلكتروني عبر الرابط المرسل، ثم انتظار التفعيل من لوحة إدارة المدرسة.`);
+
+        showAuthMsg(
+          pinAllocated
+            ? `تم حفظ معلوماتك وإرسالها إلى إدارة المدرسة وتعيين PIN (${pin}).\nيرجى تأكيد بريدك الإلكتروني عبر الرابط المرسل، ثم انتظار التفعيل من لوحة إدارة المدرسة.`
+            : `تم حفظ معلوماتك وإرسالها إلى إدارة المدرسة، لكن تعذر توليد PIN تلقائياً بسبب صلاحيات العداد.\nيرجى تأكيد بريدك الإلكتروني ثم مراجعة الإدارة.`
+        );
       } catch (err) {
         showAuthMsg(`تعذر إنشاء الحساب (${err?.code || "error"}).`, true);
       } finally {
