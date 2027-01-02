@@ -1404,49 +1404,54 @@
       if (!sNum) throw new Error("invalid_school_num");
       const counterRef = doc(db, "counters", String(sNum));
 
-      return runTransaction(db, async (tx) => {
-        const snap = await tx.get(counterRef);
-        const data = snap.exists() ? (snap.data() || {}) : {};
-        const baseSeq = Math.max(
-          Number(data.lastSeq || 0) || 0,
-          Number(data.lastNum || 0) || 0,
-          Number(data.lastNumber || 0) || 0
-        );
-        let candidate = baseSeq + 1;
-        if (!Number.isFinite(candidate) || candidate < 1) candidate = 1;
+      try {
+        return await runTransaction(db, async (tx) => {
+          const snap = await tx.get(counterRef);
+          const data = snap.exists() ? (snap.data() || {}) : {};
+          const baseSeq = Math.max(
+            Number(data.lastSeq || 0) || 0,
+            Number(data.lastNum || 0) || 0,
+            Number(data.lastNumber || 0) || 0
+          );
+          let candidate = Number.isFinite(baseSeq) && baseSeq >= 0 ? baseSeq + 1 : 1;
 
-        let pin = String(candidate);
-        let pRef = doc(db, "pins", pinKey(sNum, pin));
-        let pSnap = await tx.get(pRef);
+          let pin = String(candidate);
+          let pRef = doc(db, "pins", pinKey(sNum, pin));
+          let pSnap = await tx.get(pRef);
 
-        while (pSnap.exists() && pSnap.data()?.uid !== uid) {
-          candidate += 1;
-          pin = String(candidate);
-          pRef = doc(db, "pins", pinKey(sNum, pin));
-          pSnap = await tx.get(pRef);
-        }
+          while (pSnap.exists() && pSnap.data()?.uid !== uid) {
+            candidate += 1;
+            pin = String(candidate);
+            pRef = doc(db, "pins", pinKey(sNum, pin));
+            pSnap = await tx.get(pRef);
+          }
 
-        const counterPayload = {
+          tx.set(counterRef, {
+            schoolNum: sNum,
+            lastSeq: candidate,
+            lastNum: Math.max(Number(data.lastNum || 0) || 0, candidate),
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          tx.set(pRef, {
+            uid,
+            pin,
+            schoolNum: sNum,
+            ...(pSnap.exists() ? {} : { createdAt: Date.now() }),
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          return pin;
+        });
+      } catch (err) {
+        console.error("allocateNextPinForSchool failed:", {
           schoolNum: sNum,
-          lastSeq: candidate,
-          lastNum: Math.max(Number(data.lastNum || 0) || 0, candidate),
-          updatedAt: Date.now()
-        };
-
-        if (!snap.exists()) {
-          tx.set(counterRef, counterPayload, { merge: true });
-        } else {
-          tx.update(counterRef, counterPayload);
-        }
-
-        const pinPayload = { uid, pin, schoolNum: sNum, updatedAt: Date.now() };
-        if (!pSnap.exists()) {
-          tx.set(pRef, { ...pinPayload, createdAt: Date.now() });
-        } else {
-          tx.update(pRef, pinPayload);
-        }
-        return pin;
-      });
+          uid,
+          code: err?.code,
+          message: err?.message
+        });
+        throw err;
+      }
     }
 
     async function validateAndClaimSchoolPin(uid, schoolNum, pin, prevSchoolNum = null, prevPin = "") {
@@ -1468,12 +1473,14 @@
           if (changed) {
             tx.delete(doc(db, "pins", pinKey(prevNum, prevPinClean)));
           }
-          const pinPayload = { uid, pin: pClean, schoolNum: sNum, updatedAt: Date.now() };
-          if (!pSnap.exists()) {
-            tx.set(targetRef, { ...pinPayload, createdAt: Date.now() });
-          } else {
-            tx.update(targetRef, pinPayload);
-          }
+          tx.set(targetRef, {
+            uid,
+            pin: pClean,
+            schoolNum: sNum,
+            ...(pSnap.exists() ? {} : { createdAt: Date.now() }),
+            updatedAt: Date.now()
+          }, { merge: true });
+
           const cData = cSnap.exists() ? (cSnap.data() || {}) : {};
           const currentLast = Math.max(Number(cData.lastSeq || 0) || 0, Number(cData.lastNum || 0) || 0);
           const pinNum = Number(pClean);
