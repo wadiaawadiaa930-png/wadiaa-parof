@@ -661,6 +661,7 @@
     let isSubmittingAuth = false;
     let isSavingSettings = false;
     let isDeletingAccount = false;
+    let pinRecoveryAttemptedForUid = "";
     let teacher = {
       email: "", schoolNum: null, schoolName: "", pin: "", firstName: "", lastName: "",
       phone: "", whatsapp: "", section: "", sections: [], gender: "male", role: "teacher"
@@ -1405,27 +1406,45 @@
 
       return runTransaction(db, async (tx) => {
         const snap = await tx.get(counterRef);
-        let candidate = snap.exists() ? (Number(snap.data().lastSeq || 0) + 1) : 1;
+        const data = snap.exists() ? (snap.data() || {}) : {};
+        const baseSeq = Math.max(
+          Number(data.lastSeq || 0) || 0,
+          Number(data.lastNum || 0) || 0,
+          Number(data.lastNumber || 0) || 0
+        );
+        let candidate = baseSeq + 1;
         if (!Number.isFinite(candidate) || candidate < 1) candidate = 1;
 
         let pin = String(candidate);
         let pRef = doc(db, "pins", pinKey(sNum, pin));
         let pSnap = await tx.get(pRef);
 
-        while (pSnap.exists() && pSnap.data().uid !== uid) {
+        while (pSnap.exists() && pSnap.data()?.uid !== uid) {
           candidate += 1;
           pin = String(candidate);
           pRef = doc(db, "pins", pinKey(sNum, pin));
           pSnap = await tx.get(pRef);
         }
 
+        const counterPayload = {
+          schoolNum: sNum,
+          lastSeq: candidate,
+          lastNum: Math.max(Number(data.lastNum || 0) || 0, candidate),
+          updatedAt: Date.now()
+        };
+
         if (!snap.exists()) {
-          tx.set(counterRef, { schoolNum: sNum, lastSeq: candidate, updatedAt: Date.now() }, { merge: true });
+          tx.set(counterRef, counterPayload, { merge: true });
         } else {
-          tx.update(counterRef, { lastSeq: candidate, updatedAt: Date.now() });
+          tx.update(counterRef, counterPayload);
         }
 
-        tx.set(pRef, { uid, pin, schoolNum: sNum, createdAt: Date.now() }, { merge: true });
+        const pinPayload = { uid, pin, schoolNum: sNum, updatedAt: Date.now() };
+        if (!pSnap.exists()) {
+          tx.set(pRef, { ...pinPayload, createdAt: Date.now() });
+        } else {
+          tx.update(pRef, pinPayload);
+        }
         return pin;
       });
     }
@@ -1445,15 +1464,21 @@
       try {
         await runTransaction(db, async (tx) => {
           const [pSnap, cSnap] = await Promise.all([tx.get(targetRef), tx.get(counterRef)]);
-          if (pSnap.exists() && pSnap.data().uid !== uid) throw new Error("PIN_TAKEN");
+          if (pSnap.exists() && pSnap.data()?.uid !== uid) throw new Error("PIN_TAKEN");
           if (changed) {
             tx.delete(doc(db, "pins", pinKey(prevNum, prevPinClean)));
           }
-          tx.set(targetRef, { uid, pin: pClean, schoolNum: sNum, updatedAt: Date.now() }, { merge: true });
-          const currentLast = cSnap.exists() ? Number(cSnap.data().lastSeq || 0) : 0;
+          const pinPayload = { uid, pin: pClean, schoolNum: sNum, updatedAt: Date.now() };
+          if (!pSnap.exists()) {
+            tx.set(targetRef, { ...pinPayload, createdAt: Date.now() });
+          } else {
+            tx.update(targetRef, pinPayload);
+          }
+          const cData = cSnap.exists() ? (cSnap.data() || {}) : {};
+          const currentLast = Math.max(Number(cData.lastSeq || 0) || 0, Number(cData.lastNum || 0) || 0);
           const pinNum = Number(pClean);
           if (Number.isFinite(pinNum) && pinNum > currentLast) {
-            tx.set(counterRef, { schoolNum: sNum, lastSeq: pinNum, updatedAt: Date.now() }, { merge: true });
+            tx.set(counterRef, { schoolNum: sNum, lastSeq: pinNum, lastNum: pinNum, updatedAt: Date.now() }, { merge: true });
           }
         });
         return { ok: true, schoolNum: sNum, pin: pClean };
@@ -2350,6 +2375,7 @@
       autoStartedOnce = false;
       isSuspended = false;
       isPendingApproval = false;
+      pinRecoveryAttemptedForUid = "";
       clearCryptoCaches();
       studentRecordCache.clear();
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
@@ -2369,6 +2395,7 @@
       autoStartedOnce = false;
       isSuspended = false;
       isPendingApproval = false;
+      pinRecoveryAttemptedForUid = "";
       resetAuthModalViews();
       document.getElementById("auth-session").classList.toggle("hidden", !user);
       document.getElementById("auth-forms").classList.toggle("hidden", Boolean(user));
@@ -2388,6 +2415,13 @@
         let pinVal = normalizePin(d.pin ?? d.teacherPin ?? d.pinCode);
         if (!pinVal && sNum) {
           pinVal = await recoverTeacherPinFromPins(user.uid, sNum);
+        }
+        if (!pinVal && sNum && snap.exists() && pinRecoveryAttemptedForUid !== user.uid) {
+          pinRecoveryAttemptedForUid = user.uid;
+          try {
+            pinVal = await allocateNextPinForSchool(user.uid, sNum);
+            await setDoc(doc(db, TEACHERS_COLLECTION, user.uid), { pin: pinVal, updatedAt: Date.now() }, { merge: true });
+          } catch (_) {}
         }
         const sections = parseTeacherSections(d);
         teacher = {
