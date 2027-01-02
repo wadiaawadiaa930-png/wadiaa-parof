@@ -72,21 +72,15 @@
       font-size: 13px; font-weight: 800; line-height: 1.6;
     }
 
-    .levels-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
-      padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafc;
-    }
-    .level-check {
-      display: flex; align-items: center; gap: 7px; padding: 7px 9px;
-      border-radius: 9px; border: 1px solid var(--border); background: #fff;
-      font-size: 12.5px; font-weight: 700; color: var(--navy); cursor: pointer; user-select: none;
-    }
-    .level-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); cursor: pointer; }
-
     .pin-toggle-box {
       border: 1px solid var(--border); background: #f8fafc; border-radius: 12px;
       padding: 10px 12px; margin-bottom: 10px;
     }
+    .pin-check-row {
+      display: flex; align-items: center; gap: 7px; font-size: 12.5px;
+      font-weight: 700; color: var(--navy); cursor: pointer; user-select: none;
+    }
+    .pin-check-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); cursor: pointer; }
     .pin-auto-note {
       font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 6px;
     }
@@ -272,7 +266,7 @@
     .profile-val { font-size: 13px; font-weight: 800; color: var(--navy); word-break: break-word; }
     .f { margin-bottom: 10px; }
     .f label { display: block; font-size: 12px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
-    .f input, .f select, .f textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); font-family: inherit; }
+    .f input, .f select, .f textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); font-family: inherit; background: #fff; color: var(--text); }
     .f input[readonly] { background: #eef3f8; color: var(--muted); cursor: not-allowed; }
     .settings-divider {
       margin: 12px 0 10px; padding-top: 10px; border-top: 1px dashed var(--border);
@@ -480,7 +474,7 @@
           <div class="profile-grid">
             <div class="profile-item"><span class="profile-label">الاسم</span><strong id="p-first" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">اللقب</span><strong id="p-last" class="profile-val">—</strong></div>
-            <div class="profile-item" style="grid-column:span 2;"><span class="profile-label">المستويات الدراسية</span><strong id="p-section" class="profile-val">—</strong></div>
+            <div class="profile-item" style="grid-column:span 2;"><span class="profile-label">المستوى الدراسي</span><strong id="p-section" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">الصفة</span><strong id="p-role" class="profile-val">معلم</strong></div>
             <div class="profile-item"><span class="profile-label">المدرسة</span><strong id="p-school-name" class="profile-val">—</strong></div>
             <div class="profile-item"><span class="profile-label">PIN</span><strong id="p-pin" class="profile-val" dir="ltr">—</strong></div>
@@ -488,7 +482,7 @@
             <div class="profile-item" style="grid-column:span 2;"><span class="profile-label">الواتساب</span><strong id="p-whatsapp" class="profile-val" dir="ltr">—</strong></div>
           </div>
 
-          <button id="btn-delete-account" class="btn danger" style="width:100%;margin-bottom:8px;" type="button">حذف الحساب وحذف الـ PIN نهائياً</button>
+          <button id="btn-delete-account" class="btn danger" style="width:100%;margin-bottom:8px;" type="button">حذف الحساب وحجز الـ PIN</button>
           <button id="btn-logout" class="btn" style="width:100%;" type="button">تسجيل خروج</button>
         </div>
 
@@ -506,7 +500,7 @@
             <input id="e-school-name" type="text" readonly placeholder="أدخل رقم المدرسة للجلب التلقائي" />
           </div>
           <div class="f"><label for="e-school">رقم المدرسة (للمطابقة)</label><input id="e-school" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
-          <div class="f"><label for="e-pin">PIN</label><input id="e-pin" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
+          <div class="f"><label for="e-pin">PIN (إدخال يدوي)</label><input id="e-pin" type="number" min="1" step="1" inputmode="numeric" dir="ltr" required /></div>
           <div class="role-row">
             <button id="btn-edit-role-male" type="button" class="role-btn active">معلم</button>
             <button id="btn-edit-role-female" type="button" class="role-btn">معلمة</button>
@@ -517,15 +511,16 @@
           <div class="f"><label for="e-phone">رقم الهاتف</label><input id="e-phone" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f"><label for="e-whatsapp">رقم الواتساب</label><input id="e-whatsapp" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f">
-            <label>المستويات الدراسية (يمكن اختيار أكثر من مستوى)</label>
-            <div id="e-sections-group" class="levels-grid">
-              <label class="level-check"><input type="checkbox" value="تحضيري" /><span>تحضيري</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الأولى" /><span>السنة الأولى</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الثانية" /><span>السنة الثانية</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الثالثة" /><span>السنة الثالثة</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الرابعة" /><span>السنة الرابعة</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الخامسة" /><span>السنة الخامسة</span></label>
-            </div>
+            <label for="e-section">المستوى الدراسي</label>
+            <select id="e-section" required>
+              <option value="">اختر المستوى الدراسي</option>
+              <option value="تحضيري">تحضيري</option>
+              <option value="السنة الأولى">السنة الأولى</option>
+              <option value="السنة الثانية">السنة الثانية</option>
+              <option value="السنة الثالثة">السنة الثالثة</option>
+              <option value="السنة الرابعة">السنة الرابعة</option>
+              <option value="السنة الخامسة">السنة الخامسة</option>
+            </select>
           </div>
 
           <div class="settings-divider">تغيير البريد الإلكتروني وكلمة السر</div>
@@ -567,26 +562,27 @@
           <div class="f"><label>رقم الهاتف</label><input id="r-phone" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f"><label>رقم الواتساب</label><input id="r-whatsapp" type="tel" inputmode="tel" dir="ltr" required /></div>
           <div class="f">
-            <label>المستويات الدراسية (اختر جميع المستويات التي تدرّسها)</label>
-            <div id="r-sections-group" class="levels-grid">
-              <label class="level-check"><input type="checkbox" value="تحضيري" /><span>تحضيري</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الأولى" /><span>السنة الأولى</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الثانية" /><span>السنة الثانية</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الثالثة" /><span>السنة الثالثة</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الرابعة" /><span>السنة الرابعة</span></label>
-              <label class="level-check"><input type="checkbox" value="السنة الخامسة" /><span>السنة الخامسة</span></label>
-            </div>
+            <label for="r-section">المستوى الدراسي</label>
+            <select id="r-section" required>
+              <option value="">اختر المستوى الدراسي</option>
+              <option value="تحضيري">تحضيري</option>
+              <option value="السنة الأولى">السنة الأولى</option>
+              <option value="السنة الثانية">السنة الثانية</option>
+              <option value="السنة الثالثة">السنة الثالثة</option>
+              <option value="السنة الرابعة">السنة الرابعة</option>
+              <option value="السنة الخامسة">السنة الخامسة</option>
+            </select>
           </div>
           <div class="f"><label>رقم المدرسة (للمطابقة)</label><input id="r-school" type="number" min="1" step="1" inputmode="numeric" required /></div>
 
           <div class="pin-toggle-box">
-            <label class="level-check" style="background:#fff;border:none;padding:0;">
+            <label class="pin-check-row">
               <input id="r-has-pin" type="checkbox" />
-              <span>لدي رقم PIN مسبق</span>
+              <span>لدي رقم PIN مسبق (إدخال يدوي)</span>
             </label>
-            <div id="r-auto-pin-note" class="pin-auto-note">سيتم توليد رقم PIN تلقائياً بالتسلسل (1، 2، 3...) حسب رقم المدرسة.</div>
+            <div id="r-auto-pin-note" class="pin-auto-note">سيتم توليد رقم PIN تصاعدي تلقائياً وتخطي الأرقام المحجوزة حسب رقم المدرسة.</div>
             <div id="r-manual-pin-wrap" class="f hidden" style="margin-top:8px;margin-bottom:0;">
-              <label for="r-manual-pin">أدخل رقم PIN المسبق</label>
+              <label for="r-manual-pin">أدخل رقم PIN يدوياً</label>
               <input id="r-manual-pin" type="number" min="1" step="1" inputmode="numeric" dir="ltr" placeholder="مثال: 1" />
             </div>
           </div>
@@ -714,19 +710,6 @@
       const s = parseSchoolNum(schoolNum);
       return `${s ?? cleanDigits(schoolNum)}__${normalizePin(pin)}`;
     }
-    function getSelectedSections(containerId) {
-      const box = document.getElementById(containerId);
-      if (!box) return [];
-      return Array.from(box.querySelectorAll('input[type="checkbox"]:checked')).map((el) => el.value.trim()).filter(Boolean);
-    }
-    function setSelectedSections(containerId, values = []) {
-      const box = document.getElementById(containerId);
-      if (!box) return;
-      const set = new Set(Array.isArray(values) ? values.map((v) => String(v).trim()).filter(Boolean) : []);
-      box.querySelectorAll('input[type="checkbox"]').forEach((el) => {
-        el.checked = set.has(el.value.trim());
-      });
-    }
     function parseTeacherSections(data = {}) {
       if (Array.isArray(data.sections) && data.sections.length) {
         return data.sections.map((s) => String(s).trim()).filter(Boolean);
@@ -737,7 +720,7 @@
       return [];
     }
     function formatSectionsText(sections = []) {
-      return Array.isArray(sections) && sections.length ? sections.join("، ") : "";
+      return Array.isArray(sections) && sections.length ? sections[0] : "";
     }
     function getDayKey(d = new Date()) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1284,7 +1267,7 @@
       document.getElementById("e-last").value = teacher.lastName || "";
       document.getElementById("e-phone").value = teacher.phone || "";
       document.getElementById("e-whatsapp").value = teacher.whatsapp || "";
-      setSelectedSections("e-sections-group", teacher.sections);
+      document.getElementById("e-section").value = teacher.section || "";
       document.getElementById("e-school").value = teacher.schoolNum ? String(teacher.schoolNum) : "";
       document.getElementById("e-school-name").value = teacher.schoolName || "";
       document.getElementById("e-pin").value = teacher.pin || "";
@@ -1404,54 +1387,55 @@
       if (!sNum) throw new Error("invalid_school_num");
       const counterRef = doc(db, "counters", String(sNum));
 
-      try {
-        return await runTransaction(db, async (tx) => {
-          const snap = await tx.get(counterRef);
-          const data = snap.exists() ? (snap.data() || {}) : {};
-          const baseSeq = Math.max(
-            Number(data.lastSeq || 0) || 0,
-            Number(data.lastNum || 0) || 0,
-            Number(data.lastNumber || 0) || 0
-          );
-          let candidate = Number.isFinite(baseSeq) && baseSeq >= 0 ? baseSeq + 1 : 1;
+      return runTransaction(db, async (tx) => {
+        const snap = await tx.get(counterRef);
+        const data = snap.exists() ? (snap.data() || {}) : {};
+        const baseSeq = Math.max(
+          Number(data.lastSeq || 0) || 0,
+          Number(data.lastNum || 0) || 0,
+          Number(data.lastNumber || 0) || 0
+        );
+        let candidate = Number.isFinite(baseSeq) && baseSeq >= 0 ? baseSeq + 1 : 1;
 
-          let pin = String(candidate);
-          let pRef = doc(db, "pins", pinKey(sNum, pin));
-          let pSnap = await tx.get(pRef);
+        let pin = String(candidate);
+        let pRef = doc(db, "pins", pinKey(sNum, pin));
+        let fRef = doc(db, "freed_pins", pinKey(sNum, pin));
+        let [pSnap, fSnap] = await Promise.all([tx.get(pRef), tx.get(fRef)]);
 
-          while (pSnap.exists() && pSnap.data()?.uid !== uid) {
-            candidate += 1;
-            pin = String(candidate);
-            pRef = doc(db, "pins", pinKey(sNum, pin));
-            pSnap = await tx.get(pRef);
-          }
+        let guard = 0;
+        while (
+          guard < 500 &&
+          (
+            (pSnap.exists() && pSnap.data()?.uid && pSnap.data()?.uid !== uid) ||
+            (fSnap.exists() && fSnap.data()?.status === "reserved" && fSnap.data()?.previousOwnerUid !== uid)
+          )
+        ) {
+          candidate += 1;
+          guard += 1;
+          pin = String(candidate);
+          pRef = doc(db, "pins", pinKey(sNum, pin));
+          fRef = doc(db, "freed_pins", pinKey(sNum, pin));
+          [pSnap, fSnap] = await Promise.all([tx.get(pRef), tx.get(fRef)]);
+        }
 
-          tx.set(counterRef, {
-            schoolNum: sNum,
-            lastSeq: candidate,
-            lastNum: Math.max(Number(data.lastNum || 0) || 0, candidate),
-            updatedAt: Date.now()
-          }, { merge: true });
-
-          tx.set(pRef, {
-            uid,
-            pin,
-            schoolNum: sNum,
-            ...(pSnap.exists() ? {} : { createdAt: Date.now() }),
-            updatedAt: Date.now()
-          }, { merge: true });
-
-          return pin;
-        });
-      } catch (err) {
-        console.error("allocateNextPinForSchool failed:", {
+        tx.set(counterRef, {
           schoolNum: sNum,
+          lastSeq: candidate,
+          lastNum: Math.max(Number(data.lastNum || 0) || 0, candidate),
+          updatedAt: Date.now()
+        }, { merge: true });
+
+        tx.set(pRef, {
           uid,
-          code: err?.code,
-          message: err?.message
-        });
-        throw err;
-      }
+          pin,
+          schoolNum: sNum,
+          status: "active",
+          ...(pSnap.exists() ? {} : { createdAt: Date.now() }),
+          updatedAt: Date.now()
+        }, { merge: true });
+
+        return pin;
+      });
     }
 
     async function validateAndClaimSchoolPin(uid, schoolNum, pin, prevSchoolNum = null, prevPin = "") {
@@ -1461,6 +1445,7 @@
       if (!pClean) return { ok: false, error: "أدخل رقم PIN صحيحاً (1 فأعلى)." };
 
       const targetRef = doc(db, "pins", pinKey(sNum, pClean));
+      const freedRef = doc(db, "freed_pins", pinKey(sNum, pClean));
       const counterRef = doc(db, "counters", String(sNum));
       const prevNum = parseSchoolNum(prevSchoolNum);
       const prevPinClean = normalizePin(prevPin);
@@ -1468,8 +1453,10 @@
 
       try {
         await runTransaction(db, async (tx) => {
-          const [pSnap, cSnap] = await Promise.all([tx.get(targetRef), tx.get(counterRef)]);
-          if (pSnap.exists() && pSnap.data()?.uid !== uid) throw new Error("PIN_TAKEN");
+          const [pSnap, fSnap, cSnap] = await Promise.all([tx.get(targetRef), tx.get(freedRef), tx.get(counterRef)]);
+          if (pSnap.exists() && pSnap.data()?.uid && pSnap.data()?.uid !== uid) {
+            throw new Error("PIN_TAKEN");
+          }
           if (changed) {
             tx.delete(doc(db, "pins", pinKey(prevNum, prevPinClean)));
           }
@@ -1477,9 +1464,19 @@
             uid,
             pin: pClean,
             schoolNum: sNum,
+            status: "active",
             ...(pSnap.exists() ? {} : { createdAt: Date.now() }),
             updatedAt: Date.now()
           }, { merge: true });
+
+          if (fSnap.exists()) {
+            tx.set(freedRef, {
+              ...fSnap.data(),
+              status: "claimed_manual",
+              claimedByUid: uid,
+              claimedAt: Date.now()
+            }, { merge: true });
+          }
 
           const cData = cSnap.exists() ? (cSnap.data() || {}) : {};
           const currentLast = Math.max(Number(cData.lastSeq || 0) || 0, Number(cData.lastNum || 0) || 0);
@@ -1493,10 +1490,25 @@
         return {
           ok: false,
           error: err?.message === "PIN_TAKEN"
-            ? "رقم PIN محجوز مسبقاً في هذه المدرسة."
+            ? "رقم PIN مستخدم حالياً من حساب آخر في هذه المدرسة."
             : `تعذر التحقق من رقم PIN (${err?.code || err?.message || "error"}).`
         };
       }
+    }
+
+    async function reservePinOnDelete(uid, schoolNum, pin) {
+      const sNum = parseSchoolNum(schoolNum);
+      const pClean = normalizePin(pin);
+      if (!sNum || !pClean) return;
+      const key = pinKey(sNum, pClean);
+      await setDoc(doc(db, "freed_pins", key), {
+        schoolNum: sNum,
+        pin: pClean,
+        previousOwnerUid: uid,
+        status: "reserved",
+        reservedAt: Date.now()
+      }, { merge: true });
+      await deleteDoc(doc(db, "pins", key)).catch(() => {});
     }
 
     async function deriveGeneratorAesKey(email, schoolNum, pin1, studentNum, pin2) {
@@ -2163,11 +2175,11 @@
       if (isSubmittingAuth) return;
       const email = document.getElementById("r-email").value.trim().toLowerCase();
       const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
-      const selectedSections = getSelectedSections("r-sections-group");
+      const selectedSection = document.getElementById("r-section").value.trim();
       const hasExistingPin = document.getElementById("r-has-pin").checked;
       const manualPin = normalizePin(document.getElementById("r-manual-pin").value);
 
-      if (!selectedSections.length) return showAuthMsg("اختر مستوى دراسياً واحداً على الأقل.", true);
+      if (!selectedSection) return showAuthMsg("اختر المستوى الدراسي.", true);
       if (!schoolNum) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
       if (hasExistingPin && !manualPin) return showAuthMsg("أدخل رقم PIN المسبق بشكل صحيح.", true);
 
@@ -2187,22 +2199,21 @@
         if (hasExistingPin) {
           const claim = await validateAndClaimSchoolPin(cred.user.uid, schoolNum, manualPin);
           if (!claim.ok) {
-            pinStatusMsg = `تعذر ربط رقم PIN المسبق (${claim.error}).`;
+            pinStatusMsg = `تعذر ربط رقم PIN اليدوي (${claim.error}).`;
           } else {
             pin = claim.pin;
-            pinStatusMsg = `تم ربط رقم PIN المسبق (${pin}).`;
+            pinStatusMsg = `تم ربط رقم PIN اليدوي (${pin}).`;
           }
         } else {
           try {
             pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
-            pinStatusMsg = `تم توليد رقم PIN تلقائياً (${pin}).`;
+            pinStatusMsg = `تم توليد رقم PIN تصاعدياً (${pin}).`;
           } catch (err) {
             pin = "";
             pinStatusMsg = `تعذر توليد PIN تلقائياً (${err?.code || err?.message || "permission-denied"}).`;
           }
         }
 
-        const sectionText = formatSectionsText(selectedSections);
         const genderVal = document.getElementById("r-role").value === "female" ? "female" : "male";
         const payload = {
           uid: cred.user.uid, email,
@@ -2210,7 +2221,7 @@
           lastName: document.getElementById("r-last").value.trim(),
           phone: cleanPhone(document.getElementById("r-phone").value),
           whatsapp: cleanPhone(document.getElementById("r-whatsapp").value),
-          section: sectionText, sections: selectedSections,
+          section: selectedSection, sections: [selectedSection],
           gender: genderVal, role: "teacher", appRole: "teacher",
           enabled: false, subscriptionSuspended: true, accountStatus: "pending",
           schoolName: fetchedSchoolName, المدرسة: `المدرسة: ${fetchedSchoolName || schoolNum}`,
@@ -2240,12 +2251,12 @@
       if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب مغلق في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
-      const selectedSections = getSelectedSections("e-sections-group");
+      const selectedSection = document.getElementById("e-section").value.trim();
       const nextEmail = String(document.getElementById("e-email").value || "").trim().toLowerCase();
       const newPassword = document.getElementById("e-new-password").value;
       const confirmPassword = document.getElementById("e-confirm-password").value;
 
-      if (!selectedSections.length) return showAuthMsg("اختر مستوى دراسياً واحداً على الأقل.", true);
+      if (!selectedSection) return showAuthMsg("اختر المستوى الدراسي.", true);
       if (!nextSchool) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
       if (!nextPin) return showAuthMsg("أدخل رقم PIN صحيحاً (1 فأعلى).", true);
       if (!isValidEmail(nextEmail)) return showAuthMsg("أدخل بريداً إلكترونياً صحيحاً.", true);
@@ -2298,7 +2309,6 @@
 
         const schoolName = await resolveSchoolNameFromFirebase(claim.schoolNum, true);
         document.getElementById("e-school-name").value = schoolName;
-        const sectionText = formatSectionsText(selectedSections);
         const effectiveEmail = emailChanged ? currentAuthEmail : nextEmail;
         const payload = {
           uid: currentUser.uid,
@@ -2306,7 +2316,7 @@
           pendingEmail: emailChanged ? nextEmail : "",
           firstName: document.getElementById("e-first").value.trim(), lastName: document.getElementById("e-last").value.trim(),
           phone: cleanPhone(document.getElementById("e-phone").value), whatsapp: cleanPhone(document.getElementById("e-whatsapp").value),
-          section: sectionText, sections: selectedSections,
+          section: selectedSection, sections: [selectedSection],
           gender: document.getElementById("e-role").value === "female" ? "female" : "male",
           role: "teacher", appRole: "teacher", schoolName, المدرسة: `المدرسة: ${schoolName || claim.schoolNum}`,
           schoolNum: claim.schoolNum, pin: claim.pin, updatedAt: Date.now()
@@ -2329,7 +2339,7 @@
 
     document.getElementById("btn-delete-account").addEventListener("click", async () => {
       if (!currentUser?.email || isDeletingAccount) return;
-      const pwd = prompt("أدخل كلمة المرور لتأكيد حذف الحساب نهائياً:");
+      const pwd = prompt("أدخل كلمة المرور لتأكيد حذف الحساب وحجز رقم PIN:");
       if (!pwd) return;
 
       const btn = document.getElementById("btn-delete-account");
@@ -2353,7 +2363,7 @@
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
 
       try {
-        if (schoolNum && pin) await deleteDoc(doc(db, "pins", pinKey(schoolNum, pin)));
+        if (schoolNum && pin) await reservePinOnDelete(uid, schoolNum, pin);
         await deleteDoc(doc(db, TEACHERS_COLLECTION, uid));
         if (emailKey) await deleteDoc(doc(db, "account_directory", emailKey)).catch(() => {});
       } catch (err) {
@@ -2368,9 +2378,9 @@
         studentRecordCache.clear();
         resetAuthModalViews();
         authModal.classList.add("open");
-        showAuthMsg("تم حذف الحساب وحذف رقم PIN نهائياً.");
+        showAuthMsg(`تم حذف الحساب وبقي رقم PIN (${pin || "—"}) محجوزاً في freed_pins.`);
       } catch (err) {
-        showAuthMsg(`تم حذف بيانات الحساب، لكن تعذر حذف جلسة الدخول (${err?.code || "auth"}).`, true);
+        showAuthMsg(`تم حذف بيانات الحساب وحجز PIN، لكن تعذر حذف جلسة الدخول (${err?.code || "auth"}).`, true);
       } finally {
         isDeletingAccount = false;
         btn.disabled = false;
@@ -2431,10 +2441,11 @@
           } catch (_) {}
         }
         const sections = parseTeacherSections(d);
+        const sectionText = formatSectionsText(sections);
         teacher = {
           email: user.email || d.email || "", schoolNum: sNum, schoolName: sName, pin: pinVal,
           firstName: d.firstName || "", lastName: d.lastName || "", phone: cleanPhone(d.phone || ""),
-          whatsapp: cleanPhone(d.whatsapp || ""), section: formatSectionsText(sections), sections,
+          whatsapp: cleanPhone(d.whatsapp || ""), section: sectionText, sections: sectionText ? [sectionText] : [],
           gender: (d.gender === "female" || d.role === "female") ? "female" : "male", role: "teacher"
         };
         if (sNum && sName) schoolNameCache.set(sNum, sName);
