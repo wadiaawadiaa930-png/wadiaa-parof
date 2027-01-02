@@ -28,7 +28,6 @@
     }
 
     .screen { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 18px; }
-    .screen.auth-gate { align-items: center; }
     .card {
       width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 12px 30px rgba(12, 53, 89, 0.08);
@@ -84,6 +83,14 @@
     }
     .level-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); cursor: pointer; }
 
+    .pin-toggle-box {
+      border: 1px solid var(--border); background: #f8fafc; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .pin-auto-note {
+      font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 6px;
+    }
+
     .slot-bar {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px;
     }
@@ -115,7 +122,6 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 10px; padding: 20px; text-align: center;
       background-color: rgba(12, 53, 89, 0.9); color: #ffffff;
-      transition: background-color 0.2s ease;
     }
     .camera-viewport.live .camera-prompt { display: none; }
     .prompt-dot { width: 10px; height: 10px; border-radius: 999px; background-color: var(--amber); flex-shrink: 0; }
@@ -298,7 +304,7 @@
       </header>
 
       <div id="pending-banner" class="pending-box hidden">
-        تم تسجيل معلوماتك وإرسالها إلى إدارة المدرسة. يرجى انتظار تفعيل الحساب من طرف إدارة المدرسة.
+        تم تأكيد بريدك الإلكتروني أو تسجيل معلوماتك وإرسالها إلى إدارة المدرسة. الحساب مغلق حالياً في انتظار التفعيل من طرف إدارة المدرسة.
       </div>
 
       <div id="suspended-banner" class="suspended-box hidden">
@@ -317,7 +323,7 @@
             <div id="files-tracker" class="qr-tracker"></div>
             <div id="files-cam-prompt" class="camera-prompt">
               <span class="prompt-dot" aria-hidden="true"></span>
-              <p class="prompt-label">جاري تشغيل الكاميرا...</p>
+              <p class="prompt-label">اضغط لتشغيل الكاميرا</p>
             </div>
           </div>
         </section>
@@ -335,7 +341,7 @@
             <div id="att-tracker" class="qr-tracker"></div>
             <div id="att-cam-prompt" class="camera-prompt">
               <span class="prompt-dot" aria-hidden="true"></span>
-              <p id="att-cam-hint" class="prompt-label">جاري تشغيل منبه دخول الصباح...</p>
+              <p id="att-cam-hint" class="prompt-label">منبه دخول الصباح</p>
             </div>
           </div>
         </section>
@@ -456,14 +462,15 @@
       <div id="auth-session" class="hidden">
         <div id="session-overview">
           <div id="verify-banner" class="verify-banner hidden">
-            <div>البريد الإلكتروني غير مفعّل بعد. يرجى تأكيد الحساب عبر الرابط المرسل إلى بريدك الإلكتروني، ثم انتظار تفعيل الحساب من إدارة المدرسة.</div>
+            <div>تم إرسال رابط التأكيد إلى بريدك الإلكتروني. بعد تأكيد البريد، سيبقى الحساب مغلقاً حتى تفعيله من إدارة المدرسة.</div>
             <div class="verify-actions">
               <button id="btn-resend-verify" class="btn amber" type="button">إعادة إرسال الرابط</button>
+              <button id="btn-check-verified" class="btn primary" type="button">تحديث حالة التأكيد</button>
             </div>
           </div>
 
           <div id="modal-pending-note" class="pending-box hidden">
-            حسابك قيد المراجعة وفي انتظار التفعيل من طرف إدارة المدرسة. معلوماتك محفوظة ومرسلة إلى الإدارة تلقائياً.
+            حسابك مغلق حالياً وفي انتظار التفعيل من طرف إدارة المدرسة. يرجى مراجعة الإدارة لتفعيل الحساب.
           </div>
 
           <div id="modal-suspended-note" class="suspended-box hidden">
@@ -481,7 +488,7 @@
             <div class="profile-item" style="grid-column:span 2;"><span class="profile-label">الواتساب</span><strong id="p-whatsapp" class="profile-val" dir="ltr">—</strong></div>
           </div>
 
-          <button id="btn-delete-account" class="btn danger" style="width:100%;margin-bottom:8px;" type="button">حذف الحساب وتحرير الـ PIN</button>
+          <button id="btn-delete-account" class="btn danger" style="width:100%;margin-bottom:8px;" type="button">حذف الحساب وحذف الـ PIN نهائياً</button>
           <button id="btn-logout" class="btn" style="width:100%;" type="button">تسجيل خروج</button>
         </div>
 
@@ -571,6 +578,19 @@
             </div>
           </div>
           <div class="f"><label>رقم المدرسة (للمطابقة)</label><input id="r-school" type="number" min="1" step="1" inputmode="numeric" required /></div>
+
+          <div class="pin-toggle-box">
+            <label class="level-check" style="background:#fff;border:none;padding:0;">
+              <input id="r-has-pin" type="checkbox" />
+              <span>لدي رقم PIN مسبق</span>
+            </label>
+            <div id="r-auto-pin-note" class="pin-auto-note">سيتم توليد رقم PIN تلقائياً بالتسلسل (1، 2، 3...) حسب رقم المدرسة.</div>
+            <div id="r-manual-pin-wrap" class="f hidden" style="margin-top:8px;margin-bottom:0;">
+              <label for="r-manual-pin">أدخل رقم PIN المسبق</label>
+              <input id="r-manual-pin" type="number" min="1" step="1" inputmode="numeric" dir="ltr" placeholder="مثال: 1" />
+            </div>
+          </div>
+
           <div class="f"><label>البريد الإلكتروني</label><input id="r-email" type="email" required /></div>
           <div class="f"><label>كلمة المرور</label><input id="r-pass" type="password" minlength="6" required /></div>
           <button class="btn teal" style="width:100%;" type="submit">إنشاء الحساب</button>
@@ -749,6 +769,17 @@
       el.textContent = msg;
       el.className = `feedback ${isErr ? "info" : "ok"}`;
     }
+
+    function syncSignupPinUI() {
+      const hasPin = document.getElementById("r-has-pin").checked;
+      document.getElementById("r-auto-pin-note").classList.toggle("hidden", hasPin);
+      const wrap = document.getElementById("r-manual-pin-wrap");
+      const input = document.getElementById("r-manual-pin");
+      wrap.classList.toggle("hidden", !hasPin);
+      input.required = hasPin;
+      if (!hasPin) input.value = "";
+    }
+    document.getElementById("r-has-pin").addEventListener("change", syncSignupPinUI);
 
     function getStageByKey(key) {
       return SCAN_CYCLE.find((s) => s.key === key) || SCAN_CYCLE[0];
@@ -1012,7 +1043,7 @@
     function rectFromJsQrLocation(loc) {
       if (!loc?.topLeftCorner || !loc?.bottomRightCorner) return null;
       const xs = [loc.topLeftCorner.x, loc.bottomRightCorner.x, loc.topRightCorner?.x ?? loc.bottomRightCorner.x, loc.bottomLeftCorner?.x ?? loc.topLeftCorner.x];
-      const ys = [loc.topLeftCorner.y, loc.bottomRightCorner.y, loc.topRightCorner?.y ?? loc.topLeftCorner.y, loc.bottomLeftCorner?.y ?? loc.topLeftCorner.y];
+      const ys = [loc.topLeftCorner.y, loc.bottomRightCorner.y, loc.topRightCorner?.y ?? loc.topLeftCorner.y, loc.bottomLeftCorner?.y ?? loc.bottomRightCorner.y];
       return {
         x: Math.min(...xs),
         y: Math.min(...ys),
@@ -1294,7 +1325,7 @@
       chip.classList.toggle("locked", Boolean(currentUser && isSuspended));
       chip.classList.toggle("pending", Boolean(currentUser && isPendingApproval));
       document.getElementById("auth-chip-text").textContent = currentUser
-        ? (isPendingApproval ? "قيد التفعيل" : (isSuspended ? "موقوف" : (ok ? "متصل" : "تأكيد الإيميل")))
+        ? (isPendingApproval ? "مغلق / تفعيل" : (isSuspended ? "موقوف" : (ok ? "متصل" : "تأكيد الإيميل")))
         : "الحساب";
 
       document.getElementById("pending-banner").classList.toggle("hidden", !currentUser || !isPendingApproval);
@@ -1302,7 +1333,7 @@
       document.getElementById("suspended-banner").classList.toggle("hidden", !currentUser || !isSuspended);
       document.getElementById("modal-suspended-note").classList.toggle("hidden", !currentUser || !isSuspended);
       document.getElementById("teacher-active-workspace").classList.toggle("hidden", Boolean(currentUser && blocked));
-      document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser || blocked);
+      document.getElementById("btn-toggle-settings").classList.toggle("hidden", !currentUser || blocked || !currentUser.emailVerified);
       document.getElementById("verify-banner").classList.toggle("hidden", !currentUser || currentUser.emailVerified || isSuspended);
 
       if (blocked) {
@@ -1394,19 +1425,24 @@
       if (!pClean) return { ok: false, error: "أدخل رقم PIN صحيحاً (1 فأعلى)." };
 
       const targetRef = doc(db, "pins", pinKey(sNum, pClean));
+      const counterRef = doc(db, "counters", String(sNum));
       const prevNum = parseSchoolNum(prevSchoolNum);
       const prevPinClean = normalizePin(prevPin);
       const changed = prevNum && prevPinClean && (prevNum !== sNum || prevPinClean !== pClean);
 
       try {
         await runTransaction(db, async (tx) => {
-          const pSnap = await tx.get(targetRef);
+          const [pSnap, cSnap] = await Promise.all([tx.get(targetRef), tx.get(counterRef)]);
           if (pSnap.exists() && pSnap.data().uid !== uid) throw new Error("PIN_TAKEN");
           if (changed) {
             tx.delete(doc(db, "pins", pinKey(prevNum, prevPinClean)));
-            tx.set(doc(db, "freed_pins", pinKey(prevNum, prevPinClean)), { schoolNum: prevNum, pin: prevPinClean, previousOwnerUid: uid, freedAt: Date.now() }, { merge: true });
           }
           tx.set(targetRef, { uid, pin: pClean, schoolNum: sNum, updatedAt: Date.now() }, { merge: true });
+          const currentLast = cSnap.exists() ? Number(cSnap.data().lastSeq || 0) : 0;
+          const pinNum = Number(pClean);
+          if (Number.isFinite(pinNum) && pinNum > currentLast) {
+            tx.set(counterRef, { schoolNum: sNum, lastSeq: pinNum, updatedAt: Date.now() }, { merge: true });
+          }
         });
         return { ok: true, schoolNum: sNum, pin: pClean };
       } catch (err) {
@@ -1668,7 +1704,7 @@
     }
 
     async function handleAttendancePayload(raw, payload) {
-      if (isBlockedForTeacher()) return showFeedback(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
+      if (isBlockedForTeacher()) return showFeedback(isPendingApproval ? "الحساب مغلق في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
       const match = verifyCardMatchesTeacher(payload);
       if (!match.ok) return showFeedback(match.reason, "err");
 
@@ -1834,14 +1870,28 @@
       if (isStarting) return;
       if (isBlockedForTeacher()) {
         stopCam();
-        if (!silentFail) showFeedback(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
+        if (!silentFail) showFeedback(isPendingApproval ? "الحساب مغلق في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
         return;
       }
-      if (!currentUser?.emailVerified || !teacher.schoolNum || !teacher.pin) {
+      if (!currentUser) {
         if (!silentFail) {
           resetAuthModalViews();
+          document.getElementById("subtab-login").click();
           authModal.classList.add("open");
         }
+        return;
+      }
+      if (!currentUser.emailVerified) {
+        if (!silentFail) {
+          resetAuthModalViews();
+          syncTeacherUI();
+          authModal.classList.add("open");
+          showAuthMsg("يرجى تأكيد بريدك الإلكتروني أولاً، ثم انتظار تفعيل الحساب من إدارة المدرسة.", true);
+        }
+        return;
+      }
+      if (!teacher.schoolNum || !teacher.pin) {
+        if (!silentFail) showFeedback("رقم المدرسة أو PIN غير مكتمل في ملف الحساب.", "info");
         return;
       }
       isStarting = true;
@@ -1864,7 +1914,7 @@
         syncCameraHints();
       } catch (_) {
         stopCam();
-        if (!silentFail) showFeedback("جاري إعادة محاولة الكاميرا، اضغط على الإطار.", "info");
+        if (!silentFail) showFeedback("تعذر تشغيل الكاميرا، تأكد من منح الإذن ثم اضغط على الإطار.", "info");
         return;
       } finally {
         isStarting = false;
@@ -1914,7 +1964,7 @@
     }
 
     async function toggleScanner(mode) {
-      if (isBlockedForTeacher()) return showFeedback(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
+      if (isBlockedForTeacher()) return showFeedback(isPendingApproval ? "الحساب مغلق في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", "err");
       if (scanning && activeMode === mode) { stopCam(); return; }
       await startScanner(mode, false);
     }
@@ -1980,8 +2030,20 @@
       catch (err) { showAuthMsg(`تعذر إرسال رابط التفعيل (${err?.code || "error"}).`, true); }
     });
 
+    document.getElementById("btn-check-verified").addEventListener("click", async () => {
+      if (!currentUser) return;
+      await currentUser.reload().catch(() => {});
+      currentUser = auth.currentUser;
+      syncTeacherUI();
+      if (currentUser?.emailVerified) {
+        showAuthMsg("تم تأكيد البريد الإلكتروني. الحساب مغلق حالياً في انتظار التفعيل من إدارة المدرسة.");
+      } else {
+        showAuthMsg("لم يتم تأكيد البريد الإلكتروني بعد. افتح الرابط المرسل إلى بريدك.", true);
+      }
+    });
+
     document.getElementById("btn-toggle-settings").addEventListener("click", () => {
-      if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
+      if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب مغلق في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
       const gate = document.getElementById("settings-password-gate");
       const panel = document.getElementById("account-settings-panel");
       const overview = document.getElementById("session-overview");
@@ -2027,6 +2089,7 @@
     document.getElementById("subtab-signup").addEventListener("click", () => {
       document.getElementById("subtab-signup").classList.add("active"); document.getElementById("subtab-login").classList.remove("active");
       document.getElementById("form-signup").classList.remove("hidden"); document.getElementById("form-login").classList.add("hidden");
+      syncSignupPinUI();
     });
 
     document.getElementById("form-login").addEventListener("submit", async (e) => {
@@ -2052,8 +2115,12 @@
       const email = document.getElementById("r-email").value.trim().toLowerCase();
       const schoolNum = parseSchoolNum(document.getElementById("r-school").value);
       const selectedSections = getSelectedSections("r-sections-group");
+      const hasExistingPin = document.getElementById("r-has-pin").checked;
+      const manualPin = normalizePin(document.getElementById("r-manual-pin").value);
+
       if (!selectedSections.length) return showAuthMsg("اختر مستوى دراسياً واحداً على الأقل.", true);
       if (!schoolNum) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
+      if (hasExistingPin && !manualPin) return showAuthMsg("أدخل رقم PIN المسبق بشكل صحيح.", true);
 
       const btn = e.currentTarget.querySelector('button[type="submit"]');
       isSubmittingAuth = true;
@@ -2066,12 +2133,24 @@
         startResendCooldown(60);
 
         let pin = "";
-        let pinAllocated = false;
-        try {
-          pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
-          pinAllocated = true;
-        } catch (_) {
-          pin = "";
+        let pinStatusMsg = "";
+
+        if (hasExistingPin) {
+          const claim = await validateAndClaimSchoolPin(cred.user.uid, schoolNum, manualPin);
+          if (!claim.ok) {
+            pinStatusMsg = `تعذر ربط رقم PIN المسبق (${claim.error}).`;
+          } else {
+            pin = claim.pin;
+            pinStatusMsg = `تم ربط رقم PIN المسبق (${pin}).`;
+          }
+        } else {
+          try {
+            pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
+            pinStatusMsg = `تم توليد رقم PIN تلقائياً (${pin}).`;
+          } catch (_) {
+            pin = "";
+            pinStatusMsg = "تعذر توليد PIN تلقائياً بسبب صلاحيات العداد.";
+          }
         }
 
         const sectionText = formatSectionsText(selectedSections);
@@ -2092,10 +2171,11 @@
         await setDoc(doc(db, TEACHERS_COLLECTION, cred.user.uid), payload, { merge: true });
         await setDoc(doc(db, "account_directory", normalizeEmailKey(email)), payload, { merge: true }).catch(() => {});
 
+        resetAuthModalViews();
+        syncTeacherUI();
+        authModal.classList.add("open");
         showAuthMsg(
-          pinAllocated
-            ? `تم حفظ معلوماتك وإرسالها إلى إدارة المدرسة وتعيين PIN (${pin}).\nيرجى تأكيد بريدك الإلكتروني عبر الرابط المرسل، ثم انتظار التفعيل من لوحة إدارة المدرسة.`
-            : `تم حفظ معلوماتك وإرسالها إلى إدارة المدرسة، لكن تعذر توليد PIN تلقائياً بسبب صلاحيات العداد.\nيرجى تأكيد بريدك الإلكتروني ثم مراجعة الإدارة.`
+          `تم إنشاء الحساب و${pinStatusMsg}\nتم إرسال رابط التأكيد إلى بريدك الإلكتروني. بعد التأكيد سيبقى الحساب مغلقاً حتى تفعيله من إدارة المدرسة.`
         );
       } catch (err) {
         showAuthMsg(`تعذر إنشاء الحساب (${err?.code || "error"}).`, true);
@@ -2107,7 +2187,7 @@
 
     document.getElementById("btn-save-settings").addEventListener("click", async () => {
       if (!currentUser || isSavingSettings) return;
-      if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
+      if (isBlockedForTeacher()) return showAuthMsg(isPendingApproval ? "الحساب مغلق في انتظار التفعيل من إدارة المدرسة." : "الحساب موقوف من طرف إدارة المدرسة.", true);
       const nextSchool = parseSchoolNum(document.getElementById("e-school").value);
       const nextPin = normalizePin(document.getElementById("e-pin").value);
       const selectedSections = getSelectedSections("e-sections-group");
@@ -2237,7 +2317,7 @@
         studentRecordCache.clear();
         resetAuthModalViews();
         authModal.classList.add("open");
-        showAuthMsg("تم حذف الحساب وتحرير رقم PIN بنجاح.");
+        showAuthMsg("تم حذف الحساب وحذف رقم PIN نهائياً.");
       } catch (err) {
         showAuthMsg(`تم حذف بيانات الحساب، لكن تعذر حذف جلسة الدخول (${err?.code || "auth"}).`, true);
       } finally {
@@ -2298,7 +2378,7 @@
         clearCryptoCaches();
         syncTeacherUI();
         if (isPendingApproval) {
-          showFeedback("تم إرسال بياناتك إلى إدارة المدرسة — في انتظار التفعيل.", "info");
+          showFeedback("الحساب مغلق حالياً في انتظار التفعيل من إدارة المدرسة.", "info");
           return;
         }
         if (isSuspended) {
