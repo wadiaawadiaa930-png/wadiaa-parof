@@ -1089,6 +1089,18 @@
       return "";
     }
 
+    async function recoverTeacherPinFromPins(uid, schoolNum) {
+      const sNum = parseSchoolNum(schoolNum);
+      if (!uid || !sNum) return "";
+      try {
+        const qSnap = await getDocs(
+          query(collection(db, "pins"), where("uid", "==", uid), where("schoolNum", "==", sNum), limit(1))
+        );
+        if (!qSnap.empty) return normalizePin(qSnap.docs[0].data()?.pin);
+      } catch (_) {}
+      return "";
+    }
+
     async function autoFillSettingsSchoolName(schoolNum, forceRefresh = false) {
       const input = document.getElementById("e-school-name");
       if (!input) return "";
@@ -1446,7 +1458,12 @@
         });
         return { ok: true, schoolNum: sNum, pin: pClean };
       } catch (err) {
-        return { ok: false, error: err?.message === "PIN_TAKEN" ? "رقم PIN محجوز مسبقاً في هذه المدرسة." : "تعذر التحقق من رقم PIN." };
+        return {
+          ok: false,
+          error: err?.message === "PIN_TAKEN"
+            ? "رقم PIN محجوز مسبقاً في هذه المدرسة."
+            : `تعذر التحقق من رقم PIN (${err?.code || err?.message || "error"}).`
+        };
       }
     }
 
@@ -2147,9 +2164,9 @@
           try {
             pin = await allocateNextPinForSchool(cred.user.uid, schoolNum);
             pinStatusMsg = `تم توليد رقم PIN تلقائياً (${pin}).`;
-          } catch (_) {
+          } catch (err) {
             pin = "";
-            pinStatusMsg = "تعذر توليد PIN تلقائياً بسبب صلاحيات العداد.";
+            pinStatusMsg = `تعذر توليد PIN تلقائياً (${err?.code || err?.message || "permission-denied"}).`;
           }
         }
 
@@ -2175,7 +2192,8 @@
         syncTeacherUI();
         authModal.classList.add("open");
         showAuthMsg(
-          `تم إنشاء الحساب و${pinStatusMsg}\nتم إرسال رابط التأكيد إلى بريدك الإلكتروني. بعد التأكيد سيبقى الحساب مغلقاً حتى تفعيله من إدارة المدرسة.`
+          `تم إنشاء الحساب و${pinStatusMsg}\nتم إرسال رابط التأكيد إلى بريدك الإلكتروني. بعد التأكيد سيبقى الحساب مغلقاً حتى تفعيله من إدارة المدرسة.`,
+          !pin
         );
       } catch (err) {
         showAuthMsg(`تعذر إنشاء الحساب (${err?.code || "error"}).`, true);
@@ -2197,6 +2215,7 @@
 
       if (!selectedSections.length) return showAuthMsg("اختر مستوى دراسياً واحداً على الأقل.", true);
       if (!nextSchool) return showAuthMsg("أدخل رقم مدرسة صحيحاً.", true);
+      if (!nextPin) return showAuthMsg("أدخل رقم PIN صحيحاً (1 فأعلى).", true);
       if (!isValidEmail(nextEmail)) return showAuthMsg("أدخل بريداً إلكترونياً صحيحاً.", true);
 
       if (newPassword || confirmPassword) {
@@ -2296,7 +2315,7 @@
       const uid = currentUser.uid;
       const emailKey = normalizeEmailKey(currentUser.email || teacher.email);
       const schoolNum = parseSchoolNum(teacher.schoolNum);
-      const pin = normalizePin(teacher.pin);
+      const pin = normalizePin(teacher.pin) || await recoverTeacherPinFromPins(uid, schoolNum);
 
       stopCam();
       if (unsubTeacher) { unsubTeacher(); unsubTeacher = null; }
@@ -2363,12 +2382,16 @@
         const d = snap.exists() ? snap.data() : {};
         isPendingApproval = isTeacherDocPending(d);
         isSuspended = isTeacherDocSuspended(d);
-        const sNum = parseSchoolNum(d.schoolNum);
-        let sName = String(d.schoolName || "").trim();
+        const sNum = parseSchoolNum(d.schoolNum ?? d.schoolId ?? d.school_number ?? d.school);
+        let sName = String(d.schoolName || d.school_name || "").trim();
         if (sNum && !sName) sName = await resolveSchoolNameFromFirebase(sNum, true);
+        let pinVal = normalizePin(d.pin ?? d.teacherPin ?? d.pinCode);
+        if (!pinVal && sNum) {
+          pinVal = await recoverTeacherPinFromPins(user.uid, sNum);
+        }
         const sections = parseTeacherSections(d);
         teacher = {
-          email: user.email || d.email || "", schoolNum: sNum, schoolName: sName, pin: normalizePin(d.pin),
+          email: user.email || d.email || "", schoolNum: sNum, schoolName: sName, pin: pinVal,
           firstName: d.firstName || "", lastName: d.lastName || "", phone: cleanPhone(d.phone || ""),
           whatsapp: cleanPhone(d.whatsapp || ""), section: formatSectionsText(sections), sections,
           gender: (d.gender === "female" || d.role === "female") ? "female" : "male", role: "teacher"
