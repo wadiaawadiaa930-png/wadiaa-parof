@@ -1382,6 +1382,7 @@
       }
     }
 
+    // توليد PIN تصاعدي وتخطي الأرقام المحجوزة أو المستخدمة لغير هذا الحساب
     async function allocateNextPinForSchool(uid, schoolNum) {
       const sNum = parseSchoolNum(schoolNum);
       if (!sNum) throw new Error("invalid_school_num");
@@ -1395,34 +1396,47 @@
           Number(data.lastNum || 0) || 0,
           Number(data.lastNumber || 0) || 0
         );
-        let candidate = Number.isFinite(baseSeq) && baseSeq >= 0 ? baseSeq + 1 : 1;
 
+        let candidate = Number.isFinite(baseSeq) && baseSeq >= 0 ? baseSeq + 1 : 1;
         let pin = String(candidate);
         let pRef = doc(db, "pins", pinKey(sNum, pin));
         let fRef = doc(db, "freed_pins", pinKey(sNum, pin));
-        let [pSnap, fSnap] = await Promise.all([tx.get(pRef), tx.get(fRef)]);
+
+        let pSnap = await tx.get(pRef);
+        let fSnap = null;
+        try {
+          fSnap = await tx.get(fRef);
+        } catch (_) {
+          fSnap = null;
+        }
 
         let guard = 0;
-        while (
-          guard < 500 &&
-          (
-            (pSnap.exists() && pSnap.data()?.uid && pSnap.data()?.uid !== uid) ||
-            (fSnap.exists() && fSnap.data()?.status === "reserved" && fSnap.data()?.previousOwnerUid !== uid)
-          )
-        ) {
+        while (guard < 500) {
+          const takenByOther = pSnap.exists() && pSnap.data()?.uid && pSnap.data()?.uid !== uid;
+          const reservedByOther = Boolean(
+            fSnap && fSnap.exists() && fSnap.data()?.status === "reserved" && fSnap.data()?.previousOwnerUid !== uid
+          );
+          if (!takenByOther && !reservedByOther) break;
+
           candidate += 1;
           guard += 1;
           pin = String(candidate);
           pRef = doc(db, "pins", pinKey(sNum, pin));
           fRef = doc(db, "freed_pins", pinKey(sNum, pin));
-          [pSnap, fSnap] = await Promise.all([tx.get(pRef), tx.get(fRef)]);
+          pSnap = await tx.get(pRef);
+          try {
+            fSnap = await tx.get(fRef);
+          } catch (_) {
+            fSnap = null;
+          }
         }
 
+        const nextLast = Math.max(baseSeq, candidate);
         tx.set(counterRef, {
           schoolNum: sNum,
-          lastSeq: candidate,
-          lastNum: Math.max(Number(data.lastNum || 0) || 0, candidate),
-          updatedAt: Date.now()
+          lastSeq: nextLast,
+          lastNum: nextLast,
+          updatedAt: serverTimestamp()
         }, { merge: true });
 
         tx.set(pRef, {
@@ -1430,8 +1444,8 @@
           pin,
           schoolNum: sNum,
           status: "active",
-          ...(pSnap.exists() ? {} : { createdAt: Date.now() }),
-          updatedAt: Date.now()
+          ...(pSnap.exists() ? {} : { createdAt: serverTimestamp() }),
+          updatedAt: serverTimestamp()
         }, { merge: true });
 
         return pin;
@@ -1453,7 +1467,14 @@
 
       try {
         await runTransaction(db, async (tx) => {
-          const [pSnap, fSnap, cSnap] = await Promise.all([tx.get(targetRef), tx.get(freedRef), tx.get(counterRef)]);
+          const [pSnap, cSnap] = await Promise.all([tx.get(targetRef), tx.get(counterRef)]);
+          let fSnap = null;
+          try {
+            fSnap = await tx.get(freedRef);
+          } catch (_) {
+            fSnap = null;
+          }
+
           if (pSnap.exists() && pSnap.data()?.uid && pSnap.data()?.uid !== uid) {
             throw new Error("PIN_TAKEN");
           }
@@ -1465,16 +1486,15 @@
             pin: pClean,
             schoolNum: sNum,
             status: "active",
-            ...(pSnap.exists() ? {} : { createdAt: Date.now() }),
-            updatedAt: Date.now()
+            ...(pSnap.exists() ? {} : { createdAt: serverTimestamp() }),
+            updatedAt: serverTimestamp()
           }, { merge: true });
 
-          if (fSnap.exists()) {
+          if (fSnap && fSnap.exists() && fSnap.data()?.previousOwnerUid === uid) {
             tx.set(freedRef, {
-              ...fSnap.data(),
               status: "claimed_manual",
               claimedByUid: uid,
-              claimedAt: Date.now()
+              claimedAt: serverTimestamp()
             }, { merge: true });
           }
 
@@ -1482,7 +1502,7 @@
           const currentLast = Math.max(Number(cData.lastSeq || 0) || 0, Number(cData.lastNum || 0) || 0);
           const pinNum = Number(pClean);
           if (Number.isFinite(pinNum) && pinNum > currentLast) {
-            tx.set(counterRef, { schoolNum: sNum, lastSeq: pinNum, lastNum: pinNum, updatedAt: Date.now() }, { merge: true });
+            tx.set(counterRef, { schoolNum: sNum, lastSeq: pinNum, lastNum: pinNum, updatedAt: serverTimestamp() }, { merge: true });
           }
         });
         return { ok: true, schoolNum: sNum, pin: pClean };
@@ -1506,7 +1526,7 @@
         pin: pClean,
         previousOwnerUid: uid,
         status: "reserved",
-        reservedAt: Date.now()
+        reservedAt: serverTimestamp()
       }, { merge: true });
       await deleteDoc(doc(db, "pins", key)).catch(() => {});
     }
